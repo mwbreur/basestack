@@ -1,47 +1,58 @@
-# MotoSchurink
+# BaseStack — MotoSchurink
 
-Volledige webapplicatie voor een motordealer & workshop (MotoSchurink): openbare site
-(dashboard, voorraad, inkoopverzoek, onderhoud, contact) en een admin- paneel met
-pw-login, voorraad-CRUD (foto's, status, prijzen), inkoop-inbox en WebAuthn passkeys.
+Een complete, zelfdragende webapplicatie voor een motordealer & workshop (MotoSchurink):
+openbare site + admin-paneel + factureren, één proces, één SQLite-bestand. Gebouwd zodat
+de eigenaar **zelf** alles kan beheren — zonder code aan te raken en zonder externe services.
+
+## Use cases (wat is het goed voor?)
+
+| Situatie | Wat je doet |
+|---|---|
+| Klant belt: "mijn motor is kapot" | Admin → Service: object aanmaken, onderdelen uit de catalogus toevoegen, factuur printen (.nl-verplichtingen ingebouwd) |
+| Onderdeel binnen / prijs wijzigt | Admin → Voorraad: CRUD met foto's, status en prijzen; openbare voorraadpage volgt direct |
+| Inkoopverzoek binnen | Admin → Inkoop-inbox: verzoeken goed-afkeuren, voorraad bijwerken |
+| Website eigendomNaam/telefoon/adres wijzigt | Admin → Website-instellingen: alles live (nav, footer, contact, afspraak, factuurheader) — geen rebuild nodig |
+| Nieuwe eigenaar moet inloggen | Admin → Gebruikers: password + WebAuthn passkey |
+| KvK- en BTW-nummer wijzigen | Website-instellingen → Contact & adres; direct zichtbaar in footer + op nieuwe facturen |
+
+## Opties (alles runtime instelbaar via /admin/settings)
+
+- **Contact & adres** — e-mail, telefoon, WhatsApp, physical address (niet-postbus per .nl-regels), KvK-nummer, BTW-id
+- **Social media** — TikTok/Facebook/YouTube/Instagram links (footer + contactpagina)
+- **Huisstijl** — website naam, logo, favicon, banner-upload; factuur-logo volgt de branding-instelling (fallback: public/logo.jpeg)
+- **Websitekleuren** — vier kleur-variabelen (volt/ink/panel/edge) als CSS custom properties
+- **Per-factuur overrides** — verkopergegevens, KvK/BTW, IBAN, betalingstermijnen, referentie, klantdata; per factuur opgeslagen, valt terug op de globale instellingen
+- **Auth** — eigenaar/wachtwoord login + optionele WebAuthn passkeys (`@simplewebauthn/server`)
 
 ## Stack
 
-- **Next.js 15** (App Router, TypeScript) — server components + server actions
-- **SQLite** via `better-sqlite3` (WAL) — geen externe DB nodig (`data/motoschurink.db`)
-- **Auth**: stateless HS256 cookies (jose) + optionele WebAuthn passkeys (`@simplewebauthn/server`)
-- **Foto's**: `sharp` (resizes/opslaan naar `uploads/`)
+- **Next.js 15** (App Router, TypeScript) — server components + server actions, geen externe API's nodig
+- **SQLite** via `better-sqlite3` (WAL) — één bestand: `data/motoschurink.db` (seed: `npm run seed`)
+- **Auth**: stateless HS256 cookies (jose) + WebAuthn passkeys
+- **Foto's**: `sharp` (resizes opslaan naar `uploads/`, geserveerd via `/api/media/...`)
 - **Tailwind v4** — mobile-first donker thema; onderkant-tabbar op mobiel
 
 ## Quickstart
 
 ```bash
-npm install          # dependencies (requires Node >= 20)
-npm run seed         # demo-data: owner-login + 5 moto's (idempotent)
-npm run build        productiebuild
-npm start            serves op http://localhost:3000
+npm install          # dependencies (Node >= 20)
+npm run seed         # demo-data: eigenaar-login + 5 moto's (idempotent)
+npm run dev          # development op http://localhost:3000
+npm run build        # productiebuild
+npm start             productiebuild draaien
 ```
 
-Dev-server: `npm run dev`. Admin: **http://localhost:3000/admin/login** —
-inloggen als `eigenaar` / `demo1234` (wijzig na deploy; zie hieronder).
+Login: `eigenaar` / `demo1234` (na seed).
 
-## Config (alle optioneel)
+## Factureren (.nl-verplichtingen)
 
-| Var | Default | Waarom |
-|---|---|---|
-| `SESSION_SECRET` | `data/.secret` (auto-generated, persistent) | forceer een vaste secret, bv. op Vercel/Railway met ephemeral FS |
-| `WEBAUTHN_RP_ID` | `localhost` | moet de apex-domain van je site zijn in productie |
-| `NEXT_PUBLIC_ORIGIN` | `http://localhost:3000` | absolute URL's voor passkey-origins en e.e.a. |
+Factuur = printbare pagina met live totalen uit de job-items (nooit een verouderde snapshot):
+subttl + btw (tarief-kiezer 21/9/0% per factuur) + totaal. Verplichte velden zijn inpervulbaar
+per factuur én via Website-instellingen als fallback: volledige verkopersnaam + vestigingsadres,
+complete klantnaam + adres, KvK-identificatienummer, BTW-id, IBAN, betalingstermijn, referentie.
 
-## Productie-deploy
+## Beveiliging
 
-1. Zet een vaste `SESSION_SECRET` (anders draait de secret gegenereerd op de build-machine,
-   wat op ephemered FS per restart verandert → users moeten opnieuw inloggen).
-2. `npm run build && npm start` achter een reverse proxy (Caddy/nginx) op poort 3000.
-3. `WEBAUTHN_RP_ID=jijdome.nl` en `NEXT_PUBLIC_ORIGIN=https://jijdome.nl` exporteren vóór build.
-4. Data-state: `data/motoschurink.db` (+WAL/-shm), `data/.secret`, `uploads/` — alles onder
-   één map; backup = die map kopieren.
-
-## Demo-data reset
-
-`npm run seed` is idempotent (skips bestaande rows). voor schone demo: stop de server,
-verwijder `data/motoschurink.db*`, herstart + `npm run seed`.
+- Cookies: HS256 signature, HttpOnly, SameSite=Lax; passkeys via WebAuthn
+- Uploads: gevalideerd op mime-type + dimensies before store
+- Secret scanning + dependabot advisories op de default branch bewaakt (overrides in package.json dwingen gepatchte postcss/sharp af)
