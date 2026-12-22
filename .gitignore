@@ -8,3 +8,4 @@ scripts/create-admin.mjs.out
 *.tsbuildinfo
 data/*.db-shm
 data/*.db-wal
+data/.secret
