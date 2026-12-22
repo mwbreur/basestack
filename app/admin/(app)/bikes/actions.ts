@@ -1,0 +1,203 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import fs from "node:fs";
+import { requireAdmin } from "@/lib/auth";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, db } from "@/lib/db";
+import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
+
+export type ActionResult = { ok?: boolean; error?: string };
+
+/** Create or update a bike (create when no id is present). Price in EURO cents internally. */
+export async function saveBikeAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = Number(formData.get("id") || 0) || undefined;
+  const make = String(formData.get("make") ?? "").trim();
+  const model = String(formData.get("model") ?? "").trim();
+  const year = Number(formData.get("year"));
+  const price_eur = Number(String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", "."));
+  const mileage = Number(formData.get("mileage") || 0);
+  const engine_cc = Number(formData.get("engine_cc") || 0) || undefined;
+  const power_kw = Number(formData.get("power_kw") || 0) || undefined;
+  const status = String(formData.get("status") ?? "available") as "available" | "reserved" | "sold";
+  const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
+
+  if (!make || !model) return { error: "Vul merk en model in." };
+  if (!Number.isFinite(year) || year < 1950 || year > 2100) return { error: "Geef een geldig bouwjaar (1950–2100)." };
+  if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) return { error: "Kilometerstand moet positief zijn." };
+  if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: "Priceer tussen €50 en €5.000.000." };
+
+  const price_cents = Math.round(price_eur * 100);
+  if (!id) {
+    const existing = listBikes().find((b) => b.make.toLowerCase() === make.toLowerCase() && b.model.toLowerCase() === model.toLowerCase() && b.year === year);
+    if (existing) return { error: `Een ${make} ${model} uit ${year} bestaat al — bewerk die instead of creating new.` };
+  }
+
+  try {
+    const bikeId = upsertBike({
+      id, make, model, year,
+      price_cents, mileage,
+      engine_cc: engine_cc ?? null, power_kw: power_kw ?? null,
+      status, description,
+    });
+    // optional photos attached at creation time (the new-bike form has a multi-file input)
+    const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
+    for (const file of photoFiles) {
+      try {
+        const { relPath } = await saveUploadedFile(file, `bikes/${bikeId}`);
+        addPhoto(bikeId, relPath);
+      } catch { /* skip bad individual uploads but keep the bike */ }
+    }
+    if (!id) redirect(`/admin/bikes/${bikeId}/edit?saved=1`);
+    revalidatePath("/admin/bikes");
+    revalidatePath(`/admin/bikes/${bikeId}`);
+    revalidatePath("/motoren");
+    return { ok: true };
+  } catch (e) {
+    console.error("[bikes/save]", e instanceof Error ? e.message : String(e));
+    return { error: "Opslaan mislukt — zie serverlog." };
+  }
+}
+
+/** Quick status switch from the inventory list. */
+export async function setBikeStatusAction(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const status = String(formData.get("status")) as "available" | "reserved" | "sold";
+  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
+  if (!["available", "reserved", "sold"].includes(status)) return { error: "Ongeldige status." };
+
+  try {
+    setBikeStatus(id, status);
+    revalidatePath("/admin/bikes");
+    revalidatePath("/motoren");
+    return { ok: true };
+  } catch {
+    return { error: "Status wijzigen mislukt." };
+  }
+}
+
+/** Inline price edit from the inventory list (euros input, decimal comma accepted). */
+export async function setPriceAction(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const raw = String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
+  const euros = Number(raw);
+  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
+  if (!Number.isFinite(euros) || euros < 50 || euros > 5_000_000) return { error: "Vul een prijs tussen €50 en €5.000.000 in." };
+
+  try {
+    db.prepare("UPDATE bikes SET price_cents = ? WHERE id = ?").run(Math.round(euros * 100), id);
+    revalidatePath("/admin/bikes");
+    revalidatePath("/motoren");
+    return { ok: true };
+  } catch {
+    return { error: "Prijs bijwerken mislukt." };
+  }
+}
+
+/** Delete a bike (cascades photos). */
+export async function deleteBikeAction(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
+
+  try {
+    deleteBike(id);
+    revalidatePath("/admin/bikes");
+    revalidatePath("/motoren");
+    redirect("/admin/bikes?deleted=1");
+  } catch {
+    return { error: "Verwijderen mislukt — bike heeft wellicht nog foto's in gebruik." };
+  }
+}
+
+/** Multi-photo upload for one bike (max 6 per call). */
+export async function addBikePhotoAction(formData: FormData) {
+  await requireAdmin();
+  const bikeId = Number(formData.get("bikeId"));
+  if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
+
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { error: "Selecteer een of meer foto's." };
+  if (files.length > 6) return { error: "Maximaal 6 foto's per keer." };
+
+  try {
+    for (const file of files.slice(0, 6)) {
+      const { relPath } = await saveUploadedFile(file, `bikes/${bikeId}`);
+      addPhoto(bikeId, relPath);
+    }
+    revalidatePath("/admin/bikes");
+    revalidatePath(`/motoren`);
+    return { ok: true };
+  } catch (e) {
+    console.error("[bikes/addPhoto]", e instanceof Error ? e.message : String(e));
+    return { error: "Upload mislukt — zie serverlog." };
+  }
+}
+
+/** Remove a photo (row + file on disk when possible). */
+export async function removeBikePhotoAction(formData: FormData) {
+  await requireAdmin();
+  const bikeId = Number(formData.get("bikeId"));
+  const photoId = Number(formData.get("photoId"));
+  if (!Number.isFinite(bikeId) || !Number.isFinite(photoId)) return { error: "Ongeldige id's." };
+
+  try {
+    const row = db.prepare("SELECT path FROM bike_photos WHERE id = ? AND bike_id = ?").get(photoId, bikeId) as { path: string } | undefined;
+    removePhoto(photoId);
+    if (row) {
+      const abs = resolveUpload(row.path);
+      if (abs) { try { fs.unlinkSync(abs); } catch { /* file may already be gone */ } }
+    }
+    revalidatePath("/admin/bikes");
+    return { ok: true };
+  } catch {
+    return { error: "Verwijderen mislukt." };
+  }
+}
+
+/** Persist reordered photo ids (client drag/reorder). order = JSON array of photoIds. */
+export async function reorderBikePhotosAction(formData: FormData) {
+  await requireAdmin();
+  const bikeId = Number(formData.get("bikeId"));
+  const rawOrder = String(formData.get("order") ?? "");
+  if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
+
+  let order: number[];
+  try {
+    const parsed = JSON.parse(rawOrder);
+    if (!Array.isArray(parsed) || parsed.some((n) => !Number.isInteger(n))) throw new Error("bad order");
+    order = parsed as number[];
+  } catch {
+    return { error: "Ongeldige reorder-aanvraag." };
+  }
+
+  try {
+    reorderPhotos(bikeId, order);
+    revalidatePath("/admin/bikes");
+    return { ok: true };
+  } catch {
+    return { error: "Herenordenen mislukt." };
+  }
+}
+
+/** Toggle 'verbergen' — a hidden bike disappears from the public marquee and /motoren listing. */
+export async function toggleBikeHiddenAction(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
+  try {
+    const row = db.prepare("SELECT hidden FROM bikes WHERE id = ?").get(id) as { hidden: number } | undefined;
+    if (!row) return { error: "Motor niet gevonden." };
+    setBikeHidden(id, !row.hidden);
+    revalidatePath("/admin/bikes");
+    revalidatePath("/");
+    revalidatePath("/motoren");
+    return { ok: true };
+  } catch {
+    return { error: "Verbergen mislukt." };
+  }
+}

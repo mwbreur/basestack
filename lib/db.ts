@@ -1,0 +1,429 @@
+import Database from "better-sqlite3";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+/** SQLite backing store — single file, WAL mode, auto-created on first import. */
+const dataDir = path.join(process.cwd(), "data");
+if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+
+export const db = new Database(path.join(dataDir, "motoschurink.db"));
+db.pragma("journal_mode = WAL");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('owner','admin')),
+  scrypt_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  passkey_cred TEXT,                -- base64url WebAuthn public key (JSON)
+  passkey_counter INTEGER DEFAULT 0,
+  failed INTEGER DEFAULT 0,
+  locked_until INTEGER DEFAULT 0,
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+);
+CREATE TABLE IF NOT EXISTS bikes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT UNIQUE NOT NULL,
+  make TEXT NOT NULL, model TEXT NOT NULL, year INTEGER NOT NULL,
+  price_cents INTEGER NOT NULL, mileage INTEGER NOT NULL,
+  engine_cc INTEGER, power_kw REAL,
+  status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','reserved','sold')),
+  description TEXT DEFAULT '',
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+);
+CREATE TABLE IF NOT EXISTS bike_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+  path TEXT NOT NULL,               -- relative to uploads/, e.g. bikes/3/ab12….webp
+  position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS inkoop_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
+  kenteken TEXT NOT NULL, mileage INTEGER NOT NULL, notes TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'nieuw' CHECK(status IN ('nieuw','beoordeeld','geaccepteerd','afgekeurd')),
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+);
+CREATE TABLE IF NOT EXISTS request_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id INTEGER NOT NULL REFERENCES inkoop_requests(id) ON DELETE CASCADE,
+  path TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS appointments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
+  preferred_date TEXT, notes TEXT DEFAULT '',
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_bikes_status ON bikes(status);
+CREATE INDEX IF NOT EXISTS idx_photos_bike ON bike_photos(bike_id, position);
+`);
+
+/* ── typed helpers ─────────────────────────────────────────────────────── */
+
+export interface BikeRow {
+  id: number; slug: string; make: string; model: string; year: number;
+  price_cents: number; mileage: number; engine_cc: number | null; power_kw: number | null;
+  status: "available" | "reserved" | "sold"; description: string; created_at: number;
+  /** 1 = explicit 'verbergen' from /admin/bikes — bike drops out of public listings. */
+  hidden?: number;
+}
+export interface PhotoRow { id: number; bike_id: number; path: string; position: number }
+export interface InkoopRow {
+  id: number; name: string; phone: string; email: string; kenteken: string;
+  mileage: number; notes: string; status: "nieuw" | "beoordeeld" | "geaccepteerd" | "afgekeurd";
+  created_at: number;
+}
+
+export const listBikes = (opts: { sort?: string } = {}) => {
+  const sortMap: Record<string, string> = {
+    price_asc: "price_cents ASC", price_desc: "price_cents DESC",
+    year_desc: "year DESC", year_asc: "year ASC", mileage_desc: "mileage DESC",
+  };
+  const order = sortMap[opts.sort ?? ""] ?? "created_at DESC";
+  return db.prepare(`SELECT * FROM bikes ORDER BY ${order}`).all() as BikeRow[];
+};
+
+export const getBike = (slug: string) =>
+  db.prepare("SELECT * FROM bikes WHERE slug = ?").get(slug) as BikeRow | undefined;
+
+export const bikePhotos = (bikeId: number) =>
+  db.prepare("SELECT * FROM bike_photos WHERE bike_id = ? ORDER BY position").all(bikeId) as PhotoRow[];
+
+export const featuredBikes = (n = 4) =>
+  db.prepare("SELECT * FROM bikes WHERE status = 'available' ORDER BY created_at DESC LIMIT ?").all(n) as BikeRow[];
+
+/** Every non-hidden bike (sold/reserved included) — feeds the home-page marquee. */
+export const marqueeBikes = () =>
+  db.prepare("SELECT * FROM bikes WHERE COALESCE(hidden,0) = 0 ORDER BY created_at DESC").all() as BikeRow[];
+
+/** 'Verbergen' toggle: hidden bikes drop out of the public marquee and /motoren listing. */
+export const setBikeHidden = (id: number, hidden: boolean): void => {
+  db.prepare("UPDATE bikes SET hidden = ? WHERE id = ?").run(hidden ? 1 : 0, id);
+};
+
+export const upsertBike = (b: Partial<BikeRow> & { make: string; model: string; year: number; price_cents: number; mileage: number }) => {
+  if (b.id) {
+    const sets: string[] = []; const vals: unknown[] = [];
+    for (const k of ["slug","make","model","year","price_cents","mileage","engine_cc","power_kw","status","description"]) {
+      if (k in b) { sets.push(`${k} = ?`); vals.push((b as Record<string, unknown>)[k]); }
+    }
+    if (sets.length) db.prepare(`UPDATE bikes SET ${sets.join(", ")} WHERE id = ?`).run(...vals, b.id);
+    return b.id;
+  }
+  const slug = `${b.make}-${b.model}-${b.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const info = db.prepare(
+    "INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description) VALUES (?,?,?,?,?,?,?,?,?,?)",
+  ).run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "");
+  return Number(info.lastInsertRowid);
+};
+
+export const setBikeStatus = (id: number, status: BikeRow["status"]) =>
+  db.prepare("UPDATE bikes SET status = ? WHERE id = ?").run(status, id);
+
+export const deleteBike = (id: number) => {
+  db.prepare("DELETE FROM bike_photos WHERE bike_id = ?").run(id);
+  db.prepare("DELETE FROM bikes WHERE id = ?").run(id);
+};
+
+export const addPhoto = (bikeId: number, relPath: string) => {
+  const pos = (db.prepare("SELECT COALESCE(MAX(position)+1,0) AS m FROM bike_photos WHERE bike_id = ?").get(bikeId) as { m: number }).m;
+  db.prepare("INSERT INTO bike_photos (bike_id, path, position) VALUES (?,?,?)").run(bikeId, relPath, pos);
+};
+
+export const reorderPhotos = (bikeId: number, orderedIds: number[]) => {
+  const stmt = db.prepare("UPDATE bike_photos SET position = ? WHERE id = ? AND bike_id = ?");
+  const run = db.transaction((ids: number[]) => ids.forEach((pid, i) => stmt.run(i, pid, bikeId)));
+  run(orderedIds);
+};
+
+export const removePhoto = (photoId: number) => db.prepare("DELETE FROM bike_photos WHERE id = ?").run(photoId);
+
+/* inkoop inbox */
+export const listInkoop = () =>
+  db.prepare("SELECT * FROM inkoop_requests ORDER BY created_at DESC").all() as InkoopRow[];
+export const getInkoop = (id: number) =>
+  db.prepare("SELECT * FROM inkoop_requests WHERE id = ?").get(id) as InkoopRow | undefined;
+export const inkoopPhotos = (reqId: number) =>
+  db.prepare("SELECT * FROM request_photos WHERE request_id = ? ORDER BY id").all(reqId) as { id: number; path: string }[];
+export const addInkoop = (r: Omit<InkoopRow, "id" | "status" | "created_at"> & { address?: string; postcode?: string }) => {
+  const info = db.prepare(
+    "INSERT INTO inkoop_requests (name, phone, email, kenteken, mileage, notes, address, postcode) VALUES (?,?,?,?,?,?,?,?)",
+  ).run(r.name, r.phone, r.email, r.kenteken.toUpperCase().replace(/\s/g, ""), r.mileage, r.notes, r.address ?? "", r.postcode ?? "");
+  return Number(info.lastInsertRowid);
+};
+export const addRequestPhoto = (reqId: number, relPath: string) =>
+  db.prepare("INSERT INTO request_photos (request_id, path) VALUES (?,?)").run(reqId, relPath);
+export const setInkoopStatus = (id: number, status: InkoopRow["status"]) =>
+  db.prepare("UPDATE inkoop_requests SET status = ? WHERE id = ?").run(status, id);
+
+/* appointments */
+export const addAppointment = (a: { name: string; phone: string; email: string; preferred_date?: string; notes?: string }) =>
+  db.prepare("INSERT INTO appointments (name, phone, email, preferred_date, notes) VALUES (?,?,?,?,?)")
+    .run(a.name, a.phone, a.email, a.preferred_date ?? "", a.notes ?? "");
+export interface AppointmentRow { id: number; name: string; phone: string; email: string; preferred_date: string; notes: string; created_at: number }
+export const listAppointments = (): AppointmentRow[] =>
+  db.prepare("SELECT * FROM appointments ORDER BY created_at DESC").all() as AppointmentRow[];
+
+/* users */
+export const getUser = (username: string) =>
+  db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
+    | { id: number; username: string; role: "owner" | "admin"; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number }
+    | undefined;
+export const createUser = (u: { username: string; role: "owner" | "admin"; password: string; passkey?: string }) => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(u.password, salt, 64).toString("hex");
+  db.prepare("INSERT INTO users (username, role, scrypt_hash, salt, passkey_cred) VALUES (?,?,?,?,?)")
+    .run(u.username, u.role, hash, salt, u.passkey ?? null);
+};
+
+/* newsletter */
+db.exec("CREATE TABLE IF NOT EXISTS newsletter_subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at INTEGER DEFAULT (strftime('%s','now')))");
+/** Returns false when the e-mail is already on the list (UNIQUE constraint). */
+export const addNewsletter = (email: string): boolean => {
+  try {
+    db.prepare("INSERT INTO newsletter_subscribers (email) VALUES (?)").run(email);
+    return true;
+  } catch { return false; }
+};
+
+/* site settings (key/value) — used for admin-editable things like opening hours */
+db.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+export const getSetting = (key: string): string | undefined => {
+  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+  return row?.value;
+};
+export const setSetting = (key: string, value: string): void => {
+  db.prepare("INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+};
+
+/* nieuws (news posts on the public home page, managed at /admin/nieuws) */
+db.exec("CREATE TABLE IF NOT EXISTS nieuws (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT DEFAULT '', image_path TEXT, created_at INTEGER DEFAULT (strftime('%s','now')))");
+export interface NieuwsPost { id: number; title: string; body: string; image_path: string | null; created_at: number }
+export const listNieuws = (limit = 20): NieuwsPost[] =>
+  db.prepare("SELECT id, title, body, image_path, created_at FROM nieuws ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as NieuwsPost[];
+/** Insert a news post; returns the new row id so a photo can be attached afterwards (inkoop pattern). */
+export const addNieuws = (title: string, body: string, imagePath?: string | null): number => {
+  const r = db.prepare("INSERT INTO nieuws (title, body, image_path) VALUES (?,?,?)").run(title, body, imagePath ?? null);
+  return Number(r.lastInsertRowid);
+};
+export const deleteNieuws = (id: number): void => {
+  db.prepare("DELETE FROM nieuws WHERE id = ?").run(id);
+};
+
+/* CRM: per-entry progress notes + customer address fields.
+   The in-memory demo DB may predate these columns, so add them idempotently. */
+const addColumnIfMissing = (table: string, column: string) => {
+  const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+};
+addColumnIfMissing("inkoop_requests", "address");
+addColumnIfMissing("inkoop_requests", "postcode");
+addColumnIfMissing("appointments", "address");
+addColumnIfMissing("appointments", "postcode");
+
+db.exec("CREATE TABLE IF NOT EXISTS entry_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL CHECK(entity IN ('inkoop','afspraak')), entity_id INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER DEFAULT (strftime('%s','now')))");
+db.exec("CREATE INDEX IF NOT EXISTS idx_entry_notes ON entry_notes(entity, entity_id, created_at DESC)");
+
+export interface EntryNote { id: number; note: string; created_at: number }
+export const listEntryNotes = (entity: "inkoop" | "afspraak", entityId: number): EntryNote[] =>
+  db.prepare("SELECT id, note, created_at FROM entry_notes WHERE entity = ? AND entity_id = ? ORDER BY created_at DESC, id DESC").all(entity, entityId) as EntryNote[];
+export const addEntryNote = (entity: "inkoop" | "afspraak", entityId: number, note: string): void => {
+  db.prepare("INSERT INTO entry_notes (entity, entity_id, note) VALUES (?,?,?)").run(entity, entityId, note.slice(0, 2000));
+};
+export const deleteEntryNote = (id: number): void => {
+  db.prepare("DELETE FROM entry_notes WHERE id = ?").run(id);
+};
+
+/** Current customer address/postcode stored on an inkoop request or afspraak. */
+export const getCustomerInfo = (entity: "inkoop" | "afspraak", entityId: number): { address: string; postcode: string } => {
+  const table = entity === "inkoop" ? "inkoop_requests" : "appointments";
+  const row = db.prepare(`SELECT address, postcode FROM ${table} WHERE id = ?`).get(entityId) as { address: string | null; postcode: string | null } | undefined;
+  return { address: row?.address ?? "", postcode: row?.postcode ?? "" };
+};
+export const setCustomerInfo = (entity: "inkoop" | "afspraak", entityId: number, address: string, postcode: string): void => {
+  const table = entity === "inkoop" ? "inkoop_requests" : "appointments";
+  db.prepare(`UPDATE ${table} SET address = ?, postcode = ? WHERE id = ?`).run(address.slice(0, 200), postcode.slice(0, 20), entityId);
+};
+
+/** Edit the progress note text itself (the 'Aanpassen' flow on EntryCrm). */
+export const updateEntryNote = (id: number, note: string): void => {
+  db.prepare("UPDATE entry_notes SET note = ? WHERE id = ?").run(note.slice(0, 2000), id);
+};
+
+/** Correct the contact details on an inkoop request (phone/email editable from the inbox). */
+export const updateInkoopContact = (id: number, phone: string, email: string): void => {
+  db.prepare("UPDATE inkoop_requests SET phone = ?, email = ? WHERE id = ?").run(phone.slice(0, 40), email.slice(0, 120), id);
+};
+
+/** Edit an existing news post (title/body; imagePath is the resolved final value — pass the old one to keep it). */
+export const updateNieuwsPost = (id: number, title: string, body: string, imagePath: string | null): void => {
+  db.prepare("UPDATE nieuws SET title = ?, body = ?, image_path = ? WHERE id = ?").run(title.slice(0, 200), body.slice(0, 5000), imagePath, id);
+};
+
+/* ── Service & billing module ───────────────────────────────────────────────
+   parts_catalog: choose-from list of bike parts (spokes, lights, tires, …).
+   service_jobs + service_job_items: repair/APK/work orders per bike; every line
+   (part or labor) is qty × unit_price_cents so job totals are one SUM().
+   invoices: one generated factuur per job, optionally saved under a customer
+   name (or nobody); printable route + mailto action live on the job page. */
+db.exec(`CREATE TABLE IF NOT EXISTS parts_catalog (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL DEFAULT 0
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS service_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bike_id INTEGER,
+  customer_name TEXT,
+  description TEXT DEFAULT '',
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS service_job_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('part','labor')),
+  part_id INTEGER,
+  label TEXT,
+  qty INTEGER NOT NULL DEFAULT 1,
+  unit_price_cents INTEGER NOT NULL DEFAULT 0
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id INTEGER UNIQUE NOT NULL,
+  customer_name TEXT,
+  total_cents INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+)`);
+
+/* Migration (2026-12-22): wettelijk verplichte factuurvelden. Added idempotently so
+   existing databases keep their rows while gaining the new columns. */
+const INVOICE_EXTRA_COLUMNS: [string, string][] = [
+  ["customer_address", "TEXT"], ["invoice_number", "TEXT"], ["invoice_date", "TEXT"],
+  ["delivery_text", "TEXT"], ["vat_rate", "REAL"],
+  ["seller_name", "TEXT"], ["seller_address", "TEXT"], ["kvk_number", "TEXT"], ["btw_id", "TEXT"],
+  ["iban", "TEXT"], ["payment_terms", "TEXT"], ["reference", "TEXT"],
+];
+{
+  const have = new Set((db.prepare("PRAGMA table_info(invoices)").all() as { name: string }[]).map((c) => c.name));
+  for (const [col, type] of INVOICE_EXTRA_COLUMNS) if (!have.has(col)) db.exec(`ALTER TABLE invoices ADD COLUMN ${col} ${type}`);
+}
+
+/* bikes.hidden — explicit 'verbergen' from /admin/bikes. */
+{
+  const bikeCols = new Set((db.prepare("PRAGMA table_info(bikes)").all() as { name: string }[]).map((c) => c.name));
+  if (!bikeCols.has("hidden")) db.exec("ALTER TABLE bikes ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+}
+
+/* Repair labor rows written by the old bind-order bug in addLaborToJob:
+   the entered amount landed in qty while unit_price_cents stayed at 1 (€0,01 per line). */
+{
+  const bad = db.prepare("SELECT id, qty FROM service_job_items WHERE kind='labor' AND unit_price_cents=1 AND qty>1").all() as { id: number; qty: number }[];
+  const fixStmt = db.prepare("UPDATE service_job_items SET qty=1, unit_price_cents=? WHERE id=?");
+  for (const r of bad) fixStmt.run(r.qty, r.id);
+}
+
+export interface CatalogItem { id: number; name: string; price_cents: number }
+export const listCatalog = (): CatalogItem[] =>
+  db.prepare("SELECT id, name, price_cents FROM parts_catalog ORDER BY name").all() as CatalogItem[];
+export const addCatalogItem = (name: string, priceCents: number): void => {
+  db.prepare("INSERT INTO parts_catalog (name, price_cents) VALUES (?,?)").run(name.slice(0, 120), Math.max(0, Math.round(priceCents)));
+};
+export const deleteCatalogItem = (id: number): void => {
+  db.prepare("DELETE FROM parts_catalog WHERE id = ?").run(id);
+};
+export const updateCatalogItem = (id: number, name: string, priceCents: number): void => {
+  db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ? WHERE id = ?").run(name.slice(0, 120), Math.max(0, Math.round(priceCents)), id);
+};
+
+export interface ServiceJobRow { id: number; bike_id: number | null; customer_name: string | null; description: string; created_at: number }
+export const listServiceJobs = (): (ServiceJobRow & { total_cents: number })[] =>
+  db.prepare(`SELECT j.*, COALESCE((SELECT SUM(qty*unit_price_cents) FROM service_job_items WHERE job_id = j.id), 0) AS total_cents
+              FROM service_jobs j ORDER BY j.created_at DESC, j.id DESC`).all() as (ServiceJobRow & { total_cents: number })[];
+export const getServiceJob = (id: number): ServiceJobRow | undefined =>
+  db.prepare("SELECT * FROM service_jobs WHERE id = ?").get(id) as ServiceJobRow | undefined;
+export const createServiceJob = (bikeId: number | null, customerName: string | null, description: string): number => {
+  const info = db.prepare("INSERT INTO service_jobs (bike_id, customer_name, description) VALUES (?,?,?)").run(bikeId, customerName, description.slice(0, 2000));
+  return Number(info.lastInsertRowid);
+};
+export const deleteServiceJob = (id: number): void => {
+  db.prepare("DELETE FROM service_job_items WHERE job_id = ?").run(id);
+  db.prepare("DELETE FROM invoices WHERE job_id = ?").run(id);
+  db.prepare("DELETE FROM service_jobs WHERE id = ?").run(id);
+};
+
+export interface ServiceJobItem { id: number; job_id: number; kind: "part" | "labor"; part_id: number | null; label: string | null; qty: number; unit_price_cents: number; part_name: string | null }
+export const listJobItems = (jobId: number): ServiceJobItem[] =>
+  db.prepare(`SELECT i.*, p.name AS part_name FROM service_job_items i LEFT JOIN parts_catalog p ON p.id = i.part_id WHERE i.job_id = ? ORDER BY i.id`).all(jobId) as ServiceJobItem[];
+export const addPartToJob = (jobId: number, partId: number, qty: number): void => {
+  const price = db.prepare("SELECT price_cents FROM parts_catalog WHERE id = ?").get(partId) as { price_cents: number } | undefined;
+  if (!price) throw new Error("Onderdeel niet gevonden");
+  db.prepare("INSERT INTO service_job_items (job_id, kind, part_id, qty, unit_price_cents) VALUES (?,'part',?,?,?)")
+    .run(jobId, partId, Math.max(1, Math.round(qty)), price.price_cents);
+};
+export const addLaborToJob = (jobId: number, label: string, amountCents: number): void => {
+  db.prepare("INSERT INTO service_job_items (job_id, kind, label, qty, unit_price_cents) VALUES (?,'labor',?,1,?)")
+    .run(jobId, label.slice(0, 200), Math.max(0, Math.round(amountCents)));
+};
+export const deleteJobItem = (id: number): void => {
+  db.prepare("DELETE FROM service_job_items WHERE id = ?").run(id);
+};
+export const jobTotalCents = (jobId: number): number => {
+  const row = db.prepare("SELECT COALESCE(SUM(qty*unit_price_cents),0) AS t FROM service_job_items WHERE job_id = ?").get(jobId) as { t: number };
+  return Number(row.t);
+};
+
+export interface InvoiceRow {
+  id: number; job_id: number; customer_name: string | null; total_cents: number; created_at: number;
+  customer_address: string | null; invoice_number: string | null; invoice_date: string | null;
+  delivery_text: string | null; vat_rate: number | null;
+  seller_name: string | null; seller_address: string | null; kvk_number: string | null; btw_id: string | null;
+  iban: string | null; payment_terms: string | null; reference: string | null;
+}
+export interface InvoiceFields {
+  customer_name?: string | null; customer_address?: string | null; invoice_number?: string | null;
+  invoice_date?: string | null; delivery_text?: string | null; vat_rate?: number | null;
+  seller_name?: string | null; seller_address?: string | null; kvk_number?: string | null; btw_id?: string | null;
+  iban?: string | null; payment_terms?: string | null; reference?: string | null;
+}
+/** Create or edit the factuur of a job. Totals are always recomputed from the job's line items. */
+export const saveInvoice = (jobId: number, f: InvoiceFields): InvoiceRow => {
+  const total = jobTotalCents(jobId);
+  if (!getInvoiceForJob(jobId)) {
+    db.prepare(`INSERT INTO invoices (job_id, customer_name, customer_address, invoice_number, invoice_date, delivery_text, vat_rate,
+      seller_name, seller_address, kvk_number, btw_id, iban, payment_terms, reference, total_cents)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(jobId, f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
+        f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total);
+  } else {
+    db.prepare(`UPDATE invoices SET customer_name=?, customer_address=?, invoice_number=?, invoice_date=?, delivery_text=?, vat_rate=?,
+      seller_name=?, seller_address=?, kvk_number=?, btw_id=?, iban=?, payment_terms=?, reference=?, total_cents=? WHERE job_id=?`)
+      .run(f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
+        f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total, jobId);
+  }
+  return getInvoiceForJob(jobId)!;
+};
+export const getInvoiceForJob = (jobId: number): InvoiceRow | undefined =>
+  db.prepare("SELECT * FROM invoices WHERE job_id = ?").get(jobId) as InvoiceRow | undefined;
+export const deleteInvoice = (jobId: number): void => {
+  db.prepare("DELETE FROM invoices WHERE job_id = ?").run(jobId);
+};
+
+/* Seed the parts catalog once so the service form has something to choose from. */
+{
+  const count = (db.prepare("SELECT COUNT(*) AS n FROM parts_catalog").get() as { n: number }).n;
+  if (count === 0) {
+    const seed = db.prepare("INSERT INTO parts_catalog (name, price_cents) VALUES (?,?)");
+    const parts: [string, number][] = [
+      ["Vlakspan (per stuk)", 450], ["Innerband", 2500], ["Band (per stuk)", 8900],
+      ["Koplamp (assemblee)", 7500], ["Knipperlicht (set)", 5500], ["Brandstoffilter", 1800],
+      ["Luchtfilter", 2400], ["Ketting + tangenten set", 12500], ["Accu", 8900],
+      ["Koppeling (kit)", 9800], ["Remblokken (set)", 3500], ["Stuurdemper", 6500],
+    ];
+    for (const [name, cents] of parts) seed.run(name, cents);
+  }
+}

@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* ── MotoSchurink design tokens (Tailwind v4 CSS-first theme) ───────────── */
+@theme {
+  --color-ink: #0b0b0d;        /* deep matte black background   */
+  --color-panel: #16161a;      /* anthracite cards               */
+  --color-edge: #27272e;       /* 1px card borders               */
+  --color-volt: #8b5cf6;       /* electric purple accent          */
+  --color-volt-dim: #6d4bd0;
+  --color-body: #a1a1aa;       /* cool light gray body text       */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-chakra), "Arial Narrow", sans-serif;
+}
+
+html { color-scheme: dark; }
+
+body {
+  background: var(--color-ink);
+  color: #fff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* purple glow used on primary CTAs / active states */
+.glow-volt { box-shadow: 0 0 24px -6px rgba(139, 92, 246, 0.55); }
+.glow-volt:hover { box-shadow: 0 0 32px -4px rgba(139, 92, 246, 0.75); }
+
+/* thin scrollbars for admin tables */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #27272e; border-radius: 4px; }
+
+/* safe-area padding so the sticky mobile nav never covers content */
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem); }
+/* ── motion & polish pass (2026-12-22) ─────────────────────────────────── */
+html { scroll-behavior: smooth; }
+::selection { background: rgba(139, 92, 246, 0.45); color: #fff; }
+:focus-visible { outline: 2px solid var(--color-volt); outline-offset: 2px; border-radius: 6px; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.animate-rise { animation: rise 0.6s cubic-bezier(0.22, 0.8, 0.32, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-rise { animation: none; }
+}
+
+/* For-sale marquee: pure-CSS infinite slide, paused on hover/focus, disabled for reduced motion */
+/* Tile links must be blockified explicitly — <a> defaults to inline and grids used to
+   blockify children for free; flex/marquee layouts don't, which fragmented the card borders. */
+.marquee-tile > a { display: block; width: 100%; }
+.marquee-tile h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* keep card heights uniform in the strip */
+@keyframes marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { animation-name: marquee-scroll; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
+.marquee-viewport:hover .marquee-track, .marquee-viewport:focus-within .marquee-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+  .marquee-viewport { overflow-x: auto; }
+}
+
+/* Print (factuur): hide admin chrome, strip page padding so the invoice prints clean */
+@media print {
+  aside, header, nav { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .no-print { display: none !important; }
+}

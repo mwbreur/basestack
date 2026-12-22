@@ -1,0 +1,183 @@
+import fs from "node:fs";
+import path from "node:path";
+import { site } from "@/lib/site";
+import { getSetting } from "@/lib/db";
+import { mediaUrl } from "@/lib/urls";
+import {
+  saveBrandingAction,
+  saveColorsAction,
+  saveContactAction,
+  saveSocialsAction,
+  resetBannerAction,
+  uploadBannerAction,
+  uploadFaviconAction,
+  uploadLogoAction,
+} from "./actions";
+
+export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
+
+const input =
+  "w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none";
+const label = "text-xs uppercase tracking-wider text-body mb-1 block";
+const btn =
+  "px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors";
+const fileBtn =
+  "text-sm text-body file:mr-3 file:rounded-lg file:border-0 file:bg-volt/15 file:px-3 file:py-2 file:text-volt hover:file:bg-volt/25";
+
+function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-edge bg-panel/40 p-5 space-y-3">
+      <div>
+        <h2 className="font-display font-semibold text-white">{title}</h2>
+        {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function WebsiteSettingsPage() {
+  const logoRel = getSetting("brand_logo");
+  const faviconRel = getSetting("brand_favicon");
+  const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
+  const theme = (key: string, fallback: string) => getSetting(key) || fallback;
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <header>
+        <h1 className="font-display text-2xl md:text-3xl font-bold">Website-instellingen</h1>
+        <p className="text-body text-sm mt-1">
+          Contactgegevens, socials, branding en kleuren — wijzigingen zijn direct op de website live.
+          Laat een tekstveld leeg om terug te val op de standaardwaarde.
+        </p>
+      </header>
+
+      {/* ── contact & address ── */}
+      <Card title="Contact & adres" hint="This info shows in the nav bar, contact page and footer.">
+        <form action={saveContactAction} className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className={label}>Telefoonnummer</label>
+            <input name="contact_phone" defaultValue={site.phone} placeholder="+31 6 12345678" className={input} />
+          </div>
+          <div>
+            <label className={label}>WhatsApp (cijfers only)</label>
+            <input name="contact_whatsapp" defaultValue={site.whatsapp} placeholder="31612345678" className={input} />
+          </div>
+          <div>
+            <label className={label}>E-mailadres</label>
+            <input name="contact_email" defaultValue={site.email} placeholder="info@yoursite.nl" className={input} />
+          </div>
+          <div>
+            <label className={label}>Straat + huisnummer</label>
+            <input name="address_street" defaultValue={site.address.street} placeholder="Hoofdstraat 1" className={input} />
+          </div>
+          <div>
+            <label className={label}>Postcode</label>
+            <input name="address_zip" defaultValue={site.address.zip} placeholder="1234 AB" className={input} />
+          </div>
+          <div>
+            <label className={label}>Plaats</label>
+            <input name="address_city" defaultValue={site.address.city} placeholder="Enschede" className={input} />
+          </div>
+          <div>
+            <label className={label}>KvK-nummer</label>
+            <input name="kvk_number" defaultValue={site.kvk.startsWith("KvK ") ? site.kvk.slice(4) : site.kvk} placeholder="82345678" className={input} />
+          </div>
+          <div>
+            <label className={label}>BTW-identificatienummer</label>
+            <input name="btw_id" defaultValue={site.btw.startsWith("BTW ") ? site.btw.slice(4) : site.btw} placeholder="NL123456789B01" className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <button className={btn}>Opslaan</button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── socials ── */}
+      <Card title="Social media" hint="Links shown in the footer — use a full URL including https://">
+        <form action={saveSocialsAction} className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className={label}>Instagram</label>
+            <input name="social_instagram" defaultValue={site.socials.instagram} placeholder="https://instagram.com/…" className={input} />
+          </div>
+          <div>
+            <label className={label}>Facebook</label>
+            <input name="social_facebook" defaultValue={site.socials.facebook} placeholder="https://facebook.com/…" className={input} />
+          </div>
+          <div>
+            <label className={label}>TikTok</label>
+            <input name="social_tiktok" defaultValue={site.socials.tiktok} placeholder="https://tiktok.com/@…" className={input} />
+          </div>
+          <div>
+            <label className={label}>YouTube</label>
+            <input name="social_youtube" defaultValue={site.socials.youtube} placeholder="https://youtube.com/@…" className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <button className={btn}>Opslaan</button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── branding: name, logo, favicon, banner ── */}
+      <Card title="Huisstijl" hint="Elke upload hoort bij een eigen opslaanknop — wijzigen kan los van elkaar.">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <form action={saveBrandingAction} className="space-y-2">
+            <label className={label}>Website naam</label>
+            <input name="site_name" defaultValue={site.name} className={input} />
+            <button className={btn}>Naam opslaan</button>
+          </form>
+          <form action={uploadLogoAction} className="space-y-2">
+            <label className={label}>Logo (header en voettekst)</label>
+            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+            {logoRel && <img src={mediaUrl(logoRel)} alt="Huidig logo" className="h-10 w-10 rounded-full object-cover border border-edge" />}
+            <button className={btn}>Logo uploaden</button>
+          </form>
+          <form action={uploadFaviconAction} className="space-y-2">
+            <label className={label}>Favicon (browser tab)</label>
+            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+            {faviconRel && <img src={mediaUrl(faviconRel)} alt="Huidig favicon" className="h-10 w-10 rounded-full object-cover border border-edge" />}
+            <button className={btn}>Favicon uploaden</button>
+          </form>
+          <div className="space-y-2">
+            <form action={uploadBannerAction} className="space-y-2">
+              <label className={label}>Bannervermelding (homepage)</label>
+              <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+              {hasCustomBanner && <p className="text-xs text-volt">Aangepaste bannervermelding actief</p>}
+              <button className={btn}>Banner uploaden</button>
+            </form>
+            {hasCustomBanner ? (
+              <form action={resetBannerAction}>
+                <button className="w-full px-4 py-2 rounded-xl bg-panel-dim border border-edge hover:border-volt/60 text-white text-sm transition-colors">
+                  Standaardbanner herstellen
+                </button>
+              </form>
+            ) : (
+              <p className="text-xs text-body/60">Geen aangepaste bannervermelding — de standaardbanner wordt getoond.</p>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {/* ── colors ── */}
+      <Card title="Websitekleuren" hint="De accentkleur (knoppen, links) en de achtergrondkleuren van de site.">
+        <form action={saveColorsAction} className="grid sm:grid-cols-2 gap-3">
+          {([
+            ["theme_volt", "Accentkleur"],
+            ["theme_ink", "Achtergrond"],
+            ["theme_panel", "Kaartkleur"],
+            ["theme_edge", "Randkleur"],
+          ] as const).map(([key, labelTxt]) => (
+            <div key={key}>
+              <label className={label}>{labelTxt}</label>
+              <input type="color" name={key} defaultValue={theme(key, "#8b5cf6")}
+                className="h-10 w-full rounded-lg border border-edge bg-panel cursor-pointer p-1" />
+            </div>
+          ))}
+          <div className="sm:col-span-2">
+            <button className={btn}>Opslaan</button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}

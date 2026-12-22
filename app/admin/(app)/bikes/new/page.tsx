@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import { saveBikeAction } from "../actions";
+
+export const metadata: Metadata = { title: "Nieuwe motor — admin" };
+
+const inputCls = "w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none";
+
+export default function NewBikePage() {
+  return (
+    <div className="mx-auto max-w-lg space-y-6">
+      <h1 className="font-display text-2xl font-bold">Nieuwe motor</h1>
+
+      <form action={saveBikeAction as never} className="space-y-4">
+        <input type="hidden" name="id" value="" />
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm"><span className="text-body">Merk *</span>
+            <input required name="make" placeholder="bijv. Harley-Davidson" className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">Model *</span>
+            <input required name="model" placeholder="bijv. Sportster Street 883" className={inputCls} /></label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm"><span className="text-body">Bouwjaar *</span>
+            <input required name="year" type="number" min={1950} max={2100} placeholder={String(new Date().getFullYear())} className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">Price (€) *</span>
+            <input required name="price_eur" type="number" min={50} max={5000000} step="1" placeholder="2500" className={inputCls} /></label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm"><span className="text-body">Mileage (km)</span>
+            <input name="mileage" type="number" min={0} max={999999} placeholder="12000" className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">Engine cc</span>
+            <input name="engine_cc" type="number" min={0} max={5000} placeholder="1200" className={inputCls} /></label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm"><span className="text-body">Vermogen (kW)</span>
+            <input name="power_kw" type="number" step="0.1" min={0} max={500} placeholder="40" className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">Status</span>
+            <select name="status" className={inputCls}>
+              <option value="available">beschikbaar</option>
+              <option value="reserved">gereserveerd</option>
+              <option value="sold">verkocht</option>
+            </select></label>
+        </div>
+
+        <label className="text-sm block"><span className="text-body">Beschrijving</span>
+          <textarea name="description" rows={4} placeholder={'bijv. „Instapklare motor met nieuwe banden en geldige APK tot 2027”…'} className={inputCls + " resize-y"} /></label>
+
+        <label className="block cursor-pointer rounded-xl border-2 border-dashed border-edge hover:border-volt/60 transition-colors px-4 py-3 text-center text-sm text-body hover:text-volt">
+          <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" className="hidden" />
+          Foto&apos;s toevoegen (max 6) — optioneel
+        </label>
+
+        <div className="flex gap-3">
+          <button type="submit"
+            className="px-5 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold transition-colors glow-volt">
+            Opslaan
+          </button>
+          <a href="/admin/bikes" className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Annuleer</a>
+        </div>
+      </form>
+
+      <p className="text-xs text-body/60">* Verplichte velden. Foto&apos;s kunnen direct bij het aanmaken worden toegevoegd (max 6).</p>
+    </div>
+  );
+}

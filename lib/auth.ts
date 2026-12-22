@@ -1,0 +1,232 @@
+import "server-only";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { cookies, headers } from "next/headers";
+import { SignJWT, jwtVerify } from "jose";
+import { db, getUser } from "./db";
+
+/**
+ * Auth: stateless signed-cookie sessions (jose, HS256) + optional WebAuthn passkeys.
+ * Secrets live in data/.secret (auto-generated on first run) or SESSION_SECRET env.
+ */
+
+const secretPath = path.join(process.cwd(), "data", ".secret");
+
+function loadSecret(): Uint8Array {
+  let key = process.env.SESSION_SECRET;
+  if (!key) {
+    if (fs.existsSync(secretPath)) key = fs.readFileSync(secretPath, "utf8").trim();
+    else {
+      key = crypto.randomBytes(32).toString("hex");
+      fs.mkdirSync(path.dirname(secretPath), { recursive: true });
+      fs.writeFileSync(secretPath, key, { mode: 0o600 });
+    }
+  }
+  return new TextEncoder().encode(key);
+}
+const secret = /* cache per process */ (globalThis as Record<string, unknown>).__ms_secret ?? loadSecret();
+
+const COOKIE = "ms_session";
+const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+
+export async function createSession(username: string, role: string) {
+  const token = await new SignJWT({ sub: username, role })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${MAX_AGE / 60}m`)
+    .sign(secret as Uint8Array);
+  const store = await cookies();
+  store.set(COOKIE, token, {
+    httpOnly: true, sameSite: "lax", secure: await cookieSecure(),
+    path: "/", maxAge: MAX_AGE,
+  });
+}
+
+export async function destroySession() {
+  const store = await cookies();
+  store.delete(COOKIE);
+}
+
+/**
+ * Whether the session cookie should carry the Secure attribute.
+ * Plain-HTTP access (LAN IP, machine hostname, no proxy) must NOT mark it Secure:
+ * browsers then store the cookie but never send it back and every admin page
+ * bounces to /admin/login. Override with COOKIE_SECURE=true|false.
+ */
+async function cookieSecure(): Promise<boolean> {
+  const forced = process.env.COOKIE_SECURE;
+  if (forced !== undefined) return forced === "true";
+  try {
+    const h = await headers();
+    const proto = h.get("x-forwarded-proto"); // set by our reverse proxy when TLS terminates there
+    if (proto) return proto === "https";
+  } catch { /* not in a request scope */ }
+  return false; // direct/local access: keep the cookie sendable over plain HTTP
+}
+
+/** Returns the logged-in admin user row, or null. Never throws. */
+export async function currentUser(): Promise<{ username: string; role: string } | null> {
+  try {
+    const store = await cookies();
+    const token = store.get(COOKIE)?.value;
+    if (!token) return null;
+    const { payload } = await jwtVerify(token, secret as Uint8Array, { algorithms: ["HS256"] });
+    return typeof payload.sub === "string" ? { username: payload.sub, role: String(payload.role ?? "admin") } : null;
+  } catch { return null; }
+}
+
+/** Guard for admin pages & mutations — redirect helper for pages, throws for actions. */
+export async function requireAdmin() {
+  const u = await currentUser();
+  if (!u) throw new Error("UNAUTHORIZED");
+  return u;
+}
+
+/* ── password login with lockout + rate limit ───────────────────────────── */
+
+const attempts = new Map<string, { n: number; reset: number }>();
+
+export function rateOk(key: string, limit = 8, windowMs = 15 * 60_000) {
+  const now = Date.now();
+  const a = attempts.get(key);
+  if (!a || a.reset < now) { attempts.set(key, { n: 1, reset: now + windowMs }); return true; }
+  if (a.n >= limit) return false;
+  a.n++; return true;
+}
+
+export function checkRateLimit(username: string, ip: string) {
+  const key = `${username.toLowerCase()}|${ip}`;
+  if (!rateOk(key)) return "Te veel inlogpogingen — probeer over 15 minuten opnieuw.";
+  const u = getUser(username);
+  if (u?.locked_until && u.locked_until > Date.now())
+    return `Account vergrendeld tot ${new Date(u.locked_until).toLocaleTimeString("nl-NL")}.`;
+  return null;
+}
+
+export function registerFailure(username: string) {
+  const u = getUser(username); if (!u) return;
+  const failed = u.failed + 1;
+  const lockedUntil = failed >= 5 ? Date.now() + 15 * 60_000 : 0;
+  dbUpdateUser(username, { failed, locked_until: lockedUntil });
+}
+export function clearFailures(username: string) { dbUpdateUser(username, { failed: 0, locked_until: 0 }); }
+
+function dbUpdateUser(username: string, patch: Record<string, unknown>) {
+  const sets = Object.keys(patch).map((k) => `${k} = ?`).join(", ");
+  db.prepare(`UPDATE users SET ${sets} WHERE username = ?`)
+    .run(...Object.values(patch), username);
+}
+
+export function verifyPassword(username: string, password: string): boolean {
+  const u = getUser(username);
+  if (!u) { /* hash a dummy to keep timing constant for unknown users */ crypto.scryptSync(password, "dummiesalt", 64); return false; }
+  const hash = crypto.scryptSync(password, u.salt, 64).toString("hex");
+  const expected = Buffer.from(u.scrypt_hash, "hex"), actual = Buffer.from(hash, "hex");
+  const ok = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  if (!ok) registerFailure(username); else clearFailures(username);
+  return ok;
+}
+
+/** Role lookup for session creation (never throws). */
+export function getUserRoleSafe(username: string): string {
+  try { return getUser(username)?.role ?? "admin"; } catch { return "admin"; }
+}
+
+/* ── WebAuthn passkeys (@simplewebauthn/server) ──────────────────────────── */
+
+let webauthnMod: typeof import("@simplewebauthn/server") | null = null;
+async function wa() {
+  if (!webauthnMod) webauthnMod = await import("@simplewebauthn/server");
+  return webauthnMod!;
+}
+
+export const rpId = () => process.env.WEBAUTHN_RP_ID || "localhost";
+export const origin = () => process.env.NEXT_PUBLIC_ORIGIN || "http://localhost:3000";
+
+/** Stored credential ids for excludeCredentials (base64url strings), never throws. */
+function storedCredIds(u: { passkey_cred: string | null }): string[] {
+  if (!u.passkey_cred) return [];
+  try { const j = JSON.parse(u.passkey_cred); return typeof j?.id === "string" ? [j.id] : []; } catch { return []; }
+}
+
+/** Start a registration ceremony for the logged-in admin. Returns options to pass to the browser. */
+export async function beginPasskeyRegistration(username: string) {
+  const { generateRegistrationOptions } = await wa();
+  const u = getUser(username); if (!u) throw new Error("UNAUTHORIZED");
+  const options = await generateRegistrationOptions({
+    rpName: "MotoSchurink", rpID: rpId(), userName: username,
+    userDisplayName: username,
+    attestationType: "none",
+    authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+    excludeCredentials: storedCredIds(u).map((id) => ({ id })),
+  });
+  const g = globalThis as Record<string, unknown>;
+  if (!g.__ms_ch) g.__ms_ch = new Map();
+  (g.__ms_ch as Map<string, string>).set(username, options.challenge);
+  return options;
+}
+
+export async function verifyPasskeyRegistration(username: string, attestation: unknown) {
+  const { verifyRegistrationResponse } = await wa();
+  const challengeMap = ((globalThis as Record<string, unknown>).__ms_ch ?? new Map()) as Map<string, string>;
+  const expected = challengeMap.get(username); if (!expected) return false;
+  challengeMap.delete(username);
+  try {
+    const res = await verifyRegistrationResponse({
+      response: attestation as Parameters<typeof verifyRegistrationResponse>[0]["response"],
+      expectedChallenge: expected, expectedOrigin: origin(), expectedRPID: rpId(),
+      requireUserVerification: false,
+    });
+    const info = res.verified ? res.registrationInfo : undefined;
+    if (!info?.credential) return false;
+    const cred = JSON.stringify({
+      id: info.credential.id,
+      publicKey: Buffer.from(info.credential.publicKey).toString("base64url"),
+      counter: info.credential.counter ?? 0,
+    });
+    dbUpdateUser(username, { passkey_cred: cred });
+    return true;
+  } catch { return false; }
+}
+
+export async function beginPasskeyLogin(username: string) {
+  const { generateAuthenticationOptions } = await wa();
+  const u = getUser(username);
+  if (!u?.passkey_cred) return null;
+  /* v13 types take the base64url credential id directly (no Buffer, no type field) */
+  const storedId = JSON.parse(u.passkey_cred).id as string;
+  const options = await generateAuthenticationOptions({
+    rpID: rpId(), allowCredentials: [{ id: storedId }],
+    userVerification: "preferred",
+  });
+  const g = globalThis as Record<string, unknown>;
+  if (!g.__ms_challenge) g.__ms_challenge = new Map();
+  (g.__ms_challenge as Map<string, string>).set("login", options.challenge);
+  return options;
+}
+
+export async function verifyPasskeyLogin(userId: string, assertion: Record<string, unknown>) {
+  const { verifyAuthenticationResponse } = await wa();
+  const u = getUser(userId); if (!u?.passkey_cred) return null;
+  const challengeMap = ((globalThis as Record<string, unknown>).__ms_challenge ?? new Map()) as Map<string, string>;
+  const expected = challengeMap.get("login"); if (!expected) return null;
+  challengeMap.delete("login");
+  let cred;
+  try {
+    const stored = JSON.parse(u.passkey_cred);
+    const o = await verifyAuthenticationResponse({
+      response: assertion as unknown as Parameters<typeof verifyAuthenticationResponse>[0]["response"],
+      expectedChallenge: expected, expectedOrigin: origin(), expectedRPID: rpId(),
+      credential: {
+        id: stored.id as string,
+        publicKey: new Uint8Array(Buffer.from(stored.publicKey as string, "base64url")),
+        counter: u.passkey_counter ?? 0,
+      },
+      requireUserVerification: false,
+    });
+    if (!o.verified) return null;
+    dbUpdateUser(userId, { passkey_counter: o.authenticationInfo.newCounter });
+    return true;
+  } catch { return null; }
+}
