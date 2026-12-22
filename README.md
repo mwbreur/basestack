@@ -34,6 +34,8 @@ de eigenaar **zelf** alles kan beheren — zonder code aan te raken en zonder ex
 
 ## Quickstart
 
+**Never installed Node before?** Follow **[INSTALL.md](./INSTALL.md)** — it walks you through from empty terminal to a running site, one command at a time.
+
 ```bash
 npm install          # dependencies (Node >= 20)
 npm run seed         # demo-data: eigenaar-login + 5 moto's (idempotent)
