@@ -1,0 +1,165 @@
+# Hosting / deployment guide — putting BaseStack on a server
+
+Two situations, one core setup. Read **Part 0**, then pick your situation:
+
+- **A.** You bought hosting from a company (a "webhosting" package) and they give you SSH access.
+- **B.** There's already a webserver running (your own VPS, or a machine at the shop/office) and you set it up yourself.
+
+If you've never used SSH before: open Terminal (Mac) / Command Prompt→`ssh` (Windows, or use PuTTY), then
+`ssh username@your-server-ip` — the host company told you these three things. Type `yes` when it asks "are you sure?" the first time. Everything from **Part 1** onwards happens *on that server*, typed into that SSH window.
+
+---
+
+## Part 0 — before anything: what you need
+
+1. **SSH access** to the server (host A gives it to you; host B is your own machine).
+2. **The domain name** you'll use (e.g. `moto.example.nl`). In the hosting panel or your registrar's DNS settings, create an **A record** pointing `@` (or `www`) at the server's IP address. Changes usually work within minutes, max 24h.
+3. **A GitHub token** to pull the (private) code: github.com → your avatar → Settings → Developer settings → Personal access tokens → Tokens (classic) → **Generate new token** → check only the `repo` box → copy it. You'll paste it once as a password below; *the terminal shows nothing while you type passwords — that's normal.*
+
+## Part 1 — core setup (identical for situation A and B)
+
+Run these **on the server**, in order:
+
+**1.1 — get Node.js ≥ 20 on the server.** Check first: `node --version`
+- If it prints v20 or newer → skip to 1.2.
+- Debian/Ubuntu with admin rights:
+  ```
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo apt-get install -y nodejs
+  ```
+- No admin rights / other Linux: download the "Linux Binaries (x64)" `.tar.gz` from [nodejs.org](https://nodejs.org) over `scp`/winSCP, extract it in your home folder, and add this line to the bottom of `~/.bashrc` (then run `source ~/.bashrc`):
+  ```
+  export PATH=$HOME/node-v22-linux-x64/bin:$PATH
+  ```
+
+**1.2 — copy the code:**
+```
+cd ~                      # or any folder you like; /srv or /home/yourusername are common
+git clone https://github.com/mwbreur/basestack.git
+cd basestack
+```
+When asked for Username: your GitHub username. For Password: **paste the token** from Part 0 step 3 (not your account password).
+
+**1.3 — secrets & config.** Create the file `.env.local` in the project folder with exactly these lines (fill in your real domain):
+```
+SESSION_SECRET=<paste output of: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))">
+NEXT_PUBLIC_ORIGIN=https://your-domain.tld
+COOKIE_SECURE=true
+WEBAUTHN_RP_ID=your-domain.tld
+```
+(`WEBAUTHN_RP_ID` only matters if you use passkeys; harmless otherwise.)
+
+**1.4 — install, seed, set your own password:**
+```
+npm install                # ±3-5 min, wait for the prompt
+npm run seed               # creates owner account 'eigenaar' + demo content (safe to re-run)
+node scripts/setpassword.mjs eigenaar 'choose-a-real-password'
+```
+The seeded demo bikes/jobs are normal data — delete them from the admin panel like you would any record.
+
+**1.5 — build & start:**
+```
+npm run build             # 2-4 min
+npm start                 # temporary test: does it answer? open http://localhost:3000 on the server itself
+```
+Press `Ctrl+C` once it works — in Part 2 we make it permanent.
+
+## Part 2A — situation A: the hosting company runs it for you
+
+Most managed hosts have a control panel (cPanel / Plesk / their own). Look for one of these:
+- **"Node.js" / "Application Manager" / "Passenger"** section → create an app pointing at this folder, start command `npm start`, port `3000`. Done — skip to Part 3.
+- **No Node option?** Ask their support one question: *"Can I run a long-running Node process on port 3000, and will it be restarted if it crashes?"* If yes → they'll tell you how (often just an SSH control panel toggle or a `@reboot` cron entry).
+- **Last resort (no systemd, no app manager):** add one line to the server's crontab (`crontab -e` → add → save; replace `yourusername` with your SSH username):
+  ```
+  @reboot cd /home/yourusername/basestack && /usr/bin/npm start >> $HOME/basestack.log 2>&1
+  ```
+  (If step 1.1 used the *no-admin-rights* tarball fallback, run `which npm` first and use that exact path instead of `/usr/bin/npm`.) Or simply ask support to add `cd ~/basestack && npm start` to their startup script.
+
+## Part 2B — situation B: you have your own running server
+
+**Make it survive restarts and crashes** (as root or with sudo):
+```
+sudo tee /etc/systemd/system/basestack.service > /dev/null <<'EOF'
+[Unit]
+Description=BaseStack node site
+After=network.target
+
+[Service]
+WorkingDirectory=/home/yourusername/basestack
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now basestack
+```
+(Replace the path with wherever you cloned in step 1.2. Check it: `systemctl status basestack` → should say `active (running)`; logs: `journalctl -u basestack -f`.)
+
+**If the server has less than ~2 GB RAM**, the build can fail — add a swap file once:
+```
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+## Part 3 — HTTPS (the padlock)
+
+**If your host offers "Let's Encrypt / free SSL" in the panel** (most do): click it for your domain. Done.
+
+**Otherwise, with nginx already installed on the server** (ask support or check `nginx -v`) — this file proxies port 80/443 to your app:
+```
+sudo tee /etc/nginx/sites-available/basestack <<'EOF'
+server {
+    server_name your-domain.tld;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+EOF
+sudo ln -s /etc/nginx/sites-available/basestack /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d your-domain.tld    # installs the certificate + auto-renews
+```
+(Tip: you can also let Caddy do it automatically: `caddy reverse-proxy --from your-domain.tld --to :3000` — one command, HTTPS included.)
+(Apache/Caddy equivalent: ask your host — or install Caddy, which does HTTPS automatically: `caddy reverse-proxy --from your-domain.tld --to :3000`.)
+
+## Part 4 — post-launch checklist (5 minutes, do all of them)
+
+1. Open `https://your-domain.tld` — the public site should load with a padlock.
+2. Log in at `/admin/login` with the **new** password you set in 1.4.
+3. **Backups — the entire site is one folder + these three things:**
+   ```
+   tar czf ~/basestack-backup-$(date +%F).tgz data uploads .env.local
+   ```
+   Copy that file off the server regularly (scp to your laptop, or a sync tool). If the disk dies this is everything. **Do this before real traffic.**
+4. Test that a recovery works: on a second folder/machine, untar the backup + **`npm install` + `npm run build` + `npm start`** — the site comes back exactly as it was.
+5. **Write down somewhere** (a paper handover doc): the domain name, the GitHub token, the SSH key path, the recovery e-mail — these are the only things that make this guide work without you.
+
+## Updating later
+
+```
+cd ~/basestack && git pull && npm install && npm run build && sudo systemctl restart basestack
+```
+(If a step fails, check the systemd journal from Part 2B before asking for help: `journalctl -u basestack -n 50`.)
+
+## Troubleshooting, server edition
+
+| Symptom | Fix |
+|---|---|
+| `git clone` asks for Username/Password | Username = your GitHub username, Password = the token from Part 0. (Personal access tokens work as passwords for Git HTTPS on GitHub.) |
+| SSH says `connection refused` | Wrong IP/port or the host blocked SSH — ask the hosting company. |
+| `npm run build` crashes / memory error | Add swap (Part 2B) or build on your own machine and upload the folder. |
+| Password doesn't work at `/admin/login` | Re-run `node scripts/setpassword.mjs eigenaar 'new-password'` — it takes effect immediately. |
+| Site is down after updates | Normally-just do `npm run build`. If a crash happened: check logs, restore from backup, ask mwbreur. |
+| Something in the guide is wrong or unclear | That's mine to fix — report it (mwbreur), issues get closed within a day. |
+| Under server resource limits | A **4 GB RAM/VPS** comfortable; the minimum line is 1 CPU / 1 GB / 20 GB disk. Never share the server with other sites. |

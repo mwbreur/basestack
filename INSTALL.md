@@ -75,6 +75,8 @@ Open **http://localhost:3000/admin/login** and sign in with username `eigenaar` 
 
 ## Secrets & going live (only relevant when putting this on a real server)
 
+Full server walkthrough — hosting companies, VPS, DNS, SSL, backups: **[DEPLOY.md](./DEPLOY.md)**.
+
 - On first run the app writes a random secret to `data/.secret` and uses it automatically — you don't need to do anything for local use.
 - When deploying publicly, create a file named `.env.local` in the project folder with these lines (replace the placeholders):
 
