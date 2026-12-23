@@ -35,7 +35,7 @@ de eigenaar **zelf** alles kan beheren — zonder code aan te raken en zonder ex
 ## Quickstart
 
 **Never installed Node before?** Follow **[INSTALL.md](./INSTALL.md)** — it walks you through from empty terminal to a running site, one command at a time.
-**Putting it on a server?** Read **[DEPLOY.md](./DEPLOY.md)** — step-by-step for both "I have a hosting company" and "I already have a server".
+**Putting it on a server?** Read **[DEPLOY.md](./DEPLOY.md)** — step-by-step for both "I have a hosting company" and "I already have a server", incl. running behind an existing webserver on a sub-path (`BASE_PATH`).
 
 ```bash
 npm install          # dependencies (Node >= 20)

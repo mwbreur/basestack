@@ -106,6 +106,20 @@ sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo swapon /swapf
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
+## Part 2C — variant: the app must live under a sub-path (e.g. https://domain.tld/yoursite/)
+
+Shared hosting where one domain serves several sites, or a server that maps `/yoursite/` → this folder:
+
+1. In `.env.local` add two lines (the sub-path part **including the leading slash, no trailing slash**):
+   ```
+   BASE_PATH=/yoursite
+   NEXT_PUBLIC_ORIGIN=https://your-domain.tld/yoursite
+   ```
+2. `npm run build && npm start` — a dev server is not enough: the built app reads `BASE_PATH` at runtime and prefixes every page, redirect, middleware and asset URL with it. (Older versions of this app broke under sub-paths; fixed in commit `dad6633`.)
+3. Verify from the server itself: `curl -sI http://localhost:3001/yoursite/` must answer **200** (not 307/404).
+
+Everything else (Parts 1, 3) stays the same — only the two env lines change.
+
 ## Part 3 — HTTPS (the padlock)
 
 **If your host offers "Let's Encrypt / free SSL" in the panel** (most do): click it for your domain. Done.
@@ -161,5 +175,6 @@ cd ~/basestack && git pull && npm install && npm run build && sudo systemctl res
 | `npm run build` crashes / memory error | Add swap (Part 2B) or build on your own machine and upload the folder. |
 | Password doesn't work at `/admin/login` | Re-run `node scripts/setpassword.mjs eigenaar 'new-password'` — it takes effect immediately. |
 | Site is down after updates | Normally-just do `npm run build`. If a crash happened: check logs, restore from backup, ask mwbreur. |
+| App runs behind a sub-path but links/redirects break | `BASE_PATH` and `NEXT_PUBLIC_ORIGIN` must each include the full sub-path (`/yoursite`, not `/`). Then **rebuild** (`npm run build`) — the built app prefixes everything with these at runtime. |
 | Something in the guide is wrong or unclear | That's mine to fix — report it (mwbreur), issues get closed within a day. |
 | Under server resource limits | A **4 GB RAM/VPS** comfortable; the minimum line is 1 CPU / 1 GB / 20 GB disk. Never share the server with other sites. |
