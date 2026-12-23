@@ -184,3 +184,20 @@ cd ~/basestack && git pull && npm install && npm run build && sudo systemctl res
 | `better-sqlite3` fails with "Could not locate the bindings file" / native addon error | Node version mismatch: prebuilt binaries exist only for ABIs shipped with LTS lines (Node v22/v24 verified working; Node v26/ABI 147 had no prebuilt for better-sqlite3@11). Fix: install Node ≤24 LTS, or rebuild from source (`npm rebuild better-sqlite3` — needs a C++ toolchain: Visual Studio + MSBuild on Windows, build-essential + python3 on Linux). Upgrading to better-sqlite3@13+ restores prebuild coverage but still requires the toolchain if no prebuilt matches your Node ABI. |
 | Something in the guide is wrong or unclear | That's mine to fix — report it (mwbreur), issues get closed within a day. |
 | Under server resource limits | A **4 GB RAM/VPS** comfortable; the minimum line is 1 CPU / 1 GB / 20 GB disk. Never share the server with other sites. |
+## Workshop appointments
+
+The first app start adds nullable columns and a time index to the existing SQLite database. Back up the database before upgrading. No records need rewriting. Legacy timed requests reserve 60 minutes. Date-only requests remain visible for manual follow-up and do not claim a specific slot.
+
+Use /admin/uren for weekly hours (one range such as 09:00-17:30 per day, unrecognised values close that day). Use /admin/afspraken for dated overrides, service duration, cleanup buffer, a required question per service, and shared capacity. Save the blank row to add another service or override. Defaults are one concurrent booking, 60 minutes of notice, a 90-day inclusive horizon, and 60-minute services without a buffer. Existing requests keep their original reserved length. Changes affect new bookings only.
+
+Times use Europe/Amsterdam. Starts are on quarter hours. The service and buffer must fit before closing. Nonexistent or repeated clock times and intervals crossing a clock change are unavailable. Requests hold capacity immediately. Cancellation releases it permanently. Make a new booking to restore a cancelled slot.
+
+### Optional email provider
+
+No mail is sent by default. To enable it, run a single scheduled worker every five minutes from the app root with the following environment supplied by the scheduler (the script does not read .env.local).
+
+- APPOINTMENT_MAIL_URL sets the HTTPS endpoint of your email delivery adapter.
+- APPOINTMENT_MAIL_TOKEN optionally supplies a bearer token.
+- APPOINTMENT_REMINDER_HOURS sets the reminder window (24 by default, 0 disables reminders).
+
+Run `flock -n data/appointment-mail.lock node scripts/appointment-mail.mjs`. The provider receives a JSON POST with event (confirmation or reminder), to, service, time (local YYYY-MM-DDTHH:mm), and timeZone. It must deduplicate on the Idempotency-Key header and return 2xx on acceptance. Failures are retried on the next run. Only future confirmed bookings with a service receive mail. Confirmation inside the reminder window replaces the reminder. Test with a staging adapter before enabling production delivery.

@@ -11,6 +11,7 @@
     "test": "npm run typecheck && npm run build && node scripts/run-regressions.mjs"
   },
   "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
     "@simplewebauthn/server": "^13.1.0",
     "better-sqlite3": "^11.8.0",
     "jose": "^5.9.6",

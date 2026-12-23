@@ -1,3 +1,5 @@
+import {schedule} from "@/lib/scheduling"
+import {bounds} from "@/lib/slots.mjs"
 import type { Metadata } from "next";
 import { site, waLink } from "@/lib/site";
 import { getHours } from "@/lib/hours";
@@ -6,6 +8,7 @@ import { AppointmentForm } from "@/components/AppointmentForm";
 export const dynamic = "force-dynamic"; // live opening hours, never a build-time snapshot
 
 export default function ContactPage() {
+  const config = schedule();
   const hours = getHours(); // same source as /admin/uren (settings table via lib/hours)
   // computed per request — module-level constants would snapshot site.* at server start and ignore settings changes
   const addressDisplay = `${site.address.street}, ${site.address.zip} ${site.address.city} (${site.address.country})`;
@@ -43,7 +46,7 @@ export default function ContactPage() {
         {/* Booking form */}
         <div className="rounded-xl border border-edge bg-panel/40 p-6">
           <h2 className="font-display text-xl font-bold mb-4">Boek een afspraak</h2>
-          <AppointmentForm />
+          <AppointmentForm types={config.types} {...bounds(config.days)} />
         </div>
       </div>
     </section>
