@@ -23,11 +23,13 @@ export async function saveBikeAction(formData: FormData) {
   const power_kw = Number(formData.get("power_kw") || 0) || undefined;
   const status = String(formData.get("status") ?? "available") as "available" | "reserved" | "sold";
   const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
+  const frame_number = String(formData.get("frame_number") ?? "").trim().slice(0, 100);
+  const kenteken = String(formData.get("kenteken") ?? "").trim().toUpperCase().slice(0, 20);
 
   if (!make || !model) return { error: "Vul merk en model in." };
   if (!Number.isFinite(year) || year < 1950 || year > 2100) return { error: "Geef een geldig bouwjaar (1950–2100)." };
   if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) return { error: "Kilometerstand moet positief zijn." };
-  if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: "Priceer tussen €50 en €5.000.000." };
+  if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: "Prijs tussen €50 en €5.000.000." };
 
   const price_cents = Math.round(price_eur * 100);
   if (!id) {
@@ -40,7 +42,7 @@ export async function saveBikeAction(formData: FormData) {
       id, make, model, year,
       price_cents, mileage,
       engine_cc: engine_cc ?? null, power_kw: power_kw ?? null,
-      status, description,
+      status, description, frame_number, kenteken,
     });
     // optional photos attached at creation time (the new-bike form has a multi-file input)
     const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);

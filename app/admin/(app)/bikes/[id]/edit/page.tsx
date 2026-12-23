@@ -34,14 +34,14 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm"><span className="text-body">Bouwjaar *</span>
             <input required name="year" type="number" min={1950} max={2100} defaultValue={bike.year} className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">Price (€) *</span>
+          <label className="text-sm"><span className="text-body">Prijs (€) *</span>
             <input required name="price_eur" type="number" min={50} max={5000000} step="1" defaultValue={Math.round(bike.price_cents / 100)} className={inputCls} /></label>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm"><span className="text-body">Mileage (km)</span>
+          <label className="text-sm"><span className="text-body">Kilometerstand (km)</span>
             <input name="mileage" type="number" min={0} max={999999} defaultValue={bike.mileage} className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">Engine cc</span>
+          <label className="text-sm"><span className="text-body">Motorinhoud (cc)</span>
             <input name="engine_cc" type="number" min={0} max={5000} defaultValue={bike.engine_cc ?? ""} className={inputCls} /></label>
         </div>
 
@@ -55,6 +55,14 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
               <option value="sold">verkocht</option>
             </select></label>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm"><span className="text-body">Framenummer <span className="text-body/60">(admin only)</span></span>
+            <input name="frame_number" defaultValue={bike.frame_number ?? ""} placeholder="bijv. JH4KA4630RC001234" className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">Kenteken <span className="text-body/60">(admin only)</span></span>
+            <input name="kenteken" defaultValue={bike.kenteken ?? ""} placeholder="bijv. 12-ABC-3" className={inputCls} /></label>
+        </div>
+        <p className="text-xs text-body/60">Framenummer en kenteken zijn alleen zichtbaar in de admin en worden nooit op klantpagina&apos;s getoond.</p>
 
         <label className="text-sm block"><span className="text-body">Beschrijving</span>
           <textarea name="description" rows={4} defaultValue={bike.description} className={inputCls + " resize-y"} />

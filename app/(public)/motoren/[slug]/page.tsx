@@ -47,8 +47,8 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
         {/* Key specs grid */}
         <dl className="mt-6 grid grid-cols-2 gap-2 text-sm">
           {spec("Bouwjaar", bike.year)}
-          {spec("Mileage", fmtKm(bike.mileage))}
-          {spec("Motor", bike.engine_cc ? `${bike.engine_cc} cc` : null)}
+          {spec("Kilometerstand", fmtKm(bike.mileage))}
+          {spec("Motorinhoud", bike.engine_cc ? `${bike.engine_cc} cc` : null)}
           {spec("Vermogen", bike.power_kw ? `${Math.round(bike.power_kw)} pk` : null)}
         </dl>
 
