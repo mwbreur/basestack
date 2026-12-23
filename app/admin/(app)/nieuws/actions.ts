@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { addNieuws, deleteNieuws, updateNieuwsPost } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
+import { requireAdmin } from "@/lib/auth";
 
 /** Create a news post (title + body + optional photo) shown in the home page nieuws section. */
 export async function addNieuwsPost(formData: FormData): Promise<void> {
+  await requireAdmin();
   const title = String(formData.get("title") ?? "").trim().slice(0, 200);
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
   if (title.length < 2) return; // form inputs carry required/minLength as first line of defence
@@ -25,6 +27,7 @@ export async function addNieuwsPost(formData: FormData): Promise<void> {
 }
 
 export async function removeNieuwsPost(formData: FormData): Promise<void> {
+  await requireAdmin();
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
   deleteNieuws(id);
@@ -34,6 +37,7 @@ export async function removeNieuwsPost(formData: FormData): Promise<void> {
 
 /** Edit an existing news post (title/body; a newly attached photo replaces the old one). */
 export async function editNieuwsPost(formData: FormData): Promise<void> {
+  await requireAdmin();
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
   const title = String(formData.get("title") ?? "").trim().slice(0, 200);

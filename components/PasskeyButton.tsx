@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { passkeyOptions, passkeyLogin } from "@/app/admin/(auth)/login/actions";
 
 /**
@@ -9,6 +10,7 @@ import { passkeyOptions, passkeyLogin } from "@/app/admin/(auth)/login/actions";
  */
 export function PasskeyButton({ username }: { username: string }) {
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
 
   async function start() {
     const u = username.trim().toLowerCase();
@@ -37,7 +39,9 @@ export function PasskeyButton({ username }: { username: string }) {
       const json = JSON.stringify(cred);
       const rawId = (cred as PublicKeyCredential).rawId;
       const res = await passkeyLogin(u, rawIdToBase64url(rawId), json);
-      if (res === "ok") location.assign("/admin");
+      // useRouter().push() applies the deployment basePath automatically;
+      // a raw location.assign would bypass it and 404 under sub-path mounts.
+      if (res === "ok") router.push("/admin");
       else alert("Passkey inloggen mislukt — probeer opnieuw.");
     } catch {
       alert("Inloggen via passkey geannuleerd of mislukt.");

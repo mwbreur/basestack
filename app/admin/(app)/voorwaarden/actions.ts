@@ -11,7 +11,7 @@ import { setSetting } from "@/lib/db";
 export async function saveTermsAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const text = String(formData.get("text") ?? "").trim().slice(0, 20000);
-  if (!text) actionRedirect("/admin/voorwaarden"); // nothing to save — go back without wiping
+  if (!text) await actionRedirect("/admin/voorwaarden"); // nothing to save — go back without wiping
   setSetting("terms", text);
   revalidatePath("/voorwaarden");
   revalidatePath("/admin/voorwaarden");

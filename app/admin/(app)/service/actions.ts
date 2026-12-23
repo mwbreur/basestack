@@ -28,7 +28,7 @@ export async function createServiceJobAction(formData: FormData): Promise<void> 
   revalidatePath("/admin/service");
   // jump straight into the new job so parts/labor can be added immediately
   const { redirect } = await import("next/navigation");
-  actionRedirect(jobPath(id));
+  await actionRedirect(jobPath(id));
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {

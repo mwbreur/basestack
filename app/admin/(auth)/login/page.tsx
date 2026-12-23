@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
+import { currentUser } from "@/lib/auth";
+import { absPath } from "@/lib/absPath";
 
 export const metadata: Metadata = { title: "Admin inloggen — MotoSchurink" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  // Already signed in? Don't show the form again (issue #5). absPath so the
+  // target carries the deployment basePath when the app is mounted under a sub-path.
+  if (await currentUser()) redirect(absPath("/admin"));
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">

@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, requireAdmin } from "@/lib/auth";
+import { absPath } from "@/lib/absPath";
 import { logoutAction } from "@/app/admin/(auth)/login/actions";
 
 /** Protected admin shell: every page under this layout requires a valid session. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
-  if (!user) redirect("/admin/login");
+  // absPath: Next does not prepend basePath to server-component redirects, so a
+  // sub-path deployment (BASE_PATH=/yoursite) still lands on the right URL even
+  // when middleware is bypassed or disabled (issue #3 defense-in-depth).
+  if (!user) redirect(absPath("/admin/login"));
 
   return (
     <div className="h-screen flex overflow-hidden">

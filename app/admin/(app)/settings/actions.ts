@@ -29,7 +29,7 @@ export async function saveContactAction(formData: FormData): Promise<void> {
     setIfPresent(formData, key);
   }
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 export async function saveSocialsAction(formData: FormData): Promise<void> {
@@ -38,7 +38,7 @@ export async function saveSocialsAction(formData: FormData): Promise<void> {
     setIfPresent(formData, key);
   }
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 export async function saveBrandingAction(formData: FormData): Promise<void> {
@@ -46,7 +46,7 @@ export async function saveBrandingAction(formData: FormData): Promise<void> {
   const name = String(formData.get("site_name") ?? "").trim();
   setSetting("site_name", name); // empty input clears the override → default name returns
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 async function readImage(formData: FormData): Promise<File> {
@@ -61,7 +61,7 @@ export async function uploadLogoAction(formData: FormData): Promise<void> {
   const { relPath } = await saveUploadedFile(file, "site");
   setSetting("brand_logo", relPath);
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 export async function uploadFaviconAction(formData: FormData): Promise<void> {
@@ -70,7 +70,7 @@ export async function uploadFaviconAction(formData: FormData): Promise<void> {
   const { relPath } = await saveUploadedFile(file, "site");
   setSetting("brand_favicon", relPath);
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 /** The hero prefers uploads/hero.webp when it exists (see app/(public)/page.tsx). */
@@ -85,7 +85,7 @@ export async function uploadBannerAction(formData: FormData): Promise<void> {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, await img.webp({ quality: 82 }).toBuffer());
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 export async function resetBannerAction(): Promise<void> {
@@ -93,7 +93,7 @@ export async function resetBannerAction(): Promise<void> {
   const p = path.join(process.cwd(), "uploads", "hero.webp");
   if (fs.existsSync(p)) fs.unlinkSync(p);
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -106,5 +106,5 @@ export async function saveColorsAction(formData: FormData): Promise<void> {
     else setSetting(key, ""); // invalid/empty → fall back to the shipped theme
   }
   revalidateSite();
-  actionRedirect("/admin/settings");
+  await actionRedirect("/admin/settings");
 }
