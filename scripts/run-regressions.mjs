@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import Database from "better-sqlite3";
 
 const ROOT = process.cwd();
 
@@ -62,6 +63,21 @@ if (scripts.length === 0) {
   process.exit(0);
 }
 
+// All scripts share this one server + SQLite database, so abuse-control state
+// would otherwise leak between them: e.g. test-form-throttle deliberately
+// exhausts the inkoop throttle window, which would make a later script's
+// first submission come back throttled. Every script therefore starts from
+// a clean slate (throttle windows and dedupe fingerprints are cleared).
+function resetAbuseState() {
+  const dbPath = path.join(ROOT, "data", "motoschurink.db");
+  if (!fs.existsSync(dbPath)) return;
+  try {
+    const db = new Database(dbPath);
+    db.exec("DELETE FROM form_throttle; DELETE FROM form_fingerprints;");
+    db.close();
+  } catch { /* tables not created yet (first run before any form action) */ }
+}
+
 if (!(await waitReady())) {
   console.error(`run-regressions: server did not answer within 90s on ${BASE}\n--- server log ---\n${serverLog.slice(-2000)}`);
   server.kill("SIGTERM");
@@ -71,6 +87,7 @@ if (!(await waitReady())) {
 let failed = 0;
 for (const name of scripts) {
   console.log(`\n=== ${name} ===`);
+  resetAbuseState();
   const code = await new Promise((resolve) => {
     const child = spawn("node", [path.join("scripts", name)], {
       cwd: ROOT,

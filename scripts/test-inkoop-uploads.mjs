@@ -24,11 +24,13 @@ import path from "node:path";
 
 const BASE = process.env.BASE ?? "http://localhost:3001/unsloth/basestack";
 const MARK = "INKOOP-TEST-" + Math.random().toString(36).slice(2, 8); // per-run marker so we only touch our own rows
-const PROBE_EMAIL = `${MARK.toLowerCase()}@probe.invalid`;
+// Each scenario gets its own sender identity: the dedupe fingerprint (lib/abuse.ts)
+// deliberately excludes free-text notes, so scenarios sharing contact fields would
+// otherwise collide as "exact retries" of each other within the dedup window.
+const emailFor = (marker) => `${marker.toLowerCase().replace(/[^a-z0-9]+/g, "-")}@probe.invalid`;
 
 const db = new Database(path.join(process.cwd(), "data", "motoschurink.db"));
 const inkoopCount = () => db.prepare("SELECT COUNT(*) c, COALESCE(MAX(id),0) m FROM inkoop_requests").get();
-const subsForProbe = () => db.prepare("SELECT COUNT(*) c FROM newsletter_subscribers WHERE email = ?").all(PROBE_EMAIL).length;
 
 // The synthetic photo payload for case B: a real, tiny JPEG so sharp() accepts it.
 const PHOTO_BYTES = fs.readFileSync(path.join(process.cwd(), "logo.jpeg")); // 12 KB — ≥ the 1 KB per-file floor in lib/uploads.ts
@@ -37,7 +39,7 @@ function baseFields(marker, actionId) {
   const fd = new FormData();
   fd.append("name", "Test Aanvrager");
   fd.append("phone", "0612345678");
-  fd.append("email", PROBE_EMAIL);
+  fd.append("email", emailFor(marker));
   fd.append("kenteken", "AB-12-C");
   fd.append("mileage", "12345");
   fd.append("postcode", "1234 AB");
@@ -62,7 +64,8 @@ let actionField = null;
 const probedRows = [];
 for (const id of actionIds) {
   const before = inkoopCount();
-  const fd = baseFields("PROBE-" + id.slice(0, 6), id);
+  const probeMarker = "PROBE-" + id.slice(0, 6);
+  const fd = baseFields(probeMarker, id);
   fd.append("photos", new Blob([PHOTO_BYTES], { type: "image/jpeg" }), "probe.jpg");
   const res = await fetch(`${BASE}/inkoop`, { method: "POST", body: fd, redirect: "manual" }).catch((e) => ({ status: "ERR:" + e.message }));
   const after = inkoopCount();
@@ -74,7 +77,7 @@ for (const id of actionIds) {
     break;
   }
   // wrong action (e.g. the footer newsletter form): undo its side effect so probing leaves no trace
-  db.prepare("DELETE FROM newsletter_subscribers WHERE email = ?").run(PROBE_EMAIL);
+  db.prepare("DELETE FROM newsletter_subscribers WHERE email = ?").run(emailFor(probeMarker));
 }
 if (!actionField) { console.error("FAIL: could not identify the submitInkoop action id among " + actionIds.length + " candidates"); process.exit(1); }
 // remove probe rows and their upload dirs
@@ -83,6 +86,14 @@ for (const rid of probedRows) {
   db.prepare("DELETE FROM inkoop_requests WHERE id = ?").run(rid);
   fs.rmSync(path.join(process.cwd(), "uploads", "inkoop", String(rid)), { recursive: true, force: true });
 }
+
+// Probing is test scaffolding, not user traffic: release the throttle/dedup slots the
+// discovery consumed so every check below starts from a clean abuse-control window.
+// (The inkoop scope allows max 3 submissions per 120s globally — without this reset the
+// probe plus three checks would exceed the window and later checks would be throttled
+// instead of exercising the behaviour they actually assert.)
+db.prepare("DELETE FROM form_throttle WHERE scope = ?").run("inkoop");
+db.prepare("DELETE FROM form_fingerprints WHERE scope = ?").run("inkoop");
 
 let failures = 0;
 const check = (name, ok, detail = "") => { console.log((ok ? "PASS" : "FAIL") + "  " + name + (detail ? "  (" + detail + ")" : "")); if (!ok) failures++; };
