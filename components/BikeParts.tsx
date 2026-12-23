@@ -18,7 +18,7 @@ export function StatusBadge({ status }: { status: BikeRow["status"] }) {
 }
 
 /** Inventory card used on the home page and the /motoren grid. Server component. */
-export function BikeCard({ bike, thumb }: { bike: BikeRow; thumb?: string | null }) {
+export function BikeCard({ bike, thumb, large = false }: { bike: BikeRow; thumb?: string | null; large?: boolean }) {
   return (
     <Link href={`/motoren/${bike.slug}`}
       className="group rounded-xl overflow-hidden border border-edge bg-panel hover:border-volt/60 transition-colors">
@@ -26,15 +26,15 @@ export function BikeCard({ bike, thumb }: { bike: BikeRow; thumb?: string | null
         {thumb
           ? <img src={thumb} alt={`${bike.make} ${bike.model}`} loading="lazy"
               className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
-          : <div className="h-full w-full bg-gradient-to-br from-panel to-ink flex items-center justify-center text-body/40 text-sm">Foto volgt</div>}
-        <div className="absolute top-2 left-2"><StatusBadge status={bike.status} /></div>
+          : <div className={`h-full w-full bg-gradient-to-br from-panel to-ink flex items-center justify-center text-body/40 ${large ? 'text-base' : 'text-sm'}`}>Foto volgt</div>}
+        <div className={large ? 'absolute top-2.5 left-2.5' : 'absolute top-2 left-2'}><StatusBadge status={bike.status} /></div>
       </div>
-      <div className="p-4">
+      <div className={large ? 'p-5' : 'p-4'}>
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display font-semibold text-lg leading-tight">{bike.make} {bike.model}</h3>
-          <span className="text-volt font-display font-bold whitespace-nowrap">{fmtPrice(bike.price_cents)}</span>
+          <h3 className={`font-display font-semibold leading-tight ${large ? 'text-[1.35rem]' : 'text-lg'}`}>{bike.make} {bike.model}</h3>
+          <span className={`text-volt font-display font-bold whitespace-nowrap ${large ? 'text-[1.15rem]' : ''}`}>{fmtPrice(bike.price_cents)}</span>
         </div>
-        <div className="mt-1 text-sm text-body">{bike.year} · {fmtKm(bike.mileage)}</div>
+        <div className={`mt-1 text-body ${large ? 'text-base' : 'text-sm'}`}>{bike.year} · {fmtKm(bike.mileage)}</div>
       </div>
     </Link>
   );
