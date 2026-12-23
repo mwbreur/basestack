@@ -27,6 +27,51 @@ function loadSecret(): Uint8Array {
 }
 const secret = /* cache per process */ (globalThis as Record<string, unknown>).__ms_secret ?? loadSecret();
 
+/* ------------------------------------------------------------------ *
+ * Issue #10: passkey ceremony challenges live in SQLite, not process
+ * memory. A globalThis Map lost every challenge on restart and could
+ * never be shared across instances (a verify request can land on a
+ * different process than the begin that issued it), and the login map
+ * used one constant key ("login"), so concurrent logins overwrote each
+ * other. Challenges are now keyed per (ceremony kind, user): SQLite's
+ * file-level locking makes consume-once atomic across processes, and
+ * every row carries a short expiry. Same-user concurrent ceremonies
+ * are last-write-wins by design — one active ceremony per user.
+ * ------------------------------------------------------------------ */
+const CHALLENGE_TTL_MS = 5 * 60_000; // ceremonies are short-lived by nature
+db.exec(`CREATE TABLE IF NOT EXISTS passkey_challenges (
+  kind TEXT NOT NULL CHECK(kind IN ('register','login')),
+  user_id TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, user_id)
+)`);
+
+/** Store a challenge for one user + kind, replacing any previous (expired or not) one. */
+function storeChallenge(kind: "register" | "login", userId: string, challenge: string): void {
+  const now = Date.now();
+  // Opportunistic cleanup so expired rows never pile up; also removes same-key rows.
+  db.prepare("DELETE FROM passkey_challenges WHERE expires_at <= ? OR (kind = ? AND user_id = ?)").run(now, kind, userId);
+  db.prepare("INSERT INTO passkey_challenges (kind, user_id, challenge, expires_at) VALUES (?, ?, ?, ?)")
+    .run(kind, userId, challenge, now + CHALLENGE_TTL_MS);
+}
+
+/**
+ * Atomically consume a challenge: returns it exactly once, or null when absent/expired.
+ * The SELECT+DELETE run in one transaction so two concurrent processes can never both
+ * consume the same ceremony (SQLite serializes writers via file locks).
+ */
+function consumeChallenge(kind: "register" | "login", userId: string): string | null {
+  const take = db.transaction(() => {
+    const now = Date.now();
+    const row = db.prepare("SELECT challenge FROM passkey_challenges WHERE kind = ? AND user_id = ? AND expires_at > ?")
+      .get(kind, userId, now) as { challenge: string } | undefined;
+    if (row) db.prepare("DELETE FROM passkey_challenges WHERE kind = ? AND user_id = ?").run(kind, userId);
+    return row?.challenge ?? null;
+  });
+  return take.immediate();
+}
+
 const COOKIE = "ms_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
@@ -166,17 +211,13 @@ export async function beginPasskeyRegistration(username: string) {
     authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
     excludeCredentials: storedCredIds(u).map((id) => ({ id })),
   });
-  const g = globalThis as Record<string, unknown>;
-  if (!g.__ms_ch) g.__ms_ch = new Map();
-  (g.__ms_ch as Map<string, string>).set(username, options.challenge);
+  storeChallenge("register", username, options.challenge);
   return options;
 }
 
 export async function verifyPasskeyRegistration(username: string, attestation: unknown) {
   const { verifyRegistrationResponse } = await wa();
-  const challengeMap = ((globalThis as Record<string, unknown>).__ms_ch ?? new Map()) as Map<string, string>;
-  const expected = challengeMap.get(username); if (!expected) return false;
-  challengeMap.delete(username);
+  const expected = consumeChallenge("register", username); if (!expected) return false;
   try {
     const res = await verifyRegistrationResponse({
       response: attestation as Parameters<typeof verifyRegistrationResponse>[0]["response"],
@@ -205,18 +246,16 @@ export async function beginPasskeyLogin(username: string) {
     rpID: rpId(), allowCredentials: [{ id: storedId }],
     userVerification: "preferred",
   });
-  const g = globalThis as Record<string, unknown>;
-  if (!g.__ms_challenge) g.__ms_challenge = new Map();
-  (g.__ms_challenge as Map<string, string>).set("login", options.challenge);
+  storeChallenge("login", u?.username ?? username, options.challenge);
   return options;
 }
 
 export async function verifyPasskeyLogin(userId: string, assertion: Record<string, unknown>) {
   const { verifyAuthenticationResponse } = await wa();
   const u = getUser(userId); if (!u?.passkey_cred) return null;
-  const challengeMap = ((globalThis as Record<string, unknown>).__ms_challenge ?? new Map()) as Map<string, string>;
-  const expected = challengeMap.get("login"); if (!expected) return null;
-  challengeMap.delete("login");
+  // Challenges are keyed per user (issue #10): the old single "login" key let
+  // concurrent logins overwrite each other's challenges.
+  const expected = consumeChallenge("login", u.username); if (!expected) return null;
   let cred;
   try {
     const stored = JSON.parse(u.passkey_cred);
