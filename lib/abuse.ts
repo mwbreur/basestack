@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
-import { headers } from "next/headers";
+import { currentAddress } from "./client-address.mjs";
 import { db } from "./db";
 import { serverSecret } from "./auth";
 
@@ -26,16 +26,8 @@ import { serverSecret } from "./auth";
  *     it. Filled → silently report success without writing anything (privacy-conscious:
  *     no IP logging, no fingerprinting, no cookies).
  *
- * Client-identity trust model (issue #20): the portal chain is Cloudflare → nginx →
- * this app. Cloudflare sets CF-Connecting-IP on every proxied request and nginx
- * forwards it unchanged, so that header is authoritative when present. Direct/LAN
- * callers (regression scripts, trusted zones) send no headers and share one "local"
- * bucket — deliberately not a per-user quota. Arbitrary client-supplied
- * X-Forwarded-For is only consulted as a fallback and never trusted on its own.
- * Stored identifiers are minimized: buckets are keyed by a truncated HMAC-SHA256 of
- * the client identity using the installation secret (data/.secret / SESSION_SECRET),
- * so raw IPs are never stored, and windows older than two hours are pruned on every
- * call (bounded retention, automatic expiry).
+ * server.mjs validates the socket peer before accepting a proxy address.
+ * Only keyed digests are retained. Expired windows are pruned on traffic.
  */
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -62,26 +54,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS form_fingerprints (
   PRIMARY KEY (scope, fp)
 )`);
 
-/**
- * Resolve the requesting client's bucket key. Priority: CF-Connecting-IP (set by the
- * Cloudflare edge, forwarded unchanged by our nginx) → left-most X-Forwarded-For hop
- * (only as fallback; spoofable when set directly by a client, so never the sole
- * source of truth) → shared "local" bucket for headerless callers. The result is
- * HMAC-keyed with the installation secret and truncated, so the database never holds
- * a raw IP.
- */
-async function clientKey(): Promise<string> {
-  let raw = "local";
-  try {
-    const h = await headers();
-    const cf = h.get("cf-connecting-ip");
-    const xff = h.get("x-forwarded-for");
-    const candidate = (cf ?? (xff ? xff.split(",")[0].trim() : "")) || "";
-    // IPv4 / IPv6 / short opaque token only; anything anomalous falls back to "local"
-    if (/^[0-9a-fA-F:.]{3,60}$/.test(candidate) || /^[0-9a-fA-F-]{3,60}$/.test(candidate)) raw = "ip:" + candidate;
-  } catch {
-    /* no request context (scripts, tests, cron) — shared local bucket */
-  }
+function clientKey(): string {
+  // Development and scripts without a server context share a conservative fallback.
+  const address = currentAddress();
+  const raw = address ? "ip:" + address : "local";
   return crypto.createHmac("sha256", serverSecret()).update(raw).digest("hex").slice(0, 32);
 }
 
@@ -90,7 +66,7 @@ export async function throttle(scope: string, maxPerWindow: number, windowMs: nu
   const t = now();
   const winSec = Math.ceil(windowMs / 1000);
   const max = Math.max(1, maxPerWindow);
-  const key = await clientKey();
+  const key = clientKey();
 
   // Atomic decision + increment: one transaction per call, so concurrent requests
   // cannot both observe a stale counter and over-admit (issue #20 acceptance).
@@ -123,7 +99,7 @@ export async function throttle(scope: string, maxPerWindow: number, windowMs: nu
       if (!global.ok) return global;
     }
     return { ok: true };
-  })();
+  }).immediate();
 }
 
 /**

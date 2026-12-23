@@ -126,6 +126,21 @@ Shared-hosting caveat: your host's own reverse proxy may cap request bodies (ngi
 
 **If your host offers "Let's Encrypt / free SSL" in the panel** (most do): click it for your domain. Done.
 
+### Client identity for public forms
+
+Run production through `npm start` (server.mjs). The HTTP server uses the socket peer by default and ignores supplied forwarding headers. Running plain `next start` or the development server bypasses this request context and shares a fallback quota.
+
+For the single-host nginx example below, set these variables in the service environment before starting the process:
+
+```
+BASESTACK_BIND_HOST=127.0.0.1
+BASESTACK_TRUSTED_PROXY=127.0.0.1
+```
+
+Only trust an address exclusively controlled by your proxy. With Docker, bind to the private bridge gateway and set the trusted peer to the nginx container IP. Keep that address stable and recheck it after recreating containers. Restrict access to the backend port. The proxy must replace X-Real-IP with the connecting address and discard incoming forwarding chains. A missing or malformed address falls back to the socket peer. Never enable proxy trust on a shared or untrusted host. With an upstream CDN, configure nginx real-IP processing only for verified edge ranges before using the resulting remote address.
+
+Visitors sharing a public IP share a form quota. SQLite stores only keyed address digests for these counters. Traffic prunes expired windows after at least an hour. Each form can also set an optional globalMax circuit breaker above its individual cap.
+
 **Otherwise, with nginx already installed on the server** (ask support or check `nginx -v`) — this file proxies port 80/443 to your app:
 ```
 sudo tee /etc/nginx/sites-available/basestack <<'EOF'
@@ -140,7 +155,9 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header Forwarded "";
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }

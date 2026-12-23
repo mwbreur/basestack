@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node server.mjs",
     "seed": "node scripts/seed.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run build && node scripts/run-regressions.mjs"

@@ -2,7 +2,7 @@
 /**
  * Regression-test runner — the single source of truth for "how regressions run".
  *
- * Boots a production server (`next start`) on a free port, waits until it answers,
+ * Boots a production server (`npm start`) on a free port, waits until it answers,
  * then runs every scripts/test-*.mjs in turn against it. Each regression script must
  * read its target from process.env.BASE (they all do) and exit non-zero on failure;
  * this runner propagates that: any failing script fails the whole run.
@@ -31,13 +31,13 @@ function freePort() {
 }
 
 const PORT = await freePort();
-const BASE = `http://localhost:${PORT}`;
+const BASE = `http://127.0.0.1:${PORT}`;
 
 // The app reads BASE_PATH from the environment (process env wins over .env.local),
 // so an empty value serves at the root path — no sub-path config needed in CI.
-const server = spawn("npx", ["next", "start", "-p", String(PORT)], {
+const server = spawn(process.execPath, ["server.mjs", "-H", "127.0.0.1", "-p", String(PORT)], {
   cwd: ROOT,
-  env: { ...process.env, PORT: String(PORT), BASE_PATH: "" },
+  env: { ...process.env, PORT: String(PORT), BASESTACK_TRUSTED_PROXY: "127.0.0.1", BASE_PATH: "" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let serverLog = "";
