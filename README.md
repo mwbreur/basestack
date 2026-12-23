@@ -1,66 +1,206 @@
-# BaseStack — MotoSchurink
+<p align="center">
+  <img src="./banner.jpg" alt="BaseStack — MotoSchurink" width="100%" />
+</p>
 
-Een complete, zelfdragende webapplicatie voor een motordealer & workshop (MotoSchurink):
-openbare site + admin-paneel + factureren, één proces, één SQLite-bestand. Gebouwd zodat
-de eigenaar **zelf** alles kan beheren — zonder code aan te raken en zonder externe services.
+<h1 align="center">BaseStack</h1>
 
-## Use cases (wat is het goed voor?)
+<p align="center">
+  <strong>Self-hosted motorcycle dealership &amp; workshop suite — public storefront, admin back office, scheduling, and immutable Dutch-compliant invoicing in one process and one SQLite file.</strong>
+</p>
 
-| Situatie | Wat je doet |
+<p align="center">
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.2-8b5cf6?style=for-the-badge" />
+  <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
+  <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
+  <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-8%20suites-22c55e?style=for-the-badge" />
+</p>
+
+<p align="center">
+  <a href="#-quickstart">Quickstart</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-architecture">Architecture</a> ·
+  <a href="#-invoicing--nl-compliance">Invoicing</a> ·
+  <a href="#-security">Security</a> ·
+  <a href="#-roadmap">Roadmap</a> ·
+  <a href="./CHANGELOG.md">Changelog</a> ·
+  <a href="./INSTALL.md">INSTALL.md</a> ·
+  <a href="./DEPLOY.md">DEPLOY.md</a>
+</p>
+
+---
+
+> **Built for owners, not ops teams.** Everything runs inside a single Node.js process backed by SQLite — no managed databases, no external SaaS lock-in, and no rebuild required when business details, branding, or theme colors change.
+>
+> **First deployment:** MotoSchurink (`In- en verkoop van motorfietsen`).
+
+---
+
+## ✨ Features
+
+### Public Storefront
+- **Dynamic home page** — responsive hero banner, enlarged scrolling showcase marquee, live open/closed status (Sunday-first schedule aware), news highlights, and clear contact CTAs.
+- **Inventory & photo lightbox** (`/motoren`, `/motoren/[slug]`) — searchable catalogue with in-page photo lightbox and keyboard/arrow navigation.
+- **Trade-in intake** (`/inkoop`) — multi-photo trade-in form with server-action body limits (up to `50mb` middleware cap) and aggregate upload validation.
+- **Workshop maintenance & contact** (`/onderhoud`, `/contact`, `/over`) — protected by a shared abuse-control layer (honeypot, duplicate fingerprints, per-client rate limits, and form-wide circuit breakers).
+- **Legal pages** (`/privacy`, `/voorwaarden`) — editable directly from the admin panel.
+
+### Admin Back Office (`/admin`)
+| Module | Route | What you can manage |
+|---|---|---|
+| **Dashboard** | `/admin` | At-a-glance operational overview |
+| **Inventory** | `/admin/bikes` | Full CRUD, photo uploads via `sharp`, pricing, status, plus admin-only `frame_number` and `kenteken` fields |
+| **Trade-in Inbox** | `/admin/inkoop` | Review incoming trade-in requests, approve/reject, update stock |
+| **Appointments** | `/admin/afspraken` | Configurable service types, durations, buffers, capacity checks, DST-safe `Europe/Amsterdam` quarter-hour slots, cancellation capacity release, optional reminder emails |
+| **Service & Invoices** | `/admin/service` | Work orders, parts/labor lines, concept review, immutable invoice issuance, and full credit notes |
+| **News** | `/admin/nieuws` | Publish updates with resized image uploads |
+| **Opening Hours** | `/admin/uren` | Weekly schedule driving live open/closed indicators |
+| **Terms** | `/admin/voorwaarden` | Edit public terms & conditions without redeploying |
+| **Settings** | `/admin/settings` | Contact info, KvK/BTW, IBAN, social links, logo/favicon/banner, and 4 runtime CSS color variables (`volt`, `ink`, `panel`, `edge`) |
+| **Passkeys** | `/admin/passkeys` | WebAuthn passkey enrollment and management |
+
+### Everyday Use Cases
+| Situation | Flow |
 |---|---|
-| Klant belt: "mijn motor is kapot" | Admin → Service: object aanmaken, onderdelen uit de catalogus toevoegen, factuur printen (.nl-verplichtingen ingebouwd) |
-| Onderdeel binnen / prijs wijzigt | Admin → Voorraad: CRUD met foto's, status en prijzen; openbare voorraadpage volgt direct |
-| Inkoopverzoek binnen | Admin → Inkoop-inbox: verzoeken goed-afkeuren, voorraad bijwerken |
-| Website eigendomNaam/telefoon/adres wijzigt | Admin → Website-instellingen: alles live (nav, footer, contact, afspraak, factuurheader) — geen rebuild nodig |
-| Nieuwe eigenaar moet inloggen | Admin → Gebruikers: password + WebAuthn passkey |
-| KvK- en BTW-nummer wijzigen | Website-instellingen → Contact & adres; direct zichtbaar in footer + op nieuwe facturen |
+| Customer calls: *"My bike needs service"* | **Admin → Service**: create work order, add lines, review concept, issue frozen invoice, print |
+| New bike arrives / price changes | **Admin → Bikes**: update stock and photos; public catalogue reflects changes immediately |
+| Trade-in submission arrives | **Admin → Inkoop**: inspect uploaded photos, approve or decline, track notes |
+| Company details, KvK, BTW, or colors change | **Admin → Settings**: updates nav, footer, contact, and future invoices live — zero rebuild |
+| Hardened owner login | **Admin → Passkeys**: combine password lockout protection with WebAuthn passkeys |
 
-## Opties (alles runtime instelbaar via /admin/settings)
+---
 
-- **Contact & adres** — e-mail, telefoon, WhatsApp, physical address (niet-postbus per .nl-regels), KvK-nummer, BTW-id
-- **Social media** — TikTok/Facebook/YouTube/Instagram links (footer + contactpagina)
-- **Huisstijl** — website naam, logo, favicon, banner-upload; factuur-logo volgt de branding-instelling (fallback: public/logo.jpeg)
-- **Websitekleuren** — vier kleur-variabelen (volt/ink/panel/edge) als CSS custom properties
-- **Per-factuur overrides** — verkopergegevens, KvK/BTW, IBAN, betalingstermijnen, referentie, klantdata; per factuur opgeslagen, valt terug op de globale instellingen
-- **Auth** — eigenaar/wachtwoord login + optionele WebAuthn passkeys (`@simplewebauthn/server`)
+## 🚀 Quickstart
 
-## Stack
-
-- **Next.js 15** (App Router, TypeScript) — server components + server actions, geen externe API's nodig
-- **SQLite** via `better-sqlite3` (WAL) — één bestand: `data/motoschurink.db` (seed: `npm run seed`)
-- **Auth**: stateless HS256 cookies (jose) + WebAuthn passkeys
-- **Foto's**: `sharp` (resizes opslaan naar `uploads/`, geserveerd via `/api/media/...`)
-- **Tailwind v4** — mobile-first donker thema; onderkant-tabbar op mobiel
-
-**Release:** v0.0.1 (2026-12-23) — [release notes](https://github.com/mwbreur/basestack/releases/tag/v0.0.1) · [CHANGELOG.md](./CHANGELOG.md)
-
-## Quickstart
-
-**Never installed Node before?** Follow **[INSTALL.md](./INSTALL.md)** — it walks you through from empty terminal to a running site, one command at a time.
-**Putting it on a server?** Read **[DEPLOY.md](./DEPLOY.md)** — step-by-step for both "I have a hosting company" and "I already have a server", incl. running behind an existing webserver on a sub-path (`BASE_PATH`).
+> **Never installed Node before?** Follow **[INSTALL.md](./INSTALL.md)** for a beginner-friendly walkthrough from an empty terminal to a running site.
+>
+> **Deploying to a server or sub-path (`BASE_PATH`)?** See **[DEPLOY.md](./DEPLOY.md)** for hosted, VPS, reverse-proxy, and `BASESTACK_TRUSTED_PROXY` setup.
 
 ```bash
-npm install          # dependencies (Node v20–v24 LTS; v25+/v26 heeft nog geen prebuilt better-sqlite3)
-npm run seed         # demo-data: eigenaar-login + 5 moto's (idempotent)
-npm run dev          # development op http://localhost:3000
-npm run build        # productiebuild
-npm start             # productiebuild draaien
+npm install          # Node v20–v24 LTS recommended (prebuilt better-sqlite3 binaries)
+npm run seed         # Idempotent demo data: owner account + 5 motorcycles
+npm run dev          # Local dev server → http://localhost:3000
 ```
 
-Login: `eigenaar` / `demo1234` (na seed).
+For production:
 
-## Factureren (.nl-verplichtingen)
+```bash
+npm run build        # Production Next.js build
+npm start            # Runs custom server.mjs (reads BASE_PATH & BASESTACK_TRUSTED_PROXY)
+```
 
-Een concept volgt de werkorder. Sla wijzigingen op en controleer het concept vóór uitgifte.
-Bij uitgifte worden nummer, klant, verkoper, logo, regels en bedragen vastgelegd.
-Latere wijzigingen aan de werkorder veranderen de afdruk niet. Gebruik voor correcties
-een volledige creditfactuur en maak voor de vervangende factuur een nieuwe werkorder.
-Zie [de migratie-instructies](DEPLOY.md#invoice-snapshots).
+**Default demo login (after `npm run seed`):** `eigenaar` / `demo1234`
 
-## Beveiliging
+> [!TIP]
+> Running behind Nginx/Caddy/Traefik on a sub-path like `/shop`? Set `BASE_PATH=/shop`. BaseStack handles basePath-aware redirects and even self-heals doubled prefix requests (`307`).
 
-- Cookies: HS256 signature, HttpOnly, SameSite=Lax; passkeys via WebAuthn
-- Uploads: gevalideerd op mime-type + dimensies before store
-- Elke mutating server-action roept zelf `requireAdmin()` aan — defense-in-depth, niet alleen de layout-guard
-- Rate limiting per account (geen spoofable `x-forwarded-for`); lockout-status (failed count, locked_until) overleeft herstarts in SQLite
-- Secret scanning + dependabot advisories op de default branch bewaakt (overrides in package.json dwingen gepatchte postcss/sharp af)
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    Visitor["Public Visitor / Admin Browser"] --> Proxy["Reverse Proxy (optional BASE_PATH)"]
+    Proxy --> Server["server.mjs + Next.js 15 App Router"]
+    Server --> MW["middleware.ts (upload cap, basePath self-heal)"]
+    MW --> Public["Public Routes (/, /motoren, /inkoop, /contact)"]
+    MW --> Admin["Admin Routes (/admin/* + requireAdmin)"]
+    Public --> Abuse["lib/abuse.ts (HMAC per-client + circuit breaker)"]
+    Admin --> Auth["jose HS256 Cookies + WebAuthn Passkeys"]
+    Admin --> Ledger["lib/invoice-ledger.mjs (immutable snapshots + credits)"]
+    Public --> DB[("SQLite WAL\ndata/motoschurink.db")]
+    Admin --> DB
+    Abuse --> DB
+    Auth --> DB
+    Ledger --> DB
+    Server --> Media["sharp → uploads/ → /api/media/*"]
+```
+
+| Layer | Technology |
+|---|---|
+| Framework | **Next.js 15** (App Router, Server Components, Server Actions) + **React 19** + **TypeScript 5.7** |
+| Database | **SQLite** via `better-sqlite3` (WAL mode) — single file at `data/motoschurink.db` |
+| Styling | **Tailwind CSS v4** — mobile-first dark theme with runtime CSS custom properties |
+| Media | **sharp** (validated MIME type + dimensions, resized into `uploads/`, served via `/api/media/...`) |
+| Auth | Stateless **HS256** cookies (`jose`, `HttpOnly`, `SameSite=Lax`) + **WebAuthn** (`@simplewebauthn/server`) |
+| Server | Custom **`server.mjs`** enforcing trusted-proxy socket peer checks (`lib/client-address.mjs`) |
+
+---
+
+## 🧾 Invoicing & .nl Compliance
+
+- **Drafts track the work order** — save changes and review the concept printout before issuing.
+- **Issuance freezes an immutable snapshot** — invoice number, customer data, seller details, logo, line items, and integer-cent totals (VAT rounded once on subtotal, halves up) are written into `invoice_documents` and can no longer drift when a job is edited later.
+- **Unified ledger & credit notes** — `lib/invoice-ledger.mjs` governs issuance, normalized uppercase unique numbering across invoices and credit notes, and full credit-note reversals. Replacement invoices use a new work order; issued jobs cannot be deleted.
+- **Safe legacy migration** — existing `issued_snapshot` records are imported once into `invoice_documents`, while legacy unissued rows remain drafts and reserve their numbers in `invoice_legacy`.
+
+See **[DEPLOY.md#invoice-snapshots](./DEPLOY.md#invoice-snapshots)** for full backup and upgrade steps.
+
+---
+
+## 🔒 Security
+
+- **Defense-in-depth auth** — every mutating server action calls `requireAdmin()` directly rather than relying solely on layout guards; `/admin/login` redirects authenticated users.
+- **Durable login lockout** — each failed password attempt is counted once; lockout state (`failed count`, `locked_until`) persists in SQLite across restarts.
+- **SQLite-backed WebAuthn challenges** — ceremony-keyed, atomic consume-once with expiry (no process-memory `globalThis` Maps).
+- **Per-client form quotas + circuit breakers** — `lib/abuse.ts` keys buckets by installation-secret HMAC of the trusted socket peer (`BASESTACK_TRUSTED_PROXY`), preventing spoofing and single-visitor starvation, with a `10×` form-wide ceiling on contact, trade-in, and newsletter forms.
+- **Upload & dependency hardening** — MIME/dimension checks via `sharp`, `50mb` middleware body cap, and `package.json` overrides pinning patched `postcss` and `sharp`.
+- **No tracked secrets** — `data/.secret` is generated per environment and excluded from git.
+
+---
+
+## 🧪 Verification & CI
+
+Every push and pull request to `main` runs `.github/workflows/ci.yml`: type-checking, production build, idempotent DB seeding, and all self-isolating live-server regression scripts via `scripts/run-regressions.mjs`.
+
+```bash
+npm run typecheck    # tsc --noEmit
+npm test             # typecheck + build + all 8 regression scripts
+```
+
+<details>
+<summary><strong>Regression test suites (<code>scripts/test-*.mjs</code>)</strong></summary>
+
+1. `test-client-address.mjs` — trusted proxy socket peer validation
+2. `test-form-throttle.mjs` — per-client HMAC buckets, concurrency, and circuit breakers
+3. `test-inkoop-uploads.mjs` — multi-photo trade-in body limits and aggregate caps
+4. `test-invoice-ledger.mjs` — unified ledger math, normalized unique numbering, credit reversals
+5. `test-invoice-snapshot.mjs` — immutable issuance, legacy import, edit/delete guards
+6. `test-login-failures.mjs` — exact single-count failed login and durable lockout
+7. `test-passkey-challenges.mjs` — SQLite passkey challenge persistence, expiry, consume-once
+8. `test-scheduling.mjs` — capacity checks, DST-safe slots, buffers, cancellation release
+
+</details>
+
+---
+
+## 🗺️ Roadmap
+
+Because this is a private repository on a free plan (no GitHub Pages site), the live hub lives right here inside GitHub:
+
+- **Project Board** — track shipped work, active PRs, and upcoming epics in the **BaseStack Roadmap** project.
+- **Discussions** — release announcements, architecture notes, ideas, and Q&A.
+- **Open Tracks**
+  - 🌍 **Bilingual NL/EN localization** — issues #40, #41, #42 & PR #43
+  - 💬 **Floating WhatsApp contact button** — issue #35 & PR #39
+  - 🎨 **Design system, glass header & homepage blocks** — issues #24, #36, #37, #38
+  - ⚙️ **Multi-workshop configurability** — issues #23, #26, #27, #28, #30
+
+---
+
+## 📚 Documentation
+
+| Document | Purpose |
+|---|---|
+| [INSTALL.md](./INSTALL.md) | Step-by-step setup for complete beginners |
+| [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
+| [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
+| [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds (`v0.0.1`, `v0.0.2`) and release notes |
+
+---
+
+<p align="center">
+  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.2">v0.0.2</a> (plus active hardening on <code>main</code>)
+</p>
