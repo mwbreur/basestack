@@ -41,7 +41,7 @@ export async function submitAppointment(
 
   // Abuse controls (issue #9): honeypot, per-form rate limit, transactional retry detection.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
-  const limit = await throttle("contact", 5, 60_000); // issue #20: per-client buckets, async signature
+  const limit = await throttle("contact", 5, 60_000, { globalMax: 50 }); // issue #20: per-client buckets + form-wide circuit breaker
   if (!limit.ok)
     return {
       error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.`,

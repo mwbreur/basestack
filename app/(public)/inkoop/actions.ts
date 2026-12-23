@@ -38,7 +38,7 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
 
   // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
-  const limit = await throttle("inkoop", 3, 120_000);
+  const limit = await throttle("inkoop", 3, 120_000, { globalMax: 30 }); // issue #20: per-client buckets + form-wide circuit breaker
   if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
   if (isDuplicate("inkoop", { name, phone, email, kenteken, mileage: String(mileage), address, postcode }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second request record
 
