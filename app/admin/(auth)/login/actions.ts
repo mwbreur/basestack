@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { actionRedirect } from "@/lib/actionRedirect";
-import { headers } from "next/headers";
 import { checkRateLimit, registerFailure, clearFailures, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
 
 export interface LoginResult { error?: string }
@@ -11,23 +10,21 @@ export interface LoginResult { error?: string }
 export async function loginAction(formData: FormData): Promise<void> {
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+  // Rate limit is keyed per-account (no client-supplied IP in the key — spoofable, see issue #4)
+  const limited = checkRateLimit(username);
+  if (limited) await actionRedirect(`/admin/login?error=${encodeURIComponent(limited)}`);
 
-  const limited = checkRateLimit(username, ip);
-  if (limited) actionRedirect(`/admin/login?error=${encodeURIComponent(limited)}`);
-
-  if (!username || !password) actionRedirect("/admin/login?error=" + encodeURIComponent("Vul gebruikersnaam en wachtwoord in"));
+  if (!username || !password) await actionRedirect("/admin/login?error=" + encodeURIComponent("Vul gebruikersnaam en wachtwoord in"));
 
   const ok = verifyPassword(username, password);
   if (!ok) {
     registerFailure(username);
-    actionRedirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
+    await actionRedirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
   }
 
   clearFailures(username);
   await createSession(username, getUserRoleSafe(username));
-  actionRedirect("/admin");
+  await actionRedirect("/admin");
 }
 
 /** Step 1 of passkey login: asks the server for authentication options for this username. */
@@ -54,5 +51,5 @@ export async function passkeyLogin(username: string, credentialID: string, crede
 
 export async function logoutAction() {
   await destroySession();
-  actionRedirect("/admin/login");
+  await actionRedirect("/admin/login");
 }

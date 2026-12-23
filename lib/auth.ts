@@ -95,8 +95,13 @@ export function rateOk(key: string, limit = 8, windowMs = 15 * 60_000) {
   a.n++; return true;
 }
 
-export function checkRateLimit(username: string, ip: string) {
-  const key = `${username.toLowerCase()}|${ip}`;
+export function checkRateLimit(username: string) {
+  // Keyed per-account only (issue #4): x-forwarded-for is client-supplied and
+  // spoofable behind a proxy, so including it let attackers mint fresh buckets.
+  // The meaningful lockout state (failed count, locked_until) already lives in
+  // SQLite, so restarts don't reset protection; this in-memory map is only a
+  // soft throttle on top of the durable per-account lockout.
+  const key = username.toLowerCase();
   if (!rateOk(key)) return "Te veel inlogpogingen — probeer over 15 minuten opnieuw.";
   const u = getUser(username);
   if (u?.locked_until && u.locked_until > Date.now())
