@@ -194,6 +194,7 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 
 | Document | Purpose |
 |---|---|
+| [docs/](./docs/README.md) | Full in-repo docs hub (architecture, invoicing, scheduling, security, deployment, CI) |
 | [INSTALL.md](./INSTALL.md) | Step-by-step setup for complete beginners |
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |

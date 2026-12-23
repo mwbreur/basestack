@@ -1,0 +1,29 @@
+# BaseStack Documentation Hub
+
+Because GitHub Pages and GitHub Wiki are unavailable on private repos on a free plan, all deep-dive documentation lives right here in `docs/`.
+
+## Guides
+
+| Guide | Covers |
+|---|---|
+| [Architecture](./architecture.md) | Stack, request flow, SQLite WAL storage, media pipeline, custom `server.mjs` |
+| [Invoicing & .nl Compliance](./invoicing-and-nl-compliance.md) | Drafts vs. issued snapshots, unified ledger, credit notes, VAT rounding, legacy migration |
+| [Workshop Scheduling](./scheduling.md) | Service types, durations, buffers, capacity checks, DST-safe `Europe/Amsterdam` slots, reminders |
+| [Security & Abuse Controls](./security-and-abuse-controls.md) | Defense-in-depth auth, WebAuthn SQLite challenges, trusted proxy peer checks, circuit breakers |
+| [Deployment & Sub-path](./deployment-and-subpath.md) | Node LTS version, `BASE_PATH` sub-path mounts, `BASESTACK_TRUSTED_PROXY`, backups |
+| [Testing & CI](./testing-and-ci.md) | GitHub Actions workflow and all 8 live-server regression scripts |
+
+## Root Docs & GitHub Hubs
+
+- [README](../README.md) — overview, quickstart, architecture diagram, and collaborators
+- [INSTALL.md](../INSTALL.md) — beginner-friendly setup from scratch
+- [DEPLOY.md](../DEPLOY.md) — hosting, VPS, reverse proxy, and invoice snapshot migrations
+- [CHANGELOG.md](../CHANGELOG.md) — full version history
+- [BaseStack Roadmap (Project #3)](https://github.com/users/mwbreur/projects/3)
+- [Discussions](https://github.com/mwbreur/basestack/discussions)
+- [Releases](https://github.com/mwbreur/basestack/releases)
+
+## Collaborators
+
+- **[mwbreur](https://github.com/mwbreur)** — Owner · Admin
+- **[Thingsus](https://github.com/Thingsus)** — Collaborator · Write
