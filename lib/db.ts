@@ -1,3 +1,4 @@
+import { migrateLedger } from "./invoice-ledger.mjs";
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -273,7 +274,7 @@ export const updateNieuwsPost = (id: number, title: string, body: string, imageP
    parts_catalog: choose-from list of bike parts (spokes, lights, tires, …).
    service_jobs + service_job_items: repair/APK/work orders per bike; every line
    (part or labor) is qty × unit_price_cents so job totals are one SUM().
-   invoices: one generated factuur per job, optionally saved under a customer
+   invoices: one draft per job, locked after issue, optionally saved under a customer
    name (or nobody); printable route + mailto action live on the job page. */
 db.exec(`CREATE TABLE IF NOT EXISTS parts_catalog (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -358,11 +359,13 @@ export const createServiceJob = (bikeId: number | null, customerName: string | n
   const info = db.prepare("INSERT INTO service_jobs (bike_id, customer_name, description) VALUES (?,?,?)").run(bikeId, customerName, description.slice(0, 2000));
   return Number(info.lastInsertRowid);
 };
-export const deleteServiceJob = (id: number): void => {
+migrateLedger(db);
+export const deleteServiceJob = (id: number): void => db.transaction(() => {
+  if (db.prepare("SELECT 1 FROM invoice_documents WHERE job_id=?").get(id)) return;
   db.prepare("DELETE FROM service_job_items WHERE job_id = ?").run(id);
   db.prepare("DELETE FROM invoices WHERE job_id = ?").run(id);
   db.prepare("DELETE FROM service_jobs WHERE id = ?").run(id);
-};
+}).immediate();
 
 export interface ServiceJobItem { id: number; job_id: number; kind: "part" | "labor"; part_id: number | null; label: string | null; qty: number; unit_price_cents: number; part_name: string | null }
 export const listJobItems = (jobId: number): ServiceJobItem[] =>

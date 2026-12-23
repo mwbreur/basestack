@@ -201,3 +201,12 @@ No mail is sent by default. To enable it, run a single scheduled worker every fi
 - APPOINTMENT_REMINDER_HOURS sets the reminder window (24 by default, 0 disables reminders).
 
 Run `flock -n data/appointment-mail.lock node scripts/appointment-mail.mjs`. The provider receives a JSON POST with event (confirmation or reminder), to, service, time (local YYYY-MM-DDTHH:mm), and timeZone. It must deduplicate on the Idempotency-Key header and return 2xx on acceptance. Failures are retried on the next run. Only future confirmed bookings with a service receive mail. Confirmation inside the reminder window replaces the reminder. Test with a staging adapter before enabling production delivery.
+## Invoice snapshots
+
+Back up the SQLite database before upgrading. At startup the application archives existing invoice metadata in invoice_legacy and reserves legacy numbers. Older versions did not record issuance or retain the original printed lines. Imported invoices therefore appear as flagged drafts for review. Compare them with any copies already sent before issuing. An original historical printout cannot be recovered from today's job data.
+
+Save a draft and review its concept printout. The separate issue action posts the saved version, including job lines, seller details and logo. A changed draft or job requires review before posting. Enter a unique invoice number or leave it empty for automatic numbering. Numbers are compared in normalized uppercase across invoices and credit notes.
+
+Prices exclude VAT. The application sums integer cents, then rounds VAT once on the subtotal to the nearest cent, with halves rounded up. Corrections reverse the exact saved amounts. Use a full credit and a new service job for a replacement invoice. Both documents remain printable. A job with an issued invoice cannot be deleted.
+
+Keep invoice_documents and invoice_legacy with the rest of the database when restoring backups.
