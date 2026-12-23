@@ -16,12 +16,13 @@ Everything after "Step 1" happens inside that window. You type a command, press 
 ## Step 1 — install Node.js (the engine everything runs on)
 
 1. Check if you already have it: in Terminal type `node --version` and press Enter.
-   - If you see something like `v20.19.0` or higher → **skip to Step 2**.
+   - If you see `v20.x`, `v22.x` or `v24.x` (even-numbered = LTS) → **skip to Step 2**.
+   - If you see v25/v26 or higher → **stop here**: better-sqlite3 has no prebuilt downloads for those yet. Install Node v22/v24 from nodejs.org instead, then continue below.
    - If you see `command not found` or an error → continue below.
 2. Open your browser and go to **https://nodejs.org**
 3. Click the big green **LTS** button (it says something like "Recommended For Most Users") and download the file.
 4. Run the downloaded installer. Accept every default — it installs Node **and** the `npm` command you need.
-5. **Close Terminal completely and open it again** (this is not optional — the new commands only work in a fresh window). Then verify: type `node --version` → you must see v20 or higher, and `npm --version` → you must see a version number.
+5. **Close Terminal completely and open it again** (this is not optional — the new commands only work in a fresh window). Then verify: type `node --version` → you must see v20–v24 LTS, and `npm --version` → you must see a version number.
 
 ## Step 2 — get the code onto your computer
 
@@ -43,7 +44,7 @@ npm install
 ```
 
 Terminal downloads a few hundred MB and prints progress bars, ending with something like `added 350 packages`. **Wait until the prompt reappears.** When it does and there is no red `ERROR` text: done.
-*(You may see yellow `deprecated` warnings — those are normal notes, not failures.)*
+*(You may see yellow `deprecated` warnings — those are normal notes, not failures. If instead you see `Could not locate the bindings file` for better-sqlite3: your Node is too new for the prebuilt downloads — install Node v22 or v24 LTS and run this step again.)*
 
 ## Step 5 — fill the database with demo content (one time)
 
@@ -97,6 +98,7 @@ Generate `SESSION_SECRET` with: `node -e "console.log(require('crypto').randomBy
 | `EADDRINUSE` / "port 3000 is in use" | Another copy of the site is already running. Find that terminal window and press `Ctrl + C`, or run `npm start` on a different port: `npm start -- -p 3001` (then visit http://localhost:3001). |
 | `npm install` fails with network errors | Check your internet/VPN/proxy, then run `npm install` again. It picks up where it left off. |
 | `npm ERR! code ENOENT` while installing | You're not in the project folder — go back to Step 3. |
+| `npm install` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Your Node is newer than the prebuilt binaries (v25/v26 have none yet). Install Node v22 or v24 LTS, or run `npm rebuild better-sqlite3` (needs build tools; see DEPLOY.md troubleshooting). |
 | Login doesn't work | Typo check: username is `eigenaar` (all lowercase), password is `demo1234`. Passwords are case-sensitive. If you never ran Step 5, run it now. |
 | Forgot the owner password / want a fresh database | Stop the site (`Ctrl + C`), delete `data/motoschurink.db*`, run `npm run seed` again. (Site content resets to demo data — real edits are lost.) |
 | The site won't start after editing code | Run `npm run build` again — Next.js caches builds. If something is weird, delete the `.next` folder and build once more. |

@@ -20,9 +20,9 @@ If you've never used SSH before: open Terminal (Mac) / Command Prompt→`ssh` (W
 
 Run these **on the server**, in order:
 
-**1.1 — get Node.js ≥ 20 on the server.** Check first: `node --version`
-- If it prints v20 or newer → skip to 1.2.
-- Debian/Ubuntu with admin rights:
+**1.1 — get Node.js on the server (v20–v24 LTS only; not v25/v26 — no prebuilt better-sqlite3 binaries yet).** Check first: `node --version`
+- If it prints v20.x, v22.x or v24.x → skip to 1.2.
+- Debian/Ubuntu with admin rights (installs Node 22 LTS):
   ```
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
   sudo apt-get install -y nodejs

@@ -32,13 +32,15 @@ de eigenaar **zelf** alles kan beheren — zonder code aan te raken en zonder ex
 - **Foto's**: `sharp` (resizes opslaan naar `uploads/`, geserveerd via `/api/media/...`)
 - **Tailwind v4** — mobile-first donker thema; onderkant-tabbar op mobiel
 
+**Release:** v0.0.1 (2026-12-23) — [release notes](https://github.com/mwbreur/basestack/releases/tag/v0.0.1) · [CHANGELOG.md](./CHANGELOG.md)
+
 ## Quickstart
 
 **Never installed Node before?** Follow **[INSTALL.md](./INSTALL.md)** — it walks you through from empty terminal to a running site, one command at a time.
 **Putting it on a server?** Read **[DEPLOY.md](./DEPLOY.md)** — step-by-step for both "I have a hosting company" and "I already have a server", incl. running behind an existing webserver on a sub-path (`BASE_PATH`).
 
 ```bash
-npm install          # dependencies (Node >= 20)
+npm install          # dependencies (Node v20–v24 LTS; v25+/v26 heeft nog geen prebuilt better-sqlite3)
 npm run seed         # demo-data: eigenaar-login + 5 moto's (idempotent)
 npm run dev          # development op http://localhost:3000
 npm run build        # productiebuild
@@ -58,4 +60,6 @@ complete klantnaam + adres, KvK-identificatienummer, BTW-id, IBAN, betalingsterm
 
 - Cookies: HS256 signature, HttpOnly, SameSite=Lax; passkeys via WebAuthn
 - Uploads: gevalideerd op mime-type + dimensies before store
+- Elke mutating server-action roept zelf `requireAdmin()` aan — defense-in-depth, niet alleen de layout-guard
+- Rate limiting per account (geen spoofable `x-forwarded-for`); lockout-status (failed count, locked_until) overleeft herstarts in SQLite
 - Secret scanning + dependabot advisories op de default branch bewaakt (overrides in package.json dwingen gepatchte postcss/sharp af)
