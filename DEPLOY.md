@@ -120,6 +120,8 @@ Shared hosting where one domain serves several sites, or a server that maps `/yo
 
 Everything else (Parts 1, 3) stays the same — only the two env lines change.
 
+Shared-hosting caveat: your host's own reverse proxy may cap request bodies (nginx `client_max_body_size`, Apache `LimitRequestBody`, platform settings). The trade-in form accepts up to 6 photos (~48 MB aggregate); if uploads fail with a proxy error before the app responds, raise that limit to match.
+
 ## Part 3 — HTTPS (the padlock)
 
 **If your host offers "Let's Encrypt / free SSL" in the panel** (most do): click it for your domain. Done.
@@ -129,6 +131,9 @@ Everything else (Parts 1, 3) stays the same — only the two env lines change.
 sudo tee /etc/nginx/sites-available/basestack <<'EOF'
 server {
     server_name your-domain.tld;
+    # Must be >= the app's own cap (50mb in next.config.ts) or photo uploads
+    # get rejected by the proxy before Next.js ever sees them. Issue #11.
+    client_max_body_size 55m;
 
     location / {
         proxy_pass http://127.0.0.1:3000;

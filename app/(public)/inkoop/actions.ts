@@ -5,6 +5,14 @@ import { saveUploadedFile } from "@/lib/uploads";
 
 export interface InkoopResult { ok?: boolean; error?: string; errors?: Record<string, string> }
 
+// Issue #11: request-level upload caps, enforced BEFORE any record is created so a
+// rejected submission never leaves a partial inkoop request behind. The framework-level
+// cap (next.config.ts experimental.serverActions.bodySizeLimit = 50mb) sits just above
+// the aggregate limit below; per-file caps live in lib/uploads.ts (25 MB). Keep all three
+// in sync with the reverse-proxy documentation in DEPLOY.md.
+const MAX_PHOTOS = 6;
+const MAX_AGGREGATE_BYTES = 48 * 1024 * 1024;
+
 /** Submit a trade-in / purchase request with up to 6 photos. Called from the client InkoopForm. */
 export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   const name = String(formData.get("name") ?? "").trim();
@@ -27,6 +35,14 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   if (address.length < 2) errors.address = "Vul een adres in.";
   if (Object.keys(errors).length) return { errors };
 
+  const photos = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (photos.length > MAX_PHOTOS) return { error: `Maximaal ${MAX_PHOTOS} foto's per aanvraag.` };
+  const totalBytes = photos.reduce((sum, f) => sum + f.size, 0);
+  if (totalBytes > MAX_AGGREGATE_BYTES) {
+    const mb = Math.round(totalBytes / (1024 * 1024));
+    return { error: `De totale foto-upload is ${mb}MB — maximum is ${MAX_AGGREGATE_BYTES / (1024 * 1024)}MB. Verklein de foto's en probeer het opnieuw.` };
+  }
+
   let reqId: number;
   try {
     reqId = addInkoop({ name, phone, email, kenteken, mileage, notes, address, postcode });
@@ -34,9 +50,8 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
     return { error: "Er ging iets mis — probeer het opnieuw." };
   }
 
-  const photos = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   let saved = 0;
-  for (const file of photos.slice(0, 6)) {
+  for (const file of photos) {
     try {
       const { relPath } = await saveUploadedFile(file, `inkoop/${reqId}`);
       addRequestPhoto(reqId, relPath);
