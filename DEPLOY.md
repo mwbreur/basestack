@@ -187,6 +187,29 @@ cd ~/basestack && git pull && npm install && npm run build && sudo systemctl res
 ```
 (If a step fails, check the systemd journal from Part 2B before asking for help: `journalctl -u basestack -n 50`.)
 
+## Part 2D — variant: running with Docker
+
+BaseStack includes a multi-stage `Dockerfile` (`node:22-bookworm-slim`), `docker-compose.yml`, and a GitHub Actions workflow that publishes images to **`ghcr.io/mwbreur/basestack`** on pushes to `main` and `v*` tags.
+
+```bash
+# Build locally and start (mounts ./data and ./uploads)
+docker compose up -d --build
+
+# First-time setup: seed demo data and set a real owner password
+docker compose exec basestack npm run seed
+docker compose exec basestack node scripts/setpassword.mjs eigenaar 'choose-a-real-password'
+```
+
+Or pull the prebuilt private image from GHCR (requires `docker login ghcr.io` with a token that has `read:packages`):
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+- **Persistent volumes:** `./data:/app/data` (SQLite database, WAL files, `.secret`) and `./uploads:/app/uploads` (resized photos). Keep host ownership writable by the container's `node` user (UID `1000`).
+- **Sub-path (`BASE_PATH`):** `next.config.ts` bakes `BASE_PATH` during `next build`, so pass it as a build arg too: `BASE_PATH=/yoursite docker compose up -d --build` (or `--build-arg BASE_PATH=/yoursite`).
+- **Reverse proxy trust:** `server.mjs` is the container entrypoint, so `BASESTACK_TRUSTED_PROXY` works the same way — set it to the proxy container's stable private IP on the Docker network (see **Client identity for public forms** above).
+
 ## Troubleshooting, server edition
 
 | Symptom | Fix |

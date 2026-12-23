@@ -93,6 +93,15 @@ npm start            # Runs custom server.mjs (reads BASE_PATH & BASESTACK_TRUST
 
 **Default demo login (after `npm run seed`):** `eigenaar` / `demo1234`
 
+**Docker:**
+
+```bash
+docker compose up -d --build
+docker compose exec basestack npm run seed
+```
+
+Prebuilt images publish to **`ghcr.io/mwbreur/basestack`** on `main` and `v*` tags (see [DEPLOY.md — Docker](./DEPLOY.md#part-2d--variant-running-with-docker)).
+
 > [!TIP]
 > Running behind Nginx/Caddy/Traefik on a sub-path like `/shop`? Set `BASE_PATH=/shop`. BaseStack handles basePath-aware redirects and even self-heals doubled prefix requests (`307`).
 

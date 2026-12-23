@@ -23,3 +23,11 @@ npm start            # Launches custom server.mjs
 
 ## Backups
 Back up the full `data/` directory (including `invoice_documents` and `invoice_legacy` inside `motoschurink.db`) plus `uploads/`.
+
+## Docker
+BaseStack ships with `Dockerfile`, `docker-compose.yml`, and `.github/workflows/docker.yml` (`ghcr.io/mwbreur/basestack`):
+```bash
+docker compose up -d --build
+docker compose exec basestack npm run seed
+```
+Pass `BASE_PATH` at **build time** (`--build-arg BASE_PATH=/shop`) as well as runtime when mounting under a sub-path. Persist `/app/data` and `/app/uploads` (writable by UID `1000` / `node`).
