@@ -2,6 +2,7 @@
 
 import { addInkoop, addRequestPhoto } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
+import { throttle, isDuplicate, isHoneypot } from "@/lib/abuse";
 
 export interface InkoopResult { ok?: boolean; error?: string; errors?: Record<string, string> }
 
@@ -26,6 +27,13 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   if (!/^\d{4} ?[A-Za-z]{2}$/.test(postcode)) errors.postcode = "Vul een geldige postcode in (bijv. 1234 AB).";
   if (address.length < 2) errors.address = "Vul een adres in.";
   if (Object.keys(errors).length) return { errors };
+
+  // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
+  // Photo processing stays sequential (concurrency 1); byte/count caps ship with issue #11 (PR #14).
+  if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
+  const limit = throttle("inkoop", 3, 120_000);
+  if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
+  if (isDuplicate("inkoop", { name, phone, email, kenteken, mileage: String(mileage), address, postcode }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second request record
 
   let reqId: number;
   try {

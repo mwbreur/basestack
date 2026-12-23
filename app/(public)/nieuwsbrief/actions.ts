@@ -1,11 +1,17 @@
 "use server";
 
 import { addNewsletter } from "@/lib/db";
+import { throttle, isHoneypot } from "@/lib/abuse";
 
 /** Newsletter signup submitted from the footer. Returns an error string or nothing on success. */
 export async function subscribeAction(formData: FormData): Promise<{ error?: string }> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Vul een geldig e-mailadres in." };
+  // Abuse controls (issue #9): honeypot + per-form rate limit. Duplicates are already
+  // handled idempotently by the UNIQUE email constraint ("Je staat al op de lijst.").
+  if (isHoneypot(formData)) return {}; // bot trap — report success, write nothing
+  const limit = throttle("nieuwsbrief", 10, 60_000);
+  if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
   const ok = addNewsletter(email);
   return ok ? {} : { error: "Je staat al op de lijst." };
 }

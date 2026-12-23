@@ -24,6 +24,8 @@ export function NewsletterForm() {
       }}>
       <input required type="email" name="email" placeholder="jij@email.nl" inputMode="email"
         className="min-w-0 flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-white placeholder:text-body/50 focus:border-volt outline-none" />
+      {/* honeypot (issue #9): filled by bots, never visible to humans */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <button type="submit" disabled={busy}
         className="px-3 py-2 rounded-lg bg-volt/90 hover:bg-volt text-white text-sm font-semibold transition-colors disabled:opacity-50">
         {busy ? "…" : "Ok"}
