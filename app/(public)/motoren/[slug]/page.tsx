@@ -6,6 +6,7 @@ import { whatsappUrl } from "@/lib/site";
 import { mediaUrl } from "@/lib/urls";
 
 import { StatusBadge, fmtPrice, fmtKm } from "@/components/BikeParts";
+import { BikePhotoLightbox } from "@/components/BikePhotoLightbox";
 
 /* Not exported for prerendering — inventory is dynamic. */
 export const dynamic = "force-dynamic";
@@ -28,20 +29,10 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
     <section className="mx-auto max-w-6xl px-4 py-10 md:grid md:grid-cols-5 md:gap-10">
       {/* All photos shown at once (grid) instead of a flipping carousel */}
       <div className="md:col-span-3">
-        {photos.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3">
-            {photos.map((p, i) => (
-              <a key={p.id} href={mediaUrl(p.path)} target="_blank" rel="noreferrer"
-                className="block rounded-xl overflow-hidden border border-edge hover:border-volt/60 transition-colors">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={mediaUrl(p.path)} alt={`${bike.make} ${bike.model} — foto ${i + 1}`} loading={i === 0 ? "eager" : "lazy"}
-                  className="w-full aspect-[4/3] object-cover bg-panel hover:opacity-90 transition-opacity" />
-              </a>
-            ))}
-          </div>
-        ) : (
-          <div className="aspect-[4/3] rounded-xl bg-panel border border-edge flex items-center justify-center text-body/50"> Geen foto&apos;s beschikbaar</div>
-        )}
+        <BikePhotoLightbox
+          photos={photos.map((p) => ({ id: p.id, url: mediaUrl(p.path) }))}
+          label={`${bike.make} ${bike.model}`}
+        />
       </div>
 
       <div className="md:col-span-2 mt-6 md:mt-0">
