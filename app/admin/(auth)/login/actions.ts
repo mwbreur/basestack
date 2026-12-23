@@ -18,7 +18,6 @@ export async function loginAction(formData: FormData): Promise<void> {
 
   const ok = verifyPassword(username, password);
   if (!ok) {
-    registerFailure(username);
     await actionRedirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
   }
 
