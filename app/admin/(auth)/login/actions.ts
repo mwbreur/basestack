@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { absPath } from "@/lib/absPath";
 import { checkRateLimit, registerFailure, clearFailures, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
 
 export interface LoginResult { error?: string }
@@ -14,19 +15,19 @@ export async function loginAction(formData: FormData): Promise<void> {
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
 
   const limited = checkRateLimit(username, ip);
-  if (limited) redirect(`/admin/login?error=${encodeURIComponent(limited)}`);
+  if (limited) redirect(absPath(`/admin/login?error=${encodeURIComponent(limited)}`));
 
-  if (!username || !password) redirect("/admin/login?error=" + encodeURIComponent("Vul gebruikersnaam en wachtwoord in"));
+  if (!username || !password) redirect(absPath("/admin/login?error=" + encodeURIComponent("Vul gebruikersnaam en wachtwoord in")));
 
   const ok = verifyPassword(username, password);
   if (!ok) {
     registerFailure(username);
-    redirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
+    redirect(absPath("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord")));
   }
 
   clearFailures(username);
   await createSession(username, getUserRoleSafe(username));
-  redirect("/admin");
+  redirect(absPath("/admin"));
 }
 
 /** Step 1 of passkey login: asks the server for authentication options for this username. */
@@ -53,5 +54,5 @@ export async function passkeyLogin(username: string, credentialID: string, crede
 
 export async function logoutAction() {
   await destroySession();
-  redirect("/admin/login");
+  redirect(absPath("/admin/login"));
 }

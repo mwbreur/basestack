@@ -5,6 +5,7 @@
  */
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +16,7 @@ if (!username || !password) {
 }
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+fs.mkdirSync(path.join(root, "data"), { recursive: true });
 const db = new Database(path.join(root, "data", "motoschurink.db"));
 db.pragma("journal_mode = WAL");
 

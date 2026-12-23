@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { absPath } from "@/lib/absPath";
 import { requireAdmin } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
@@ -27,7 +28,7 @@ export async function createServiceJobAction(formData: FormData): Promise<void> 
   revalidatePath("/admin/service");
   // jump straight into the new job so parts/labor can be added immediately
   const { redirect } = await import("next/navigation");
-  redirect(jobPath(id));
+  redirect(absPath(jobPath(id)));
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {
