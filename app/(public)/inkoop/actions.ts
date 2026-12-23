@@ -2,6 +2,7 @@
 
 import { addInkoop, addRequestPhoto } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
+import { throttle, isDuplicate, isHoneypot } from "@/lib/abuse";
 
 export interface InkoopResult { ok?: boolean; error?: string; errors?: Record<string, string> }
 
@@ -35,6 +36,13 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   if (address.length < 2) errors.address = "Vul een adres in.";
   if (Object.keys(errors).length) return { errors };
 
+  // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
+  if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
+  const limit = throttle("inkoop", 3, 120_000);
+  if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
+  if (isDuplicate("inkoop", { name, phone, email, kenteken, mileage: String(mileage), address, postcode }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second request record
+
+  // Issue #11 (PR #14): photo count/aggregate caps enforced before any record is created.
   const photos = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   if (photos.length > MAX_PHOTOS) return { error: `Maximaal ${MAX_PHOTOS} foto's per aanvraag.` };
   const totalBytes = photos.reduce((sum, f) => sum + f.size, 0);

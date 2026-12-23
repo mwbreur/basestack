@@ -81,6 +81,9 @@ export function InkoopForm() {
         const fd = new FormData();
         for (const [k, v] of Object.entries(values)) fd.append(k, v);
         for (const f of photoFiles) fd.append("photos", f);
+        // honeypot (issue #9): the form builds FormData from state, so read the hidden trap field explicitly
+        const hp = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name="website"]');
+        if (hp?.value) fd.append("website", hp.value);
         const res = await submitInkoop(fd);
         setBusy(false);
         if (res?.ok) { setDone(true); return; }
@@ -91,6 +94,9 @@ export function InkoopForm() {
       className="space-y-4">
 
       {formError && <div className="rounded-xl border border-red-500/40 bg-red-500/10 text-red-200 text-sm px-4 py-3" role="alert">{formError}</div>}
+
+      {/* honeypot field (issue #9) — visually hidden, skipped by assistive tech; bots fill it, humans never see it */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Naam *" name="name" value={values.name} onChange={setValue("name")} error={errors.name} autoComplete="name" />

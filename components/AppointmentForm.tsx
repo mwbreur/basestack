@@ -30,6 +30,9 @@ export function AppointmentForm() {
       }}
       className="space-y-4">
 
+      {/* honeypot (issue #9) — filled by bots, never visible to humans */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-sm text-body mb-1.5">Naam *</label>
