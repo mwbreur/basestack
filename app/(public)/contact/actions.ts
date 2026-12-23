@@ -1,37 +1,90 @@
 "use server";
 
-import { addAppointment } from "@/lib/db";
-import { throttle, isDuplicate, isHoneypot } from "@/lib/abuse";
+import { schedule, slots } from "@/lib/scheduling";
+import { db } from "@/lib/db";
+import { throttle, isHoneypot } from "@/lib/abuse";
 
-export interface ContactResult { ok?: boolean; error?: string }
+export interface ContactResult {
+  ok?: boolean;
+  error?: string;
+}
 
-/** Submit a WhatsApp-style appointment request from the contact page. */
-export async function submitAppointment(formData: FormData): Promise<ContactResult> {
+export async function getSlots(date: string, service: string) {
+  if (typeof date !== "string" || typeof service !== "string") return [];
+  const config = schedule();
+  const type = config.types.find((t) => t.name === service);
+  return type ? slots(date, type, config) : [];
+}
+export async function submitAppointment(
+  formData: FormData,
+): Promise<ContactResult> {
   const name = String(formData.get("name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("time") ?? "").trim();
-  const service = String(formData.get("service") ?? "Onderhoud").trim().slice(0, 80);
-  const message = String(formData.get("message") ?? "").trim().slice(0, 2000);
+  const service = String(formData.get("service") ?? "").trim();
+  const message = String(formData.get("message") ?? "")
+    .trim()
+    .slice(0, 2000);
 
-  if (name.length < 2) return { error: "Vul een naam in." };
-  if (!/^[+\d][\d\s()-]{6,19}$/.test(phone)) return { error: "Vul een geldig telefoonnummer in." };
-  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Vul een geldig e-mailadres in." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { error: "Kies een geldige datum." };
-  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "Kies een geldige tijd (08:00–17:30)." };
+  if (name.length < 2 || name.length > 150)
+    return { error: "Vul een naam in." };
+  if (!/^[+\d][\d\s()-]{6,19}$/.test(phone))
+    return { error: "Vul een geldig telefoonnummer in." };
+  if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email))
+    return { error: "Vul een geldig e-mailadres in." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
+    return { error: "Kies een geldige datum." };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+    return { error: "Kies een geldige tijd." };
 
-  // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
+  // Abuse controls (issue #9): honeypot, per-form rate limit, transactional retry detection.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
-  const limit = await throttle("contact", 5, 60_000);
-  if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
-  if (isDuplicate("contact", { name, phone, email, date, time, service }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second record
-
-try {
-    addAppointment({ name, phone, email, preferred_date: date + "T" + time, notes: `Afspraak: ${service}. ${message}`.slice(0, 500) });
+  const limit = await throttle("contact", 5, 60_000); // issue #20: per-client buckets, async signature
+  if (!limit.ok)
+    return {
+      error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.`,
+    };
+  const answer = String(formData.get("answer") ?? "").trim();
+  try {
+    return db
+      .transaction(() => {
+        const config = schedule();
+        const type = config.types.find((t) => t.name === service);
+        if (!type) return { error: "Deze service is niet meer beschikbaar." };
+        if (
+          type.question &&
+          (!answer ||
+            answer.length > 500 ||
+            formData.get("question") !== type.question)
+        )
+          return {
+            error: "Controleer de verplichte informatie voor deze service.",
+          };
+        const notes =
+          (type.question ? type.question + ": " + answer + "\n" : "") + message;
+        const preferred = date + "T" + time;
+        const fields = [name, phone, email, preferred, service, notes];
+        if (
+          db
+            .prepare(
+              "SELECT 1 FROM appointments WHERE name=? AND phone=? AND email=? AND preferred_date=? AND service=? AND notes=? AND state='aangevraagd' AND created_at>=unixepoch()-60",
+            )
+            .get(...fields)
+        )
+          return { ok: true };
+        if (!slots(date, type, config).includes(time))
+          return {
+            error: "Dit tijdstip is niet beschikbaar. Kies een ander moment.",
+          };
+        db.prepare(
+          "INSERT INTO appointments(name,phone,email,preferred_date,service,notes,reserved_minutes,state) VALUES(?,?,?,?,?,?,?,'aangevraagd')",
+        ).run(...fields, type.minutes + type.buffer);
+        return { ok: true };
+      })
+      .immediate();
   } catch {
-    return { error: "Er ging iets mis — probeer het opnieuw." };
+    return { error: "Opslaan mislukt. Probeer het opnieuw." };
   }
-
-  return { ok: true };
 }

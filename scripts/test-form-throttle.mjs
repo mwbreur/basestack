@@ -105,14 +105,17 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
 // --------------------------------------------------------------- contact / appointment
 {
   const page = "/contact";
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate()+15-monday.getUTCDay());
+  const bookingDate = monday.toISOString().slice(0,10);
   const okId = await findAction(page, "app/(public)/contact/page", counts.contact, (id) => {
     const fd = new FormData();
     fd.set("name", "Probe User");
     fd.set("phone", "+31 6 00000000");
     fd.set("email", distinctEmail("probe"));
-    fd.set("date", "2030-01-15");
+    fd.set("date", bookingDate);
     fd.set("time", "10:00");
-    fd.set("service", "Probe service");
+    fd.set("service", "Onderhoudsbeurt");
     fd.set("message", "probe " + MARK);
     return fd;
   });
@@ -139,9 +142,9 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
     dupFd.set("name", "First Name");
     dupFd.set("phone", "+31 6 12345678");
     dupFd.set("email", dupEmail);
-    dupFd.set("date", "2030-01-17");
+    dupFd.set("date", bookingDate);
     dupFd.set("time", "14:00");
-    dupFd.set("service", "dealer contact");
+    dupFd.set("service", "Onderhoudsbeurt");
     dupFd.set("message", "unique message " + MARK);
     await postAction(page, okId, dupFd);
     const dup2 = await postAction(page, okId, dupFd); // exact retry — deduped, no second row
@@ -150,14 +153,14 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
     // C. burst of distinct submissions: whatever slots remain in the window accept, the rest get a clear retry response
     const remaining = Math.max(0, CAPS.contact - throttleHits("contact"));
     const burstN = remaining + 3; // send 3 more than remain so the tail is denied
-    const burst = await Promise.all(Array.from({ length: burstN }, () => {
+    const burst = await Promise.all(Array.from({ length: burstN }, (_, i) => {
       const fd = new FormData();
       fd.set("name", "Burst User");
       fd.set("phone", "+31 6 12345678");
       fd.set("email", distinctEmail("burst"));
-      fd.set("date", "2030-01-19");
-      fd.set("time", "10:00");
-      fd.set("service", "api check");
+      fd.set("date", bookingDate);
+      fd.set("time", ["11:00", "12:00", "13:00", "15:00", "16:00"][i]);
+      fd.set("service", "Onderhoudsbeurt");
       fd.set("message", "burst probe " + MARK);
       return postAction(page, okId, fd);
     }));
@@ -167,6 +170,26 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
     check("denied writes get a clear retry response", denied.every((r) => r.text.toLowerCase().includes("te veel")));
   }
 
+  cleanup();
+
+  if (okId) {
+    const book = (time, service = "Onderhoudsbeurt") => {
+      const fd = new FormData();
+      fd.set("name", "Capacity Test");
+      fd.set("phone", "+31612345678");
+      fd.set("email", distinctEmail("capacity"));
+      fd.set("date", bookingDate);
+      fd.set("time", time);
+      fd.set("service", service);
+      return postAction(page, okId, fd);
+    };
+    await book("10:00", "Unknown");
+    await book("23:45");
+    check("unknown services and closed times refused", counts.contact() === 0);
+    const race = await Promise.all([book("10:00"), book("10:15")]);
+    check("overlapping requests reserve only one place", counts.contact() === 1 &&
+      race.filter(r => r.text.includes("niet beschikbaar")).length === 1);
+  }
   cleanup();
 }
 

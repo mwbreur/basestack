@@ -165,10 +165,7 @@ export const setInkoopStatus = (id: number, status: InkoopRow["status"]) =>
   db.prepare("UPDATE inkoop_requests SET status = ? WHERE id = ?").run(status, id);
 
 /* appointments */
-export const addAppointment = (a: { name: string; phone: string; email: string; preferred_date?: string; notes?: string }) =>
-  db.prepare("INSERT INTO appointments (name, phone, email, preferred_date, notes) VALUES (?,?,?,?,?)")
-    .run(a.name, a.phone, a.email, a.preferred_date ?? "", a.notes ?? "");
-export interface AppointmentRow { id: number; name: string; phone: string; email: string; preferred_date: string; notes: string; created_at: number }
+export interface AppointmentRow { service:string|null; state:string|null; reserved_minutes:string|null;  id: number; name: string; phone: string; email: string; preferred_date: string; notes: string; created_at: number }
 export const listAppointments = (): AppointmentRow[] =>
   db.prepare("SELECT * FROM appointments ORDER BY created_at DESC").all() as AppointmentRow[];
 
@@ -228,6 +225,10 @@ addColumnIfMissing("inkoop_requests", "address");
 addColumnIfMissing("inkoop_requests", "postcode");
 addColumnIfMissing("appointments", "address");
 addColumnIfMissing("appointments", "postcode");
+for (const column of ["service", "reserved_minutes", "state", "confirmation_sent", "reminder_sent"]) {
+  addColumnIfMissing("appointments", column);
+}
+db.exec("CREATE INDEX IF NOT EXISTS idx_appointment_time ON appointments(preferred_date)");
 
 db.exec("CREATE TABLE IF NOT EXISTS entry_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL CHECK(entity IN ('inkoop','afspraak')), entity_id INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER DEFAULT (strftime('%s','now')))");
 db.exec("CREATE INDEX IF NOT EXISTS idx_entry_notes ON entry_notes(entity, entity_id, created_at DESC)");

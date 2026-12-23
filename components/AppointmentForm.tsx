@@ -1,87 +1,204 @@
 "use client";
-
-import { useState } from "react";
-import { submitAppointment } from "@/app/(public)/contact/actions";
-
-const SERVICES = ["Onderhoudsbeurt", "APK keuring", "Reparatie", "Custom build"];
-
-/** WhatsApp-style appointment request form: name, phone, preferred date/time, service. */
-export function AppointmentForm() {
+import { useEffect, useState } from "react";
+import { getSlots, submitAppointment } from "@/app/(public)/contact/actions";
+import type { Service } from "@/lib/scheduling";
+const field =
+  "block mt-1 w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white [color-scheme:dark] focus:border-volt";
+export function AppointmentForm({
+  types,
+  min,
+  max,
+}: {
+  types: Service[];
+  min: string;
+  max: string;
+}) {
+  const [service, setService] = useState(types[0].name);
+  const type = types.find((t) => t.name === service) ?? types[0];
+  const [date, setDate] = useState("");
+  const [times, setTimes] = useState<string[] | null>([]);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [service, setService] = useState(SERVICES[0]);
-
-  if (done) return (
-    <div className="rounded-xl border border-volt/40 bg-volt/10 p-6 text-center">
-      <div className="text-2xl mb-1 text-volt">✓</div>
-      <p className="font-display font-bold">Aanvraag verstuurd!</p>
-      <p className="text-sm text-body mt-1">We bevestigen binnen 24 uur via een appje.</p>
-    </div>
-  );
-
+  const [done, setDone] = useState("");
+  const [refresh, reload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setTimes(null);
+    if (date && date >= min && date <= max)
+      getSlots(date, service)
+        .then((t) => {
+          if (active) setTimes(t);
+        })
+        .catch(() => {
+          if (active) {
+            setTimes([]);
+            setError("Ophalen mislukt. Kies opnieuw een datum.");
+          }
+        });
+    else setTimes([]);
+    return () => {
+      active = false;
+    };
+  }, [date, service, refresh, min, max]);
+  if (done)
+    return (
+      <div role="status" className="rounded-xl border border-volt p-6">
+        <strong>Aanvraag ontvangen</strong>
+        <p>{done} (Amsterdam)</p>De werkplaats moet je afspraak nog bevestigen.
+      </div>
+    );
   return (
     <form
-      action={async (formData: FormData) => {
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
         setBusy(true);
-        const res = await submitAppointment(formData);
-        setBusy(false);
-        if (res?.ok) setDone(true);
-        else alert(res?.error ?? "Er ging iets mis — probeer het opnieuw.");
+        setError("");
+        try {
+          const result = await submitAppointment(data);
+          if (result.ok)
+            setDone(
+              service +
+                " · " +
+                date.split("-").reverse().join("-") +
+                " om " +
+                data.get("time"),
+            );
+          else {
+            setError(result.error || "Controleer je gegevens.");
+            reload((i) => i + 1);
+          }
+        } catch {
+          setError("Geen verbinding. Probeer opnieuw.");
+        } finally {
+          setBusy(false);
+        }
       }}
-      className="space-y-4">
-
-      {/* honeypot (issue #9) — filled by bots, never visible to humans */}
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm text-body mb-1.5">Naam *</label>
-          <input name="name" required autoComplete="name" placeholder="Voor- en achternaam"
-            className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
-        </div>
-        <div>
-          <label className="block text-sm text-body mb-1.5">Telefoon *</label>
-          <input name="phone" required inputMode="tel" placeholder="06-…"
-            className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm text-body mb-1.5">E-mail *</label>
-        <input name="email" type="email" required inputMode="email" placeholder="naam@voorbeeld.nl"
-          className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm text-body mb-1.5">Datum voorstel *</label>
-          <input name="date" type="date" required min={new Date().toISOString().slice(0, 10)}
-            className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white [color-scheme:dark] focus:border-volt outline-none" />
-        </div>
-        <div>
-          <label className="block text-sm text-body mb-1.5">Tijd voorstel *</label>
-          <input name="time" type="time" required min="08:00" max="17:30" step={900}
-            className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white [color-scheme:dark] focus:border-volt outline-none" />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm text-body mb-1.5">Service</label>
-        <select value={service} onChange={(e) => setService(e.target.value)}
-          className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white focus:border-volt outline-none [color-scheme:dark]">
-          {SERVICES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-sm text-body mb-1.5">Bericht</label>
-        <textarea name="message" rows={3} placeholder="Beschrijf kort wat er aan de hand is…"
-          className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
-      </div>
-
-      <button type="submit" disabled={busy}
-        className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors disabled:opacity-50">
-        {busy ? "Versturen…" : "Versturen →"}
+    >
+      <input
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+        <label>
+          Naam *
+          <input
+            className={field}
+            name="name"
+            required
+            maxLength={150}
+            autoComplete="name"
+          />
+        </label>
+        <label>
+          Telefoon *
+          <input
+            className={field}
+            name="phone"
+            required
+            type="tel"
+            autoComplete="tel"
+          />
+        </label>
+        <label className="sm:col-span-2">
+          E-mail *
+          <input
+            className={field}
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+          />
+        </label>
+        <label className="sm:col-span-2">
+          Service *
+          <select
+            className={field}
+            name="service"
+            value={service}
+            onChange={(e) => {
+              setService(e.target.value);
+              setTimes(null);
+            }}
+          >
+            {types.map((t) => (
+              <option key={t.name} value={t.name}>
+                {t.name} · {t.minutes} min
+              </option>
+            ))}
+          </select>
+        </label>
+        {type.question && (
+          <label className="sm:col-span-2">
+            {type.question} *
+            <input type="hidden" name="question" value={type.question} />
+            <input
+              key={service}
+              name="answer"
+              required
+              maxLength={500}
+              className={field}
+            />
+          </label>
+        )}
+        <label>
+          Datum *
+          <input
+            type="date"
+            name="date"
+            required
+            min={min}
+            max={max}
+            value={date}
+            className={field}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setTimes(null);
+            }}
+          />
+        </label>
+        <label>
+          Tijd (Amsterdam) *
+          <select
+            className={field}
+            required
+            name="time"
+            defaultValue=""
+            key={service + date + refresh}
+          >
+            <option value="">
+              {!date
+                ? "Kies een datum"
+                : !times
+                  ? "Laden…"
+                  : times.length
+                    ? "Kies een tijd"
+                    : "Geen plek"}
+            </option>
+            {times?.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label className="sm:col-span-2">
+          Bericht
+          <textarea className={field} name="message" maxLength={2000} />
+        </label>
+      </fieldset>
+      {error && (
+        <p role="alert" className="text-red-300">
+          {error}
+        </p>
+      )}
+      <button
+        disabled={busy || !times?.length}
+        className="rounded-xl bg-volt px-6 py-3 font-semibold disabled:opacity-50"
+      >
+        {busy ? "Bezig…" : "Afspraak aanvragen →"}
       </button>
     </form>
   );
