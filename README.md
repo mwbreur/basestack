@@ -201,6 +201,29 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 
 ---
 
+## 👥 Collaborators
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/mwbreur">
+        <img src="https://github.com/mwbreur.png?size=80" width="80" alt="mwbreur" /><br />
+        <strong>mwbreur</strong>
+      </a><br />
+      <sub>Owner · Admin</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/Thingsus">
+        <img src="https://github.com/Thingsus.png?size=80" width="80" alt="Thingsus" /><br />
+        <strong>Thingsus</strong>
+      </a><br />
+      <sub>Collaborator · Write</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 <p align="center">
   <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.2">v0.0.2</a> (plus active hardening on <code>main</code>)
 </p>
