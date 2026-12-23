@@ -77,6 +77,7 @@ Open **http://localhost:3000/admin/login** and sign in with username `eigenaar` 
 ## Secrets & going live (only relevant when putting this on a real server)
 
 Full server walkthrough — hosting companies, VPS, DNS, SSL, backups: **[DEPLOY.md](./DEPLOY.md)**.
+Deep-dive guides (architecture, invoicing, scheduling, security, CI): **[docs/README.md](./docs/README.md)**.
 
 - On first run the app writes a random secret to `data/.secret` and uses it automatically — you don't need to do anything for local use.
 - When deploying publicly, create a file named `.env.local` in the project folder with these lines (replace the placeholders):
@@ -100,7 +101,8 @@ Generate `SESSION_SECRET` with: `node -e "console.log(require('crypto').randomBy
 | `npm ERR! code ENOENT` while installing | You're not in the project folder — go back to Step 3. |
 | `npm install` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Your Node is newer than the prebuilt binaries (v25/v26 have none yet). Install Node v22 or v24 LTS, or run `npm rebuild better-sqlite3` (needs build tools; see DEPLOY.md troubleshooting). |
 | Login doesn't work | Typo check: username is `eigenaar` (all lowercase), password is `demo1234`. Passwords are case-sensitive. If you never ran Step 5, run it now. |
-| Forgot the owner password / want a fresh database | Stop the site (`Ctrl + C`), delete `data/motoschurink.db*`, run `npm run seed` again. (Site content resets to demo data — real edits are lost.) |
+| Forgot the owner password | Run `node scripts/setpassword.mjs eigenaar 'new-password'` to reset it immediately without losing any data. (If you want a completely fresh demo database instead: stop the site, delete `data/motoschurink.db*`, and run `npm run seed` again.) |
+| Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs all 8 live-server regression scripts). |
 | The site won't start after editing code | Run `npm run build` again — Next.js caches builds. If something is weird, delete the `.next` folder and build once more. |
 | Make-up / anything else you see that isn't in this table | Write down the full error text, ask mwbreur (or paste it into ChatGPT) — don't guess and don't run random Fix-It commands from blogs. |
 
