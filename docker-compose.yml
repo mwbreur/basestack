@@ -1,0 +1,25 @@
+services:
+  basestack:
+    build:
+      context: .
+      args:
+        # Optional sub-path mount (e.g. /shop). Rebuild if you change this.
+        BASE_PATH: ${BASE_PATH:-}
+    image: ghcr.io/mwbreur/basestack:latest
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      BASESTACK_BIND_HOST: "0.0.0.0"
+      # Set to your reverse proxy container IP (see DEPLOY.md -> Client identity for public forms)
+      BASESTACK_TRUSTED_PROXY: ${BASESTACK_TRUSTED_PROXY:-}
+      BASE_PATH: ${BASE_PATH:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      NEXT_PUBLIC_ORIGIN: ${NEXT_PUBLIC_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
