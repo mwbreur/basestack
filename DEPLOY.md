@@ -116,7 +116,7 @@ Shared hosting where one domain serves several sites, or a server that maps `/yo
    NEXT_PUBLIC_ORIGIN=https://your-domain.tld/yoursite
    ```
 2. `npm run build && npm start` — a dev server is not enough: the built app reads `BASE_PATH` at runtime and prefixes every page, redirect, middleware and asset URL with it. (Older versions of this app broke under sub-paths; fixed in commit `dad6633`.)
-3. Verify from the server itself: `curl -sI http://localhost:3001/yoursite/` must answer **200** (not 307/404).
+3. Verify from the server itself: `curl -sI http://localhost:3000/yoursite/` must answer **200** (not 307/404).
 
 Everything else (Parts 1, 3) stays the same — only the two env lines change.
 
@@ -139,7 +139,7 @@ BASESTACK_TRUSTED_PROXY=127.0.0.1
 
 Only trust an address exclusively controlled by your proxy. With Docker, bind to the private bridge gateway and set the trusted peer to the nginx container IP. Keep that address stable and recheck it after recreating containers. Restrict access to the backend port. The proxy must replace X-Real-IP with the connecting address and discard incoming forwarding chains. A missing or malformed address falls back to the socket peer. Never enable proxy trust on a shared or untrusted host. With an upstream CDN, configure nginx real-IP processing only for verified edge ranges before using the resulting remote address.
 
-Visitors sharing a public IP share a form quota. SQLite stores only keyed address digests for these counters. Traffic prunes expired windows after at least an hour. Each form can also set an optional globalMax circuit breaker above its individual cap.
+Visitors sharing a public IP share a form quota. SQLite stores only keyed address digests for these counters. Traffic prunes expired windows after at least an hour. All three public forms (`contact`, `inkoop`, `nieuwsbrief`) also enforce a form-wide `globalMax` circuit breaker ceiling (`10×` the per-client quota).
 
 **Otherwise, with nginx already installed on the server** (ask support or check `nginx -v`) — this file proxies port 80/443 to your app:
 ```
@@ -166,8 +166,7 @@ sudo ln -s /etc/nginx/sites-available/basestack /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d your-domain.tld    # installs the certificate + auto-renews
 ```
-(Tip: you can also let Caddy do it automatically: `caddy reverse-proxy --from your-domain.tld --to :3000` — one command, HTTPS included.)
-(Apache/Caddy equivalent: ask your host — or install Caddy, which does HTTPS automatically: `caddy reverse-proxy --from your-domain.tld --to :3000`.)
+(Tip: you can also let Caddy handle reverse-proxy + HTTPS automatically in one command: `caddy reverse-proxy --from your-domain.tld --to :3000`.)
 
 ## Part 4 — post-launch checklist (5 minutes, do all of them)
 
@@ -188,6 +187,29 @@ cd ~/basestack && git pull && npm install && npm run build && sudo systemctl res
 ```
 (If a step fails, check the systemd journal from Part 2B before asking for help: `journalctl -u basestack -n 50`.)
 
+## Part 2D — variant: running with Docker
+
+BaseStack includes a multi-stage `Dockerfile` (`node:22-bookworm-slim`), `docker-compose.yml`, and a GitHub Actions workflow that publishes images to **`ghcr.io/mwbreur/basestack`** on pushes to `main` and `v*` tags.
+
+```bash
+# Build locally and start (mounts ./data and ./uploads)
+docker compose up -d --build
+
+# First-time setup: seed demo data and set a real owner password
+docker compose exec basestack npm run seed
+docker compose exec basestack node scripts/setpassword.mjs eigenaar 'choose-a-real-password'
+```
+
+Or pull the prebuilt private image from GHCR (requires `docker login ghcr.io` with a token that has `read:packages`):
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+- **Persistent volumes:** `./data:/app/data` (SQLite database, WAL files, `.secret`) and `./uploads:/app/uploads` (resized photos). Keep host ownership writable by the container's `node` user (UID `1000`).
+- **Sub-path (`BASE_PATH`):** `next.config.ts` bakes `BASE_PATH` during `next build`, so pass it as a build arg too: `BASE_PATH=/yoursite docker compose up -d --build` (or `--build-arg BASE_PATH=/yoursite`).
+- **Reverse proxy trust:** `server.mjs` is the container entrypoint, so `BASESTACK_TRUSTED_PROXY` works the same way — set it to the proxy container's stable private IP on the Docker network (see **Client identity for public forms** above).
+
 ## Troubleshooting, server edition
 
 | Symptom | Fix |
@@ -196,11 +218,12 @@ cd ~/basestack && git pull && npm install && npm run build && sudo systemctl res
 | SSH says `connection refused` | Wrong IP/port or the host blocked SSH — ask the hosting company. |
 | `npm run build` crashes / memory error | Add swap (Part 2B) or build on your own machine and upload the folder. |
 | Password doesn't work at `/admin/login` | Re-run `node scripts/setpassword.mjs eigenaar 'new-password'` — it takes effect immediately. |
-| Site is down after updates | Normally-just do `npm run build`. If a crash happened: check logs, restore from backup, ask mwbreur. |
+| Site is down after updates | Normally just run `npm run build` and restart. If a crash happened: check logs, restore from backup, ask mwbreur. |
 | App runs behind a sub-path but links/redirects break | `BASE_PATH` and `NEXT_PUBLIC_ORIGIN` must each include the full sub-path (`/yoursite`, not `/`). Then **rebuild** (`npm run build`) — the built app prefixes everything with these at runtime. |
 | `better-sqlite3` fails with "Could not locate the bindings file" / native addon error | Node version mismatch: prebuilt binaries exist only for ABIs shipped with LTS lines (Node v22/v24 verified working; Node v26/ABI 147 had no prebuilt for better-sqlite3@11). Fix: install Node ≤24 LTS, or rebuild from source (`npm rebuild better-sqlite3` — needs a C++ toolchain: Visual Studio + MSBuild on Windows, build-essential + python3 on Linux). Upgrading to better-sqlite3@13+ restores prebuild coverage but still requires the toolchain if no prebuilt matches your Node ABI. |
 | Something in the guide is wrong or unclear | That's mine to fix — report it (mwbreur), issues get closed within a day. |
 | Under server resource limits | A **4 GB RAM/VPS** comfortable; the minimum line is 1 CPU / 1 GB / 20 GB disk. Never share the server with other sites. |
+
 ## Workshop appointments
 
 The first app start adds nullable columns and a time index to the existing SQLite database. Back up the database before upgrading. No records need rewriting. Legacy timed requests reserve 60 minutes. Date-only requests remain visible for manual follow-up and do not claim a specific slot.
@@ -218,6 +241,7 @@ No mail is sent by default. To enable it, run a single scheduled worker every fi
 - APPOINTMENT_REMINDER_HOURS sets the reminder window (24 by default, 0 disables reminders).
 
 Run `flock -n data/appointment-mail.lock node scripts/appointment-mail.mjs`. The provider receives a JSON POST with event (confirmation or reminder), to, service, time (local YYYY-MM-DDTHH:mm), and timeZone. It must deduplicate on the Idempotency-Key header and return 2xx on acceptance. Failures are retried on the next run. Only future confirmed bookings with a service receive mail. Confirmation inside the reminder window replaces the reminder. Test with a staging adapter before enabling production delivery.
+
 ## Invoice snapshots
 
 Back up the SQLite database before upgrading. Invoices with an issued_snapshot are imported once into invoice_documents, including when a previous release already created the ledger. The importer keeps the original lines, amounts and displayed number. Missing seller fields use available settings at migration time. Previous logos and changes to other unsaved details cannot be recovered. An unreadable snapshot or conflicting issued numbers stop migration for manual review. Never discard historical data to bypass a conflict.

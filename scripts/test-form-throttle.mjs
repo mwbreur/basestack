@@ -378,9 +378,10 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
     check(`isolated client B uses its own bucket (${cap}/${cap + 2} accepted), A's exhaustion does not spill over`, acceptedB === cap);
     check("isolation: denied traffic of one client is not throttled for a different client", burstB.filter((r) => !sent(r)).every((r) => r.text.toLowerCase().includes("te veel")));
 
-    // Verified via the table itself: exactly two full-quota buckets exist (A's and B's) — the
-    // headerless discovery probe's shared loopback bucket stays below the cap.
-    const fullBuckets = db.prepare("SELECT COUNT(*) c FROM form_throttle WHERE scope = 'inkoop' AND count >= ?").get(cap).c;
+    // Verified via the table itself: exactly two full per-client quota buckets exist (A's and B's) —
+    // the headerless discovery probe's shared loopback bucket stays below the cap, and the form-wide
+    // __global__|inkoop circuit breaker is excluded from the per-client count.
+    const fullBuckets = db.prepare("SELECT COUNT(*) c FROM form_throttle WHERE scope = 'inkoop' AND client_key NOT LIKE '__global__|%' AND count >= ?").get(cap).c;
     check("one client exhausting its window does not create or consume another client's quota", fullBuckets === 2);
 
     // ATOMIC BURST: one client fires maxPerWindow+2 requests concurrently via Promise.all —
