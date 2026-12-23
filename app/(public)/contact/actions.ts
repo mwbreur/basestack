@@ -23,7 +23,7 @@ export async function submitAppointment(formData: FormData): Promise<ContactResu
 
   // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
-  const limit = throttle("contact", 5, 60_000);
+  const limit = await throttle("contact", 5, 60_000);
   if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
   if (isDuplicate("contact", { name, phone, email, date, time, service }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second record
 

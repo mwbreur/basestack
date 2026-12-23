@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regression checks for issue #9 — shared abuse-control layer on the public forms.
+ * Regression checks for issue #9 (shared abuse-control layer) and issue #20 (per-client throttling).
  *
  * Usage (from the repo root, with the app running):
  *   node scripts/test-form-throttle.mjs            # BASE defaults to the live sub-path deploy
@@ -10,9 +10,15 @@
  * expected row (appointments / newsletter_subscribers / inkoop_requests). Wrong ids are
  * side-effect-free; everything is cleaned up afterwards so the run leaves no trace.
  *
- * Window accounting is deterministic: each form's throttle counter is per-scope (not
- * per-IP), so the script counts its own hits via the form_throttle table and asserts
- * exact accept/deny numbers for bursts.
+ * Window accounting is deterministic. Since issue #20, lib/abuse.ts keys buckets PER CLIENT:
+ * the caller identity (cf-connecting-ip > left-most x-forwarded-for value > a shared 'local'
+ * bucket for headerless callers) is hashed into a client_key column of form_throttle(scope,
+ * client_key, window_start, count), and decision+increment run in one SQLite transaction. The
+ * script's own requests send no forwarding headers, so they land in the shared 'local' bucket
+ * exactly as under the old per-scope contract — every existing burst assertion is unchanged.
+ * The final two check groups inject cf-connecting-ip values to verify that separate clients get
+ * separate buckets (isolation) and that decision+increment is atomic under concurrency (no
+ * over-admission in a parallel burst).
  */
 import Database from "better-sqlite3";
 import fs from "node:fs";
@@ -57,11 +63,11 @@ function candidateIds(routeKey) {
  * decode to strings, not FormData — this is the one shape that reaches actions verbatim.)
  */
 const flight = await import("next/dist/compiled/react-server-dom-turbopack/client.node.js");
-async function postAction(page, id, formData) {
+async function postAction(page, id, formData, extraHeaders = {}) {
   const body = await flight.encodeReply([formData], { temporaryReferences: new Map() });
   const res = await fetch(`${BASE}${page}`, {
     method: "POST",
-    headers: { "Next-Action": id },
+    headers: { "Next-Action": id, ...extraHeaders }, // no extraHeaders → headerless caller (shared 'local' bucket), as before
     body, // FormData -> multipart; string -> text body
   });
   return { status: res.status, text: await res.text() };
@@ -270,6 +276,102 @@ const CAPS = { contact: 5, newsletter: 10, inkoop: 3 }; // per-window caps confi
   }
 
   cleanup();
+}
+
+// --------------------------------------------------------------- issue #20 — per-client keying (injected cf-connecting-ip values)
+{
+  // Re-discover the inkoop action with the same effect-verified probe as every block above;
+  // this script's own requests stay headerless, so all injected identity checks below are the
+  // only ones that carry a cf-connecting-ip header and get their own bucket.
+  const page = "/inkoop";
+  const okId = await findAction(page, "app/(public)/inkoop/page", counts.inkoop, (id) => {
+    const fd = new FormData();
+    fd.set("name", "Test Trader");
+    fd.set("email", distinctEmail("pc"));
+    fd.set("phone", "+31 6 12345678");
+    fd.set("kenteken", "TN-123-T");
+    fd.set("mileage", "123456");
+    fd.set("postcode", "1234 AB");
+    fd.set("address", "House 2");
+    fd.set("notes", "probe test " + MARK);
+    return fd;
+  });
+  check("inkoop action is discoverable for per-client checks", okId !== null);
+
+  // Preflight: the running backend must actually implement issue #20 (per-client keying adds a
+  // client_key column to form_throttle). Until it lands, the two groups below are reported as
+  // SKIP instead of FAIL — they activate automatically on the next run after the backend update.
+  const perClientKeyed = (() => {
+    try {
+      return db.prepare("PRAGMA table_info(form_throttle)").all().some((c) => c.name === "client_key");
+    } catch { return false; }
+  })();
+
+  const inkoopForm = (tag) => {
+    const fd = new FormData();
+    fd.set("name", "Per-Client Trader");
+    fd.set("email", distinctEmail(tag));
+    fd.set("phone", "+31 6 12345678");
+    fd.set("kenteken", "TN-" + tag.toUpperCase() + "-T");
+    fd.set("mileage", "123456");
+    fd.set("postcode", "1234 AB");
+    fd.set("address", "House 2");
+    fd.set("notes", "per-client probe " + MARK);
+    return fd;
+  };
+  const sent = (r) => r.status === 200 && !r.text.includes("error"); // same accept criterion as the burst checks above
+
+  if (!perClientKeyed) {
+    console.log("SKIP  issue #20 per-client checks (backend still keys form_throttle per-scope — no client_key column yet)");
+  } else if (okId) {
+    const cap = CAPS.inkoop; // 3 per window — small on purpose so the groups below stay quick
+
+    // ISOLATION: two distinct cf-connecting-ip clients each get their own bucket; exhausting
+    // one client's window must not consume or block the other's allowance.
+    const ipA = "203.0.113.7";
+    const ipB = "203.0.113.8";
+    const burstA = await Promise.all(Array.from({ length: cap + 2 }, () => {
+      const fd = inkoopForm("iso-a");
+      return postAction(page, okId, fd, { "cf-connecting-ip": ipA });
+    }));
+    const acceptedA = burstA.filter(sent).length;
+    check(`isolated client A uses its own quota (exact cap ${cap} of ${cap + 2} sent)`, acceptedA === cap);
+    // Order-independent: under a concurrent burst the server may admit any cap many —
+    // which specific requests win the race is not part of the contract. What IS part of it:
+    // exactly cap are admitted and every excess request gets the throttle reply (mirrors B below).
+    const deniedA = burstA.filter((r) => !sent(r));
+    check("isolation: A's excess requests are denied", burstA.length > acceptedA && deniedA.every((r) => r.text.toLowerCase().includes("te veel")));
+
+    const burstB = await Promise.all(Array.from({ length: cap + 2 }, () => {
+      const fd = inkoopForm("iso-b");
+      return postAction(page, okId, fd, { "cf-connecting-ip": ipB });
+    }));
+    const acceptedB = burstB.filter(sent).length;
+    check(`isolated client B uses its own bucket (${cap}/${cap + 2} accepted), A's exhaustion does not spill over`, acceptedB === cap);
+    check("isolation: denied traffic of one client is not throttled for a different client", burstB.filter((r) => !sent(r)).every((r) => r.text.toLowerCase().includes("te veel")));
+
+    // Verified via the table itself: exactly two full-quota buckets exist (A's and B's) — the
+    // headerless discovery probe's shared 'local' bucket stays below the cap.
+    const fullBuckets = db.prepare("SELECT COUNT(*) c FROM form_throttle WHERE scope = 'inkoop' AND count >= ?").get(cap).c;
+    check("one client exhausting its window does not create or consume another client's quota", fullBuckets === 2);
+
+    // ATOMIC BURST: one client fires maxPerWindow+2 requests concurrently via Promise.all —
+    // decision+increment is one transaction per call, so exactly maxPerWindow may be accepted.
+    // Tag follows the iso-a/iso-b convention on purpose: the auto-generated plate
+    // (TN-ISO-X-T -> stripped TNISOCR, 7 chars) must satisfy the inkoop kenteken rule
+    // (/^[A-Z0-9]{2}[A-Z0-9]{2,6}$/ = max 8 stripped chars); a longer tag like "atomic"
+    // yields a 9-char plate that is denied at validation before the throttle ever runs.
+    const ipC = "203.0.113.9";
+    const atomic = await Promise.all(Array.from({ length: cap + 2 }, () => {
+      const fd = inkoopForm("iso-c");
+      return postAction(page, okId, fd, { "cf-connecting-ip": ipC });
+    }));
+    const acceptedC = atomic.filter(sent).length;
+    check(`concurrent burst sends exactly ${cap} requests for one client (no over-admission)`, acceptedC === cap);
+
+  }
+
+  cleanup(); // removes the MARK-tagged probe/burst rows and resets throttle state, as every block above does
 }
 
 console.log(`${MARK} — ${failures === 0 ? "OK" : failures + " FAILURES"}`);

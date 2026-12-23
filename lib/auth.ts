@@ -27,6 +27,12 @@ function loadSecret(): Uint8Array {
 }
 const secret = /* cache per process */ (globalThis as Record<string, unknown>).__ms_secret ?? loadSecret();
 
+/** Stable per-installation secret for keyed hashing outside the session cookie
+ *  (lib/abuse.ts client buckets, issue #20). Same source of truth as sessions. */
+export function serverSecret(): string {
+  return Buffer.from(secret as Uint8Array).toString("hex");
+}
+
 /* ------------------------------------------------------------------ *
  * Issue #10: passkey ceremony challenges live in SQLite, not process
  * memory. A globalThis Map lost every challenge on restart and could
