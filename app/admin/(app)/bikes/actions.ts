@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requireAdmin } from "@/lib/auth";
-import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, db } from "@/lib/db";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, db } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 
 export type ActionResult = { ok?: boolean; error?: string };
@@ -14,6 +14,12 @@ export async function saveBikeAction(formData: FormData) {
   await requireAdmin();
 
   const id = Number(formData.get("id") || 0) || undefined;
+  // Issue #27: category is part of the bike record — the editor submits a hidden
+  // select whose value reflects the visible category pills. Legacy rows may have an
+  // empty or missing category_id; the backfill in lib/db.ts guarantees a default.
+  const categoryIdRaw = formData.get("category_id");
+  const categoryId = categoryIdRaw === null || categoryIdRaw === "" ? NaN : Number(categoryIdRaw);
+  if (!Number.isFinite(categoryId)) return { error: "Kies een category." };
   const make = String(formData.get("make") ?? "").trim();
   const model = String(formData.get("model") ?? "").trim();
   const year = Number(formData.get("year"));
@@ -31,20 +37,29 @@ export async function saveBikeAction(formData: FormData) {
   if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) return { error: "Kilometerstand moet positief zijn." };
   if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: "Prijs tussen €50 en €5.000.000." };
 
-  const price_cents = Math.round(price_eur * 100);
   if (!id) {
     const existing = listBikes().find((b) => b.make.toLowerCase() === make.toLowerCase() && b.model.toLowerCase() === model.toLowerCase() && b.year === year);
     if (existing) return { error: `Een ${make} ${model} uit ${year} bestaat al — bewerk die instead of creating new.` };
   }
 
+  // Dynamic spec fields (issue #27): values are stored in bike_field_values for only the
+  // fields that belong to the selected category. Inputs for other categories are not rendered,
+  // so their keys never arrive — a switched category must not leave stale values behind.
+  const data: Record<string, string> = {};
+  for (const [key, value] of formData.entries()) if (key.startsWith("cf_")) data[key.slice(3)] = String(value);
+  const fieldErrors = validateCategoryFieldValues(categoryId, data);
+  if (fieldErrors.length) return { error: fieldErrors.join("; ") };
+
+  const price_cents = Math.round(price_eur * 100);
   try {
     const bikeId = upsertBike({
       id, make, model, year,
       price_cents, mileage,
       engine_cc: engine_cc ?? null, power_kw: power_kw ?? null,
       status, description, frame_number, kenteken,
+      category_id: categoryId,
     });
-    // optional photos attached at creation time (the new-bike form has a multi-file input)
+    for (const [key, value] of Object.entries(data)) setBikeFieldValue(bikeId, key, value === "" ? null : value);
     const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
     for (const file of photoFiles) {
       try {

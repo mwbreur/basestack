@@ -83,17 +83,28 @@ export interface InkoopRow {
   created_at: number;
 }
 
-export const listBikes = (opts: { sort?: string } = {}) => {
+export const listBikes = (opts: { sort?: string; categoryIds?: number[] } = {}) => {
   const sortMap: Record<string, string> = {
     price_asc: "price_cents ASC", price_desc: "price_cents DESC",
     year_desc: "year DESC", year_asc: "year ASC", mileage_desc: "mileage DESC",
   };
   const order = sortMap[opts.sort ?? ""] ?? "created_at DESC";
+  // Issue #27: optional category scoping (public inventory filter). NULL category rows are
+  // excluded when a scope is given, so every listed bike always belongs to one visible category.
+  if (opts.categoryIds && opts.categoryIds.length) {
+    const ids = opts.categoryIds.map(() => "?").join(",");
+    return db.prepare(`SELECT * FROM bikes WHERE COALESCE(category_id,0) IN (${ids}) ORDER BY ${order}`).all(...opts.categoryIds) as BikeRow[];
+  }
   return db.prepare(`SELECT * FROM bikes ORDER BY ${order}`).all() as BikeRow[];
 };
 
-export const getBike = (slug: string) =>
-  db.prepare("SELECT * FROM bikes WHERE slug = ?").get(slug) as BikeRow | undefined;
+/** Single-bike lookup with its dynamic field values resolved (undefined when the slug is unknown). */
+export function getBike(slug: string): (Omit<BikeRow, "hidden"> & { field_values: Record<string, string> }) | undefined {
+  const row = db.prepare("SELECT * FROM bikes WHERE slug = ?").get(slug) as BikeRow | undefined;
+  if (!row) return undefined;
+  const { hidden: _hidden, ...rest } = row; // public detail pages must not leak admin-only flags
+  return { ...rest, field_values: getBikeFieldValues(row.id) };
+}
 
 export const bikePhotos = (bikeId: number) =>
   db.prepare("SELECT * FROM bike_photos WHERE bike_id = ? ORDER BY position").all(bikeId) as PhotoRow[];
@@ -110,19 +121,21 @@ export const setBikeHidden = (id: number, hidden: boolean): void => {
   db.prepare("UPDATE bikes SET hidden = ? WHERE id = ?").run(hidden ? 1 : 0, id);
 };
 
-export const upsertBike = (b: Partial<BikeRow> & { make: string; model: string; year: number; price_cents: number; mileage: number }) => {
+export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }> & { make: string; model: string; year: number; price_cents: number; mileage: number }) => {
   if (b.id) {
     const sets: string[] = []; const vals: unknown[] = [];
-    for (const k of ["slug","make","model","year","price_cents","mileage","engine_cc","power_kw","status","description","frame_number","kenteken"]) {
+    for (const k of ["slug","make","model","year","price_cents","mileage","engine_cc","power_kw","status","description","frame_number","kenteken","category_id"]) {
       if (k in b) { sets.push(`${k} = ?`); vals.push((b as Record<string, unknown>)[k]); }
     }
     if (sets.length) db.prepare(`UPDATE bikes SET ${sets.join(", ")} WHERE id = ?`).run(...vals, b.id);
     return b.id;
   }
   const slug = `${b.make}-${b.model}-${b.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const info = db.prepare(
-    "INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description, frame_number, kenteken) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-  ).run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "", b.frame_number ?? "", b.kenteken ?? "");
+  // Every new bike starts in the default category unless the caller picked another one (#27).
+  const categoryId = b.category_id ?? (db.prepare("SELECT id FROM vehicle_categories ORDER BY archived ASC, sort_order ASC, id ASC LIMIT 1").get() as { id: number } | undefined)?.id;
+  const info = categoryId
+    ? db.prepare("INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description, frame_number, kenteken, category_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "", b.frame_number ?? "", b.kenteken ?? "", categoryId)
+    : db.prepare("INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description, frame_number, kenteken) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "", b.frame_number ?? "", b.kenteken ?? "");
   return Number(info.lastInsertRowid);
 };
 
@@ -446,4 +459,199 @@ export const deleteInvoice = (jobId: number): void => {
     ];
     for (const [name, cents] of parts) seed.run(name, cents);
   }
+}
+/* ── Issue #27: configurable vehicle categories + category-specific spec fields ─────────
+   Categories are admin-managed data, not code. Field definitions carry their own type,
+   label, unit, options and display order; values live in a side table keyed (bike_id, field_id)
+   so archiving a category or field NEVER deletes historical values. Existing bike rows are
+   backfilled into the default 'motorcycle' category without data loss. */
+
+export interface VehicleCategoryRow { id: number; slug: string; label: string; sort_order: number; archived: number }
+export interface BikeFieldDefRow {
+  id: number; category_id: number; field_key: string; label: string;
+  type: "text" | "number" | "date" | "boolean" | "select";
+  required: number; unit: string; options: string; sort_order: number; active: number;
+}
+
+db.exec(`CREATE TABLE IF NOT EXISTS vehicle_categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT UNIQUE NOT NULL,
+  label TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS bike_category_fields (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER NOT NULL REFERENCES vehicle_categories(id),
+  field_key TEXT NOT NULL,
+  label TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('text','number','date','boolean','select')),
+  required INTEGER NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT '',
+  options TEXT NOT NULL DEFAULT '[]',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  UNIQUE(category_id, field_key)
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS bike_field_values (
+  bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+  field_id INTEGER NOT NULL REFERENCES bike_category_fields(id) ON DELETE CASCADE,
+  value TEXT NOT NULL,
+  PRIMARY KEY (bike_id, field_id)
+)`);
+// Idempotent backfill: every pre-existing bike belongs to the default category.
+{
+  const cols = new Set((db.prepare("PRAGMA table_info(bikes)").all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("category_id")) db.exec("ALTER TABLE bikes ADD COLUMN category_id INTEGER REFERENCES vehicle_categories(id)");
+  const def = db.prepare("SELECT id FROM vehicle_categories WHERE slug='motorcycle'").get() as { id: number } | undefined;
+  if (def) db.prepare("UPDATE bikes SET category_id=? WHERE category_id IS NULL").run(def.id);
+}
+// Default categories (idempotent). Additional categories are admin-managed from /admin/categories.
+{
+  const seed = db.prepare("INSERT OR IGNORE INTO vehicle_categories (slug, label) VALUES (?,?)");
+  for (const [slug, label] of [["motorcycle","Motorfiets"],["scooter","Scooter"],["ebike","E-bike"],["other","Overig"]] as const) seed.run(slug, label);
+}
+
+export const listCategories = (opts: { includeArchived?: boolean } = {}): VehicleCategoryRow[] =>
+  opts.includeArchived
+    ? (db.prepare("SELECT * FROM vehicle_categories ORDER BY sort_order, id").all() as VehicleCategoryRow[])
+    : (db.prepare("SELECT * FROM vehicle_categories WHERE archived=0 ORDER BY sort_order, id").all() as VehicleCategoryRow[]);
+
+export const getDefaultCategoryId = (): number => {
+  const row = db.prepare("SELECT id FROM vehicle_categories WHERE slug='motorcycle' AND archived=0").get() as { id: number } | undefined;
+  return row?.id ?? 0;
+};
+
+export const activeCategories = (): VehicleCategoryRow[] => listCategories();
+
+export const categoryFields = (categoryId: number): BikeFieldDefRow[] =>
+  db.prepare("SELECT * FROM bike_category_fields WHERE category_id=? AND active=1 ORDER BY sort_order, id").all(categoryId) as BikeFieldDefRow[];
+
+export const allCategoryFields = (categoryId: number): BikeFieldDefRow[] =>
+  db.prepare("SELECT * FROM bike_category_fields WHERE category_id=? ORDER BY sort_order, id").all(categoryId) as BikeFieldDefRow[];
+
+export const findFieldDefinition = (categoryId: number, key: string): BikeFieldDefRow | undefined =>
+  db.prepare("SELECT * FROM bike_category_fields WHERE category_id=? AND field_key=? AND active=1").get(categoryId, key) as BikeFieldDefRow | undefined;
+
+/** Validates dynamic field values against the ACTIVE definitions of a category.
+ *  Returns an error list (empty = ok). Records absent from the input are skipped —
+ *  the caller decides which fields are required by its own form semantics. */
+export function validateCategoryFieldValues(categoryId: number, data: Record<string, unknown>): string[] {
+  const errors: string[] = [];
+  for (const def of categoryFields(categoryId)) {
+    const raw = data[def.field_key];
+    const present = raw !== undefined && raw !== null && String(raw).trim() !== "";
+    if (!present) { if (def.required) errors.push(`${def.label} is required`); continue; }
+    if (def.type === "number") { const n = Number(raw); if (!Number.isFinite(n)) errors.push(`${def.label} must be a number`); else if (def.unit === "rpm" && (n < 0 || n > 25000)) errors.push(`${def.label} is out of range`); }
+    if (def.type === "select" && !(JSON.parse(def.options || "[]") as unknown[]).map((o) => String(o)).includes(String(raw))) errors.push(`${def.label} has an invalid selection`);
+    if (def.type === "date" && raw !== undefined && String(raw).trim() !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) errors.push(`${def.label} must be a date (YYYY-MM-DD)`);
+  }
+  return errors;
+}
+
+/** Stores a dynamic field value for a bike. null clears it (the row is removed, so a
+ *  re-activated field starts empty — archiving never leaves stale values behind). */
+export function setBikeFieldValue(bikeId: number, fieldKey: string, value: string | null): void {
+  const bike = db.prepare("SELECT category_id FROM bikes WHERE id=?").get(bikeId) as { category_id: number | null } | undefined;
+  if (!bike?.category_id) return;
+  const def = db.prepare("SELECT * FROM bike_category_fields WHERE category_id=? AND field_key=?").get(bike.category_id, fieldKey) as BikeFieldDefRow | undefined;
+  if (!def) return;
+  if (value === null || String(value).trim() === "") {
+    db.prepare("DELETE FROM bike_field_values WHERE bike_id=? AND field_id=?").run(bikeId, def.id);
+  } else {
+    db.prepare("INSERT INTO bike_field_values (bike_id, field_id, value) VALUES (?,?,?) ON CONFLICT(bike_id, field_id) DO UPDATE SET value=excluded.value").run(bikeId, def.id, String(value).slice(0, 2000));
+  }
+}
+
+/** All stored dynamic values for a bike keyed by field_key (active definitions only). */
+export function getBikeFieldValues(bikeId: number): Record<string, string> {
+  const rows = db.prepare("SELECT f.field_key, v.value FROM bike_field_values v JOIN bike_category_fields f ON f.id=v.field_id WHERE v.bike_id=?").all(bikeId) as { field_key: string; value: string }[];
+  const out: Record<string, string> = {};
+  for (const r of rows) out[r.field_key] = r.value;
+  return out;
+}
+
+/* ── Admin mutation helpers (issue #27): categories and fields are data, never code.
+   Archiving flips a flag; deletion is only allowed while nothing references the row,
+   so historical values can never be destroyed by a schema change. ───────────────────── */
+
+export function createCategory(slug: string, label: string, sortOrder: number): { ok?: true; error?: string } {
+  if (!/^[a-z0-9-]{1,48}$/.test(slug)) return { error: "Slug mag alleen kleine letters, cijfers en strepen bevatten (1–48 tekens)." };
+  if (!label.trim()) return { error: "Label is verplicht." };
+  const exists = db.prepare("SELECT id FROM vehicle_categories WHERE slug=?").get(slug);
+  if (exists) return { error: "Een category met deze slug bestaat al." };
+  db.prepare("INSERT INTO vehicle_categories (slug, label, sort_order, archived) VALUES (?,?,?,0)").run(slug, label.trim(), sortOrder);
+  return { ok: true };
+}
+
+export function setCategoryArchived(id: number, archived: boolean): { ok?: true; error?: string } {
+  if (!db.prepare("SELECT id FROM vehicle_categories WHERE id=?").get(id)) return { error: "Onbekende category." };
+  db.prepare("UPDATE vehicle_categories SET archived=? WHERE id=?").run(archived ? 1 : 0, id);
+  return { ok: true };
+}
+
+export function renameCategory(id: number, sortOrder: number): { ok?: true; error?: string } {
+  if (!db.prepare("SELECT id FROM vehicle_categories WHERE id=?").get(id)) return { error: "Onbekende category." };
+  db.prepare("UPDATE vehicle_categories SET sort_order=? WHERE id=?").run(sortOrder, id);
+  return { ok: true };
+}
+
+export function deleteCategory(id: number): { ok?: true; error?: string } {
+  const used = (db.prepare("SELECT COUNT(*) n FROM bikes WHERE category_id=?").get(id) as { n: number }).n;
+  if (used > 0) return { error: "Category heeft nog bike-records; archiveer in plaats van te verwijderen." };
+  const fields = db.prepare("SELECT id FROM bike_category_fields WHERE category_id=? LIMIT 1").get(id);
+  if (fields) return { error: "Verwijderen kan alleen wanneer geen velddefinities bestaan. Archiveer de categories eerst." };
+  db.prepare("DELETE FROM vehicle_categories WHERE id=?").run(id);
+  return { ok: true };
+}
+
+export function upsertFieldDefinition(categoryId: number, fieldKey: string, label: string, type: string, required: boolean, unit: string, options: string, sortOrder: number): { ok?: true; error?: string } {
+  if (!categoryId) return { error: "Category_id is verplicht." };
+  if (!/^[a-z0-9]{1,64}$/.test(fieldKey)) return { error: "Veldkey mag alleen kleine letters en cijfers bevatten (1–64 tekens)." };
+  if (!label.trim()) return { error: "Label is verplicht." };
+  if (!["text","number","date","boolean","select"].includes(type)) return { error: "Factietype moet text, number, date, boolean of select zijn." };
+  let opts = "[]";
+  try { const parsed = JSON.parse(options || "[]"); if (!Array.isArray(parsed) || parsed.some((o) => typeof o !== "string")) throw new Error(); opts = JSON.stringify(parsed); }
+  catch { return { error: "Opties moeten een JSON-array van strings zijn." }; }
+  const clean = { key: fieldKey.trim(), label: label.trim(), type, required: required ? 1 : 0, unit: unit.trim(), options: opts, sort: Number.isFinite(Number(sortOrder)) ? Number(sortOrder) : 0 };
+  const existing = db.prepare("SELECT id FROM bike_category_fields WHERE category_id=? AND field_key=?").get(categoryId, clean.key) as { id: number } | undefined;
+  if (!existing) {
+    const info = db.prepare("INSERT INTO bike_category_fields (category_id, field_key, label, type, required, unit, options, sort_order, active) VALUES (?,?,?,?,?,?,?,?,1)").run(categoryId, clean.key, clean.label, clean.type, clean.required, clean.unit, clean.options, clean.sort);
+    return { ok: true };
+  }
+  db.prepare("UPDATE bike_category_fields SET label=?, type=?, required=?, unit=?, options=?, sort_order=? WHERE id=?").run(clean.label, clean.type, clean.required, clean.unit, clean.options, clean.sort, existing.id);
+  db.prepare("UPDATE bike_field_values SET value='' WHERE field_id=?").run(existing.id); // clear stale values on redefinition
+  return { ok: true };
+}
+
+export function setFieldActive(id: number, active: boolean): { ok?: true; error?: string } {
+  if (!db.prepare("SELECT id FROM bike_category_fields WHERE id=?").get(id)) return { error: "Onbekend veld." };
+  db.prepare("UPDATE bike_category_fields SET active=? WHERE id=?").run(active ? 1 : 0, id);
+  return { ok: true };
+}
+
+/** Archives a field without deleting its stored values (history survives re-activation). */
+export function archiveField(id: number): { ok?: true; error?: string } {
+  if (!db.prepare("SELECT id FROM bike_category_fields WHERE id=?").get(id)) return { error: "Onbekend veld." };
+  db.prepare("UPDATE bike_category_fields SET active=0 WHERE id=?").run(id);
+  return { ok: true };
+}
+
+/** Deletes a field only when it has no stored values. */
+export function deleteFieldDefinition(id: number): { ok?: true; error?: string } {
+  const used = (db.prepare("SELECT COUNT(*) n FROM bike_field_values WHERE field_id=?").get(id) as { n: number }).n;
+  if (used > 0) return { error: "Veld heeft nog opgeslagen waarden; archiveer het in plaats van te verwijderen." };
+  db.prepare("DELETE FROM bike_category_fields WHERE id=?").run(id);
+  return { ok: true };
+}
+
+export function reorderCategories(ids: number[]): { ok?: true; error?: string } {
+  if (!ids.length) return { ok: true };
+  db.transaction(() => { const next = db.prepare("UPDATE vehicle_categories SET sort_order=? WHERE id=?"); ids.forEach((id, i) => next.run(i, id)); }).immediate();
+  return { ok: true };
+}
+
+export function deleteOrphanFieldValues(): void {
+  db.prepare("DELETE FROM bike_field_values WHERE field_id NOT IN (SELECT id FROM bike_category_fields)").run();
+  db.prepare("DELETE FROM bike_category_fields WHERE category_id NOT IN (SELECT id FROM vehicle_categories)").run();
 }

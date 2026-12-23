@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { activeCategories, allCategoryFields } from "@/lib/db";
+import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { saveBikeAction } from "../actions";
 import { absPath } from "@/lib/absPath";
 
@@ -56,6 +58,9 @@ export default function NewBikePage() {
 
         <label className="text-sm block"><span className="text-body">Beschrijving</span>
           <textarea name="description" rows={4} placeholder={'bijv. „Instapklare motor met nieuwe banden en geldige APK tot 2027”…'} className={inputCls + " resize-y"} /></label>
+
+        <BikeCategoryFields categories={activeCategories().map((c) => ({ id: c.id, label: c.label }))}
+          fieldsByCategory={Object.fromEntries(activeCategories().map((c) => [String(c.id), allCategoryFields(c.id).filter((f) => f.active).map((f) => ({ field_key: f.field_key, label: f.label, type: f.type, required: f.required, unit: f.unit, options: f.options, sort_order: f.sort_order }))]))} />
 
         <label className="block cursor-pointer rounded-xl border-2 border-dashed border-edge hover:border-volt/60 transition-colors px-4 py-3 text-center text-sm text-body hover:text-volt">
           <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" className="hidden" />

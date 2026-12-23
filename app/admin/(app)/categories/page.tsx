@@ -1,0 +1,137 @@
+import type { Metadata } from "next";
+import { db, listCategories, allCategoryFields } from "@/lib/db";
+import { ConfirmForm } from "@/components/ConfirmForm";
+import {
+  createCategoryAction, setCategoryArchivedAction, deleteCategoryAction, setCategorySortAction,
+  upsertFieldDefinitionAction, setFieldActiveAction, archiveFieldAction, deleteFieldDefinitionAction,
+} from "./actions";
+
+export const metadata: Metadata = { title: "Categorieën — admin" };
+
+const inputCls = "w-full rounded-xl bg-panel border border-edge px-3 py-2 text-white placeholder:text-body/50 focus:border-volt outline-none";
+const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
+const labelCls = "text-xs text-body";
+
+/** Issue #27: admin CRUD for vehicle categories + per-category spec-field definitions.
+ *  Everything is data (vehicle_categories / bike_category_fields), nothing here is hardcoded —
+ *  the public inventory and the bike editor read these tables at request time. */
+export default async function CategoriesPage() {
+  const categories = listCategories({ includeArchived: true });
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <h1 className="font-display text-2xl font-bold">Voertuigcategorieën</h1>
+      <p className="text-sm text-body">
+        Categorieën en specifieken zijn configureerbare data: wat u hier aanmaakt of archiveert, direct
+        zichtbaar in de inventory-filter en in de motor-editer. Verwijderen kan alleen wanneer een category
+        nog geen bikes gebruikt; velddefinities met opgeslagen waarden kunnen worden gearchiveerd (historie blijft bewaard).
+      </p>
+
+      {/* Create a category */}
+      <form action={createCategoryAction} className={`${cardCls} flex flex-wrap items-end gap-3`}>
+        <div className="flex-1 min-w-40"><span className={labelCls}>Slug *</span>
+          <input required name="slug" placeholder="bijv. classic" className={inputCls} /></div>
+        <div className="flex-1 min-w-40"><span className={labelCls}>Label *</span>
+          <input required name="label" placeholder="bijv. Klassieke motor" className={inputCls} /></div>
+        <div className="w-24"><span className={labelCls}>Sort</span>
+          <input name="sort_order" type="number" defaultValue={0} className={inputCls} /></div>
+        <button className="rounded-xl bg-volt px-4 py-2 text-sm font-semibold text-black hover:brightness-110">Category aanmaken</button>
+      </form>
+
+      {categories.length === 0 && <p className="text-sm text-body">Nog geen categorieën — maak hieronder de eerste aan.</p>}
+
+      {categories.map((cat) => {
+        const used = catCount(cat.id);
+        const fields = allCategoryFields(cat.id); // incl. archived — admins must see and be able to restore
+        return (
+          <section key={cat.id} className={`${cardCls} ${cat.archived ? "opacity-60" : ""}`}>
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold">{cat.label} {cat.archived && <span className="text-xs text-red-400">(archief)</span>}</div>
+                <div className="text-xs text-body">slug: <code>{cat.slug}</code> · {used} bike{used === 1 ? "" : "s"} · sort {cat.sort_order}</div>
+              </div>
+              <form action={setCategoryArchivedAction} className="flex gap-2">
+                <input type="hidden" name="id" value={cat.id} />
+                <input type="hidden" name="archived" value={cat.archived ? "0" : "1"} />
+                <button className="rounded-lg border border-edge px-3 py-1.5 text-xs hover:bg-panel">
+                  {cat.archived ? "Heractiveren" : "Archiveren"}
+                </button>
+              </form>
+              {used === 0 && (
+                <ConfirmForm action={deleteCategoryAction} confirmMsg={`Delete category '${cat.label}'? This cannot be undone.`}>
+                  <input type="hidden" name="id" value={cat.id} />
+                  <button className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10">Verwijderen</button>
+                </ConfirmForm>
+              )}
+            </header>
+
+            {/* Sort order — re-number the display order of categories from the admin list */}
+            <form action={setCategorySortAction} className="flex flex-wrap items-center gap-2 text-xs">
+              <input type="hidden" name="id" value={cat.id} />
+              <span className="text-body">Sorteervolgorde:</span>
+              <input name="sort_order" type="number" defaultValue={cat.sort_order} className="w-20 rounded-lg border border-edge bg-panel px-2 py-1" />
+              <button className="rounded-lg border border-edge px-2 py-1 hover:bg-panel">Opslaan</button>
+            </form>
+
+            {/* Field definitions for this category */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-body uppercase tracking-wide">Specifieken ({fields.filter((f) => f.active).length} actief / {fields.length} totaal)</div>
+              {fields.length === 0 && <p className="text-xs text-body/60">Nog geen velddefinities voor deze category.</p>}
+              {fields.map((f) => (
+                <div key={f.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-edge px-3 py-2 ${f.active ? "" : "opacity-50"}`}>
+                  <span className="text-sm">
+                    <span className="text-body">`{f.field_key}`</span> — {f.label}{" "}
+                    <span className="text-xs text-body/60">({f.type}{f.unit ? `, ${f.unit}` : ""}{f.required ? ", verplicht" : ""}{!f.active && ", gearchiveerd"})</span>
+                  </span>
+                  <div className="ml-auto flex gap-2">
+                    {!f.active && (
+                      <form action={setFieldActiveAction}>
+                        <input type="hidden" name="id" value={f.id} />
+                        <input type="hidden" name="active" value="1" />
+                        <button className="rounded-lg border border-edge px-2 py-1 text-xs hover:bg-panel">Heractiveren</button>
+                      </form>
+                    )}
+                    <ConfirmForm action={archiveFieldAction} confirmMsg={`Archive field '${f.label}'? The field is hidden everywhere, but stored values are preserved — you can restore it by re-activating. This is non-destructive.`}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <button className="rounded-lg border border-edge px-2 py-1 text-xs hover:bg-panel">Archiveren</button>
+                    </ConfirmForm>
+                    {!f.active && (
+                      <ConfirmForm action={deleteFieldDefinitionAction} confirmMsg={`Delete field '${f.label}'? This cannot be undone. The field is only removable when no stored values exist (archive it instead).`}>
+                        <input type="hidden" name="id" value={f.id} />
+                        <button className="rounded-lg border border-red-500/40 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10">Verwijderen</button>
+                      </ConfirmForm>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <details className="rounded-xl border border-dashed border-edge/60 px-3 py-2">
+                <summary className="cursor-pointer text-xs text-body">+ Nieuw speciek-veld</summary>
+                <form action={upsertFieldDefinitionAction} className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1fr_2fr_2fr_1fr]">
+                  <input required name="field_key" placeholder="veldkey (bijv. battery_kwh)" className={inputCls} />
+                  <input required name="label" placeholder="Label (bijv. Batterijinhoud)" className={inputCls} />
+                  <input name="options" placeholder="Opties (JSON-array, bijv. [&quot;10kWh&quot;,&quot;20kWh&quot;]) — alleen voor type=select" className={inputCls} />
+                  <div className="flex gap-2">
+                    <select name="type" defaultValue="text" className={inputCls}><option>text</option><option>number</option><option>date</option><option>boolean</option><option>select</option></select>
+                    <input name="unit" placeholder="eenheid (bijv. kWh, kg, mm)" className={inputCls} />
+                  </div>
+                  <div className="flex gap-2">
+                    <label className="flex items-center gap-1 text-xs text-body"><input type="checkbox" name="required" defaultChecked /> verplicht</label>
+                    <input name="sort_order" type="number" defaultValue={0} className="w-20 rounded-lg border border-edge bg-panel px-2 py-1 text-xs" />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <input type="hidden" name="category_id" value={cat.id} />
+                    <button className="rounded-lg bg-volt px-3 py-1.5 text-xs font-semibold text-black hover:brightness-110">Veld toevoegen</button>
+                  </div>
+                </form>
+              </details>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function catCount(categoryId: number): number {
+  const row = db.prepare("SELECT COUNT(*) n FROM bikes WHERE category_id = ?").get(categoryId) as { n: number };
+  return row.n; // live count per render — the "used" badge must reflect reality right after a delete
+}

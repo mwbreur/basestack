@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { listBikes, bikePhotos } from "@/lib/db";
+import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues } from "@/lib/db";
+import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
 import { absPath } from "@/lib/absPath";
@@ -63,6 +64,10 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
             <input name="kenteken" defaultValue={bike.kenteken ?? ""} placeholder="bijv. 12-ABC-3" className={inputCls} /></label>
         </div>
         <p className="text-xs text-body/60">Framenummer en kenteken zijn alleen zichtbaar in de admin en worden nooit op klantpagina&apos;s getoond.</p>
+
+        <BikeCategoryFields categories={activeCategories().map((c) => ({ id: c.id, label: c.label }))}
+          fieldsByCategory={Object.fromEntries(activeCategories().map((c) => [String(c.id), allCategoryFields(c.id).filter((f) => f.active).map((f) => ({ field_key: f.field_key, label: f.label, type: f.type, required: f.required, unit: f.unit, options: f.options, sort_order: f.sort_order }))]))}
+          values={getBikeFieldValues(bike.id)} initialCategoryId={(bike as { category_id?: number }).category_id} />
 
         <label className="text-sm block"><span className="text-body">Beschrijving</span>
           <textarea name="description" rows={4} defaultValue={bike.description} className={inputCls + " resize-y"} />
