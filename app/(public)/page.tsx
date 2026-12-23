@@ -3,6 +3,7 @@ import path from "node:path";
 import Link from "next/link";
 import { marqueeBikes, bikePhotos, listNieuws } from "@/lib/db";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
+import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
 
 export const dynamic = "force-dynamic"; // featured inventory must reflect admin edits immediately
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic"; // featured inventory must reflect admin
 const heroUpload = path.join(process.cwd(), "uploads", "hero.webp");
 const brandBanner = path.join(process.cwd(), "public", "banner.jpg");
 // prefer a custom-uploaded hero; otherwise fall back to the branded banner shipped in /public
-const heroUrl = fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : fs.existsSync(brandBanner) ? "/banner.jpg" : null;
+const heroUrl = fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null;
 
 /* Small inline SVG icons — no icon dependency needed. */
 const Icon = ({ d }: { d: string }) => (

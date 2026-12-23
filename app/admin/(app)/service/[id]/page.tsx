@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getServiceJob, listJobItems, listCatalog, getInvoiceForJob, jobTotalCents, listBikes } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PopupLink } from "@/components/PopupLink";
+import { absPath } from "@/lib/absPath";
 import { addPartItemAction, addLaborItemAction, deleteJobItemAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction } from "../actions";
 import { site } from "@/lib/site";
 
@@ -106,7 +107,7 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
           <h2 className="font-display font-semibold text-white text-sm">Factuur</h2>
           {invoice && (
             <div className="ms-auto flex flex-wrap gap-2">
-              <PopupLink href={`/admin/service/${jobId}/factuur`} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">🖨 Printen</PopupLink>
+              <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">🖨 Printen</PopupLink>
               <a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — MotoSchurink`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${euro(liveTotal)}.\n\nMet vriendelijke groet,\nMotoSchurink`)}`}
                 className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">✉ Mailen</a>
               <ConfirmForm action={deleteInvoiceAction as never} confirmMsg={`Factuur ${factuurLabel} verwijderen?`} className="ms-auto">

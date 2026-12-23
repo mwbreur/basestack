@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
+import { absPath } from "@/lib/absPath";
 
 // Contact details and branding are edited live in admin, so the metadata must never be cached.
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const chakra = Chakra_Petch({ subsets: ["latin"], weight: ["600", "700"], variab
 export async function generateMetadata(): Promise<Metadata> {
   const faviconRel = getSetting("brand_favicon");
   // The uploaded logo is served from /uploads, but a custom favicon cannot be trusted as an icon — only use it when set.
-  const faviconUrl = faviconRel ? mediaUrl(faviconRel) : "/favicon.ico";
+  const faviconUrl = faviconRel ? mediaUrl(faviconRel) : absPath("/favicon.ico");
   return {
     title: `${site.name} — ${site.tagline}`,
     description: `${site.address.street}, ${site.address.zip} ${site.address.city} · Tel: ${site.phone}. ${site.tagline}`,

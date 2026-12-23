@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getServiceJob, getSetting, jobTotalCents, listJobItems, getInvoiceForJob, type InvoiceRow } from "@/lib/db";
 import { PrintButton } from "@/components/PrintButton";
 import { mediaUrl } from "@/lib/urls";
+import { absPath } from "@/lib/absPath";
 import { currentUser } from "@/lib/auth";
 import { site } from "@/lib/site";
 
@@ -37,7 +38,7 @@ export default async function FactuurPage({ params }: { params: Promise<{ id: st
   // Brand logo on the invoice follows Website-instellingen → Huisstijl, exactly like the site nav:
   // an uploaded file wins, otherwise fall back to public/logo.jpeg so the factuur is never text-only.
   const logoRel = getSetting("brand_logo");
-  const logoSrc = logoRel ? mediaUrl(logoRel) : "/logo.jpeg";
+  const logoSrc = logoRel ? mediaUrl(logoRel) : absPath("/logo.jpeg");
   const sellerName = invoice.seller_name?.trim() || site.name;
   const sellerAddress = invoice.seller_address?.trim() || `${site.address.street} ${site.address.zip} ${site.address.city}`;
   const kvk = invoice.kvk_number?.trim() || (site.kvk ? String(site.kvk) : "");

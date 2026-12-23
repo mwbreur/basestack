@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { listBikes, bikePhotos } from "@/lib/db";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
+import { absPath } from "@/lib/absPath";
 
 export const metadata: Metadata = { title: "Motor bewerken — admin" };
 
@@ -64,7 +65,7 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
             className="px-5 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold transition-colors glow-volt">
             Bewaar wijzigingen
           </button>
-          <a href="/admin/bikes" className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Terug</a>
+          <a href={absPath("/admin/bikes")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Terug</a>
         </div>
       </form>
 

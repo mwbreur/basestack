@@ -4,6 +4,7 @@ import { CookieNotice } from "@/components/CookieNotice";
 import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
+import { absPath } from "@/lib/absPath";
 
 // hours + news are edited in admin and must show up immediately — never cache this chrome
 export const dynamic = "force-dynamic";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : null; })()} />
+      {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} />
       <main className="min-h-screen pb-safe">{children}</main>
       <Footer />
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}

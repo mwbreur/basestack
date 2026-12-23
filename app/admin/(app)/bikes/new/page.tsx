@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { saveBikeAction } from "../actions";
+import { absPath } from "@/lib/absPath";
 
 export const metadata: Metadata = { title: "Nieuwe motor — admin" };
 
@@ -58,7 +59,7 @@ export default function NewBikePage() {
             className="px-5 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold transition-colors glow-volt">
             Opslaan
           </button>
-          <a href="/admin/bikes" className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Annuleer</a>
+          <a href={absPath("/admin/bikes")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Annuleer</a>
         </div>
       </form>
 
