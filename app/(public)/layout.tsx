@@ -1,6 +1,7 @@
 import { TopNav, MobileTabBar } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { CookieNotice } from "@/components/CookieNotice";
+import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
 import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
@@ -20,6 +21,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}
       <MobileTabBar />
       <CookieNotice />
+      <FloatingWhatsApp />
     </>
   );
 }
