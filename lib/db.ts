@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS bikes (
   engine_cc INTEGER, power_kw REAL,
   status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','reserved','sold')),
   description TEXT DEFAULT '',
+  frame_number TEXT NOT NULL DEFAULT '',
+  kenteken TEXT NOT NULL DEFAULT '',
   created_at INTEGER DEFAULT (strftime('%s','now'))
 );
 CREATE TABLE IF NOT EXISTS bike_photos (
@@ -66,7 +68,10 @@ CREATE INDEX IF NOT EXISTS idx_photos_bike ON bike_photos(bike_id, position);
 export interface BikeRow {
   id: number; slug: string; make: string; model: string; year: number;
   price_cents: number; mileage: number; engine_cc: number | null; power_kw: number | null;
-  status: "available" | "reserved" | "sold"; description: string; created_at: number;
+  status: "available" | "reserved" | "sold"; description: string;
+  /** Admin-only private identifiers - never rendered on customer-facing pages. */
+  frame_number: string; kenteken: string;
+  created_at: number;
   /** 1 = explicit 'verbergen' from /admin/bikes — bike drops out of public listings. */
   hidden?: number;
 }
@@ -107,7 +112,7 @@ export const setBikeHidden = (id: number, hidden: boolean): void => {
 export const upsertBike = (b: Partial<BikeRow> & { make: string; model: string; year: number; price_cents: number; mileage: number }) => {
   if (b.id) {
     const sets: string[] = []; const vals: unknown[] = [];
-    for (const k of ["slug","make","model","year","price_cents","mileage","engine_cc","power_kw","status","description"]) {
+    for (const k of ["slug","make","model","year","price_cents","mileage","engine_cc","power_kw","status","description","frame_number","kenteken"]) {
       if (k in b) { sets.push(`${k} = ?`); vals.push((b as Record<string, unknown>)[k]); }
     }
     if (sets.length) db.prepare(`UPDATE bikes SET ${sets.join(", ")} WHERE id = ?`).run(...vals, b.id);
@@ -115,8 +120,8 @@ export const upsertBike = (b: Partial<BikeRow> & { make: string; model: string; 
   }
   const slug = `${b.make}-${b.model}-${b.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const info = db.prepare(
-    "INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description) VALUES (?,?,?,?,?,?,?,?,?,?)",
-  ).run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "");
+    "INSERT INTO bikes (slug, make, model, year, price_cents, mileage, engine_cc, power_kw, status, description, frame_number, kenteken) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+  ).run(slug, b.make, b.model, b.year, b.price_cents, b.mileage, b.engine_cc ?? null, b.power_kw ?? null, b.status ?? "available", b.description ?? "", b.frame_number ?? "", b.kenteken ?? "");
   return Number(info.lastInsertRowid);
 };
 
@@ -315,6 +320,8 @@ const INVOICE_EXTRA_COLUMNS: [string, string][] = [
 {
   const bikeCols = new Set((db.prepare("PRAGMA table_info(bikes)").all() as { name: string }[]).map((c) => c.name));
   if (!bikeCols.has("hidden")) db.exec("ALTER TABLE bikes ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+  if (!bikeCols.has("frame_number")) db.exec("ALTER TABLE bikes ADD COLUMN frame_number TEXT NOT NULL DEFAULT ''");
+  if (!bikeCols.has("kenteken")) db.exec("ALTER TABLE bikes ADD COLUMN kenteken TEXT NOT NULL DEFAULT ''");
 }
 
 /* Repair labor rows written by the old bind-order bug in addLaborToJob:

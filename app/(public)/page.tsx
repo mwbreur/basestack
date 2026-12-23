@@ -27,22 +27,22 @@ export default function Home() {
 
   return (
     <>
-      {/* Hero — full-bleed banner (public/banner.jpg) carries the wordmark; CTAs float over it */}
-      <section className="relative w-full overflow-hidden min-h-[300px] md:min-h-[420px]">
+      {/* Hero - full-bleed banner scales proportionally with the viewport; CTAs scale with it */}
+      <section className="relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
           // eslint-disable-next-line next/image/no-img-element -- media route streams from disk
-          <img src={heroUrl} alt="MotoSchurink — in- en verkoop van motorfietsen" className="absolute inset-0 h-full w-full object-contain" />
+          <img src={heroUrl} alt="MotoSchurink — in- en verkoop van motorfietsen" className="block w-full h-auto" />
         ) : (
-          <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
+          <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/90 via-ink/25 to-transparent pt-16">
-          <div className="mx-auto max-w-6xl px-4 pb-6 flex flex-wrap gap-3 justify-center md:justify-end animate-rise">
-          <Link href="/motoren" className="px-5 py-3 rounded-lg bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
-            Bekijk motoren
-          </Link>
-          <Link href="/inkoop" className="px-5 py-3 rounded-lg border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white font-semibold transition-colors">
-            Verkoop je motor →
-          </Link>
+        <div className="bg-gradient-to-b from-transparent via-ink/70 to-ink pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]">
+          <div className="mx-auto max-w-6xl px-[clamp(0.75rem,3vw,2rem)] flex flex-wrap gap-[clamp(0.5rem,1.4vw,0.875rem)] justify-center md:justify-end animate-rise">
+            <Link href="/motoren" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt hover:bg-volt-dim text-white glow-volt transition-colors">
+              Bekijk motoren
+            </Link>
+            <Link href="/inkoop" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">
+              Verkoop je motor →
+            </Link>
           </div>
         </div>
       </section>

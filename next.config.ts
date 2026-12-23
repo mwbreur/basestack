@@ -13,6 +13,9 @@ const config: NextConfig = {
       // in DEPLOY.md (client_max_body_size 55m). See issue #11.
       bodySizeLimit: "50mb",
     },
+    // Middleware truncates bodies at 10mb by default, which breaks larger
+    // photo uploads with "Unexpected end of form" before the action runs.
+    middlewareClientMaxBodySize: "50mb",
   },
   // Native modules must stay external to the server bundle
   serverExternalPackages: ["better-sqlite3", "sharp"],
