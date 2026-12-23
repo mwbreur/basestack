@@ -11,10 +11,12 @@ export function LoginForm() {
   return (
     <div className="rounded-2xl border border-edge bg-panel/60 p-6">
       <form action={loginAction} className="space-y-4">
-        <input type="hidden" name="username" value={username} />
         <div>
           <label className="block text-sm text-body mb-1.5">Gebruikersnaam</label>
-          <input value={username} onChange={(e) => setUsername(e.target.value)}
+          {/* name="username" so the field submits natively even with JS disabled —
+              previously only a React-state-synced hidden input carried it, so
+              no-JS logins sent an empty username. */}
+          <input name="username" value={username} onChange={(e) => setUsername(e.target.value)}
             required autoComplete="username" placeholder="voornaam"
             className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
         </div>
