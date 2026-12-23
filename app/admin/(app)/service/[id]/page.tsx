@@ -4,7 +4,7 @@ import { getServiceJob, listJobItems, listCatalog, getInvoiceForJob, jobTotalCen
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PopupLink } from "@/components/PopupLink";
 import { absPath } from "@/lib/absPath";
-import { addPartItemAction, addLaborItemAction, deleteJobItemAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction } from "../actions";
+import { addPartItemAction, addLaborItemAction, deleteJobItemAction, saveInvoiceAction, issueInvoiceAction, deleteInvoiceAction, deleteServiceJobAction } from "../actions";
 import { site } from "@/lib/site";
 
 export const metadata = { title: "Service object — admin" };
@@ -22,15 +22,17 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
   const job = getServiceJob(jobId);
   if (!job) notFound();
 
-  const items = listJobItems(jobId);
-  const catalog = listCatalog();
   const invoice = getInvoiceForJob(jobId);
-  // live totals from the job's line items — invoice.total_cents is a stale snapshot taken at
-  // generation time and can read €0 even after parts/labor were added to the job
-  const liveTotal = jobTotalCents(jobId);
-  const vatCents = invoice && invoice.vat_rate != null ? Math.round((liveTotal * invoice.vat_rate) / 100) : null;
+  // Issue #21: once issued, the frozen snapshot is authoritative — later edits to the job's
+  // line items or totals can no longer change what this page shows. Drafts follow live rows.
+  let snap: { items?: any[]; subtotal?: number; vatCents?: number; total?: number } | null = null;
+  try { if (invoice?.issued_snapshot) snap = JSON.parse(invoice.issued_snapshot); } catch { snap = null; }
+  const items = snap && Array.isArray(snap.items) ? snap.items : listJobItems(jobId);
+  const catalog = listCatalog();
+  const liveTotal = snap && typeof snap.subtotal === "number" ? snap.subtotal : jobTotalCents(jobId);
+  const vatCents = snap && typeof snap.vatCents === "number" ? snap.vatCents : (invoice && invoice.vat_rate != null ? Math.round((liveTotal * invoice.vat_rate) / 100) : null);
   const factuurLabel = invoice ? (invoice.invoice_number?.trim() || `#${invoice.id}`) : "";
-  const total = jobTotalCents(jobId);
+  const total = snap && typeof snap.total === "number" ? snap.total : jobTotalCents(jobId);
   const bikes = listBikes();
   const bike = job.bike_id ? bikes.find((b) => b.id === job.bike_id) : undefined;
 
@@ -110,6 +112,14 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
               <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">🖨 Printen</PopupLink>
               <a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — MotoSchurink`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${euro(liveTotal)}.\n\nMet vriendelijke groet,\nMotoSchurink`)}`}
                 className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">✉ Mailen</a>
+              {invoice.issued_at ? (
+                <span className="self-center text-xs font-semibold text-volt" title="Na uitgifte is de factuur vergrendeld; voor wijzigingen delete en opnieuw aanmaken.">Uitgegeven ✓</span>
+              ) : (
+                <form action={issueInvoiceAction as never}>
+                  <input type="hidden" name="job_id" value={jobId} />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg border border-volt/30 text-volt text-xs hover:bg-volt/10 transition-colors">Uitgeven</button>
+                </form>
+              )}
               <ConfirmForm action={deleteInvoiceAction as never} confirmMsg={`Factuur ${factuurLabel} verwijderen?`} className="ms-auto">
                 <input type="hidden" name="job_id" value={jobId} />
                 <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Verwijderen</button>
@@ -129,6 +139,7 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
         ) : (
           <p className="text-xs text-body">Nog geen factuur — vul hieronder de verplichte gegevens in en genereer; alles blijft daarna bewerkbaar.</p>
         )}
+        {!invoice?.issued_at ? (
         <form action={saveInvoiceAction} className="rounded-xl border border-edge bg-panel/40 p-4 space-y-3">
           <input type="hidden" name="job_id" value={jobId} />
           <div className="grid gap-2 md:grid-cols-2">
@@ -171,6 +182,9 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
             {invoice ? "Factuur opslaan" : "Genereer factuur"}
           </button>
         </form>
+        ) : (
+          <p className="text-xs text-body/60 italic px-1">Deze factuur is uitgegeven — de regels zijn vergrendeld. Verwijder de factuur om hem opnieuw te openen.</p>
+        )}
       </section>
 
       {/* delete job */}

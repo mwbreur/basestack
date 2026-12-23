@@ -307,13 +307,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS invoices (
    existing databases keep their rows while gaining the new columns. */
 const INVOICE_EXTRA_COLUMNS: [string, string][] = [
   ["customer_address", "TEXT"], ["invoice_number", "TEXT"], ["invoice_date", "TEXT"],
-  ["delivery_text", "TEXT"], ["vat_rate", "REAL"],
   ["seller_name", "TEXT"], ["seller_address", "TEXT"], ["kvk_number", "TEXT"], ["btw_id", "TEXT"],
   ["iban", "TEXT"], ["payment_terms", "TEXT"], ["reference", "TEXT"],
+  ["issued_at", "INTEGER"], ["issued_snapshot", "TEXT"], // issue #21: frozen at issuance time (snapshot)
 ];
 {
   const have = new Set((db.prepare("PRAGMA table_info(invoices)").all() as { name: string }[]).map((c) => c.name));
   for (const [col, type] of INVOICE_EXTRA_COLUMNS) if (!have.has(col)) db.exec(`ALTER TABLE invoices ADD COLUMN ${col} ${type}`);
+  // Unique-but-nullable invoice number: only enforces when a non-empty number is stored.
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_invoices_nonempty_number ON invoices(invoice_number) WHERE COALESCE(TRIM(invoice_number),'') <> ''");
 }
 
 /* bikes.hidden — explicit 'verbergen' from /admin/bikes. */
@@ -388,6 +390,7 @@ export interface InvoiceRow {
   delivery_text: string | null; vat_rate: number | null;
   seller_name: string | null; seller_address: string | null; kvk_number: string | null; btw_id: string | null;
   iban: string | null; payment_terms: string | null; reference: string | null;
+  issued_at?: number | null; issued_snapshot?: string | null; // issue #21: frozen at issuance time (snapshot)
 }
 export interface InvoiceFields {
   customer_name?: string | null; customer_address?: string | null; invoice_number?: string | null;
@@ -397,22 +400,48 @@ export interface InvoiceFields {
 }
 /** Create or edit the factuur of a job. Totals are always recomputed from the job's line items. */
 export const saveInvoice = (jobId: number, f: InvoiceFields): InvoiceRow => {
+  // Issue #21: once an invoice is issued (issued_at is set), the row becomes immutable
+  // for edits — any fields in `f` are frozen. Corrections go through delete+reissue.
+  if (getInvoiceForJob(jobId)?.issued_at) throw new Error("Factuur is al uitgegeven — wijzigen kan niet, gebruik een delete");
   const total = jobTotalCents(jobId);
+  // Store the VAT-inclusive total so it matches what issueInvoice() recomputes from the
+  // same live line items; a later edit that changes items without re-saving is caught by
+  // issueInvoice's staleness guard (totalen kloppen niet).
+  const vatRate0 = f.vat_rate ?? 0;
+  const totalWithVat = total + Math.round((total * vatRate0) / 100);
   if (!getInvoiceForJob(jobId)) {
     db.prepare(`INSERT INTO invoices (job_id, customer_name, customer_address, invoice_number, invoice_date, delivery_text, vat_rate,
       seller_name, seller_address, kvk_number, btw_id, iban, payment_terms, reference, total_cents)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(jobId, f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
-        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total);
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, totalWithVat);
   } else {
     db.prepare(`UPDATE invoices SET customer_name=?, customer_address=?, invoice_number=?, invoice_date=?, delivery_text=?, vat_rate=?,
       seller_name=?, seller_address=?, kvk_number=?, btw_id=?, iban=?, payment_terms=?, reference=?, total_cents=? WHERE job_id=?`)
       .run(f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
-        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total, jobId);
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, totalWithVat, jobId);
   }
   return getInvoiceForJob(jobId)!;
+};
+/** Issue an invoice (issue #21): freeze current line items + totals into issued_snapshot, set issued_at. */
+export const issueInvoice = (jobId: number): InvoiceRow => {
+  return db.transaction(() => {
+    const inv = getInvoiceForJob(jobId);
+    if (!inv) throw new Error("Geen factuur gevonden voor deze job");
+    if (inv.issued_at) throw new Error("Factuur is al uitgegeven — delete eerst");
+    const t = Math.floor(Date.now() / 1000);
+    const items = listJobItems(jobId); // resolved at issuance time so part names are captured
+    const subtotal = items.reduce((s, it) => s + it.qty * it.unit_price_cents, 0);
+    const vatRate = inv.vat_rate ?? 0; // percent, e.g. 21 for 21% — VAT is held as rate not amount
+    const vatCents = Math.round((subtotal * vatRate) / 100); // rounding matches the factuur page (integer cents)
+    const total = subtotal + vatCents;
+    if (total !== inv.total_cents) throw new Error(`Totalen kloppen niet (opgeslagen ${inv.total_cents}, nu ${total}) — pas de job-regels eerst aan`);
+    const snapshot = JSON.stringify({ version: 1, issuedAt: t, items, subtotal, vatRate, vatCents, total });
+    db.prepare("UPDATE invoices SET issued_at=?, issued_snapshot=? WHERE id=?").run(t, snapshot, inv.id);
+    return getInvoiceForJob(jobId)!;
+  })();
 };
 export const getInvoiceForJob = (jobId: number): InvoiceRow | undefined =>
   db.prepare("SELECT * FROM invoices WHERE job_id = ?").get(jobId) as InvoiceRow | undefined;

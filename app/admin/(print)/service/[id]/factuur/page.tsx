@@ -34,7 +34,11 @@ export default async function FactuurPage({ params }: { params: Promise<{ id: st
   const invoice = getInvoiceForJob(jobId);
   if (!invoice) notFound(); // no factuur yet — the job page offers generation
 
-  const items = listJobItems(jobId);
+  // Issue #21: an issued factuur renders from its frozen snapshot (items + totals below);
+  // drafts follow the job's live line rows. Later edits can never change a printed factuur.
+  let snap: { items?: any[]; subtotal?: number; vatCents?: number } | null = null;
+  try { if (invoice?.issued_snapshot) snap = JSON.parse(invoice.issued_snapshot); } catch { snap = null; }
+  const items = snap && Array.isArray(snap.items) ? snap.items : listJobItems(jobId);
   // Brand logo on the invoice follows Website-instellingen → Huisstijl, exactly like the site nav:
   // an uploaded file wins, otherwise fall back to public/logo.jpeg so the factuur is never text-only.
   const logoRel = getSetting("brand_logo");
@@ -43,11 +47,9 @@ export default async function FactuurPage({ params }: { params: Promise<{ id: st
   const sellerAddress = invoice.seller_address?.trim() || `${site.address.street} ${site.address.zip} ${site.address.city}`;
   const kvk = invoice.kvk_number?.trim() || (site.kvk ? String(site.kvk) : "");
   const btwId = invoice.btw_id?.trim() || (site.btw ? String(site.btw) : "");
-  // totals are ALWAYS computed live from the job's line items — the stored snapshot on the
-  // invoice row can be stale (it was written when the invoice was first generated, before parts
-  // or labor were added to the job), which once showed €0,00 on a fully priced factuur.
-  const liveTotal = jobTotalCents(jobId);
-  const vatCents = invoice.vat_rate != null ? Math.round((liveTotal * invoice.vat_rate) / 100) : null;
+  // Totals: the frozen snapshot wins when issued (issue #21); drafts compute live from the job.
+  const liveTotal = snap && typeof snap.subtotal === "number" ? snap.subtotal : jobTotalCents(jobId);
+  const vatCents = snap && typeof snap.vatCents === "number" ? snap.vatCents : (invoice.vat_rate != null ? Math.round((liveTotal * invoice.vat_rate) / 100) : null);
 
   return (
     <div className="space-y-4">
