@@ -1,5 +1,6 @@
 "use server";
 
+import { post } from "@/lib/invoices";
 import { revalidatePath } from "next/cache";
 import { actionRedirect } from "@/lib/actionRedirect";
 import { requireAdmin } from "@/lib/auth";
@@ -69,15 +70,25 @@ export async function deleteJobItemAction(formData: FormData): Promise<void> {
   revalidateJob(jobId);
 }
 
-/** Generate (or regenerate) the factuur for a job. Saved under the given person — or nobody when left empty. */
-/** Create or edit a job's factuur. All wettelijke velden are editable; empty text = null. */
+export async function postInvoiceAction(data:FormData){
+ await requireAdmin()
+ const jobId=Number(data.get("job_id"))
+ const id=Number(data.get("invoice_id"))
+ const kind=data.get("kind")
+ if(!Number.isSafeInteger(jobId)||!Number.isSafeInteger(id)||(kind!=="invoice"&&kind!=="credit"))return
+ const result=post(jobId,id,kind==="credit",String(data.get("version")))
+ revalidateJob(jobId)
+ await actionRedirect(jobPath(jobId)+"?posting="+result)
+}
+
 export async function saveInvoiceAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
   const text = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max) || null;
   const vatRaw = String(formData.get("vat_rate") ?? "").trim();
-  const vatRate = vatRaw === "" ? null : Math.min(100, Math.max(0, Number(vatRaw) || 0));
+  if(!/^\d{1,3}(\.\d{1,2})?$/.test(vatRaw)||Number(vatRaw)>100)return
+  const vatRate = Number(vatRaw);
   saveInvoice(jobId, {
     customer_name: text("customer_name", 120),
     customer_address: text("customer_address", 200),

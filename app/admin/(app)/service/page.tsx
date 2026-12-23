@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listServiceJobs, listCatalog, listBikes } from "@/lib/db";
+import { db, listServiceJobs, listCatalog, listBikes } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
 
@@ -10,6 +10,7 @@ const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", 
 
 export default async function ServicePage() {
   const jobs = listServiceJobs();
+  const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents").pluck().all() as number[]));
   const catalog = listCatalog();
   const bikes = listBikes();
   const bikeName = (id: number | null) => {
@@ -56,10 +57,10 @@ export default async function ServicePage() {
                 <div className="text-xs text-body/60 mt-0.5">{fmtDate(j.created_at)}</div>
               </Link>
               <div className="text-volt text-sm font-semibold whitespace-nowrap">{euro(j.total_cents)}</div>
-              <ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${j.id} incl. factuur verwijderen?`} className="shrink-0">
+              {!locked.has(j.id) && <ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${j.id} incl. factuur verwijderen?`} className="shrink-0">
                 <input type="hidden" name="id" value={j.id} />
                 <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Verwijderen</button>
-              </ConfirmForm>
+              </ConfirmForm>}
             </li>
           ))}
         </ul>
