@@ -12,7 +12,9 @@ export function OpenStatus({ schedule }: { schedule: Entry[] }) {
   useEffect(() => {
     const compute = () => {
       const now = new Date();
-      const day = now.getDay(); // 0 = zondag
+      // schedule entries are Monday-first (0=maandag…6=zondag, see lib/hours.ts)
+      // but Date.getDay() is Sunday-first — shift so lookup hits the right day.
+      const day = (now.getDay() + 6) % 7;
       const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const today = schedule.find((s) => s.days.includes(day));
       setOpen(!!today && hm >= today.open && hm < today.close);
