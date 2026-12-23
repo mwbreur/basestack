@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { actionRedirect } from "@/lib/actionRedirect";
-import { checkRateLimit, registerFailure, clearFailures, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
+import { checkRateLimit, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
 
 export interface LoginResult { error?: string }
 
@@ -17,12 +17,9 @@ export async function loginAction(formData: FormData): Promise<void> {
   if (!username || !password) await actionRedirect("/admin/login?error=" + encodeURIComponent("Vul gebruikersnaam en wachtwoord in"));
 
   const ok = verifyPassword(username, password);
-  if (!ok) {
-    registerFailure(username);
-    await actionRedirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
-  }
-
-  clearFailures(username);
+  // Failure counting (and clearing on success) is owned by verifyPassword() alone —
+  // counting again here doubled every strike and locked users out after ~3 attempts (issue #8).
+  if (!ok) await actionRedirect("/admin/login?error=" + encodeURIComponent("Onjuiste gebruikersnaam of wachtwoord"));
   await createSession(username, getUserRoleSafe(username));
   await actionRedirect("/admin");
 }

@@ -13,7 +13,7 @@ function PlateField({ value, onChange, error }: { value: string; onChange: (v: s
   return (
     <div>
       <label className="block text-sm text-body mb-1.5">Kenteken *</label>
-      <input value={value} placeholder="AB-12-C" inputMode="text"
+      <input name="kenteken" value={value} placeholder="AB-12-C" inputMode="text"
         onChange={(e) => {
           const caps = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
           // Dutch plate pattern: keep every typed character, insert dashes by position (AB-12-C)
@@ -72,6 +72,8 @@ export function InkoopForm() {
 
   return (
     <form
+      // @ts-expect-error React's FormAction type allows only void-returning fns; submitInkoop returns a result object for the JS onSubmit path, but the identifier is still recognized by Next for no-JS dispatch (issue #11 harness).
+      action={submitInkoop}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
