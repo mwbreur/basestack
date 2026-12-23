@@ -44,17 +44,19 @@ npm install          # dependencies (Node v20–v24 LTS; v25+/v26 heeft nog geen
 npm run seed         # demo-data: eigenaar-login + 5 moto's (idempotent)
 npm run dev          # development op http://localhost:3000
 npm run build        # productiebuild
-npm start             productiebuild draaien
+npm start             # productiebuild draaien
 ```
 
 Login: `eigenaar` / `demo1234` (na seed).
 
 ## Factureren (.nl-verplichtingen)
 
-Factuur = printbare pagina met live totalen uit de job-items (nooit een verouderde snapshot):
-subttl + btw (tarief-kiezer 21/9/0% per factuur) + totaal. Verplichte velden zijn inpervulbaar
-per factuur én via Website-instellingen als fallback: volledige verkopersnaam + vestigingsadres,
-complete klantnaam + adres, KvK-identificatienummer, BTW-id, IBAN, betalingstermijn, referentie.
+Factuur = printbare pagina met totalen uit de gekoppelde werkorder. **Let op:** issued invoices
+are not yet immutable snapshots; changing job items can affect a later reprint. Do not treat this
+as an immutable accounting archive until the invoice snapshot lifecycle is implemented (see
+[issue #21](https://github.com/mwbreur/basestack/issues/21)). VAT (21/9/0%) and required seller,
+customer, registration, payment and reference fields are configurable per invoice or inherited
+from Website-instellingen.
 
 ## Beveiliging
 
