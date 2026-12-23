@@ -51,12 +51,11 @@ Login: `eigenaar` / `demo1234` (na seed).
 
 ## Factureren (.nl-verplichtingen)
 
-Factuur = printbare pagina met totalen uit de gekoppelde werkorder. **Let op:** issued invoices
-are not yet immutable snapshots; changing job items can affect a later reprint. Do not treat this
-as an immutable accounting archive until the invoice snapshot lifecycle is implemented (see
-[issue #21](https://github.com/mwbreur/basestack/issues/21)). VAT (21/9/0%) and required seller,
-customer, registration, payment and reference fields are configurable per invoice or inherited
-from Website-instellingen.
+Een concept volgt de werkorder. Sla wijzigingen op en controleer het concept vóór uitgifte.
+Bij uitgifte worden nummer, klant, verkoper, logo, regels en bedragen vastgelegd.
+Latere wijzigingen aan de werkorder veranderen de afdruk niet. Gebruik voor correcties
+een volledige creditfactuur en maak voor de vervangende factuur een nieuwe werkorder.
+Zie [de migratie-instructies](DEPLOY.md#invoice-snapshots).
 
 ## Beveiliging
 

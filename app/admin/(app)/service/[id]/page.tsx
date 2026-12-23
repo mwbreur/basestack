@@ -1,10 +1,11 @@
+import {readInvoice} from "@/lib/invoices";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServiceJob, listJobItems, listCatalog, getInvoiceForJob, jobTotalCents, listBikes } from "@/lib/db";
+import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PopupLink } from "@/components/PopupLink";
 import { absPath } from "@/lib/absPath";
-import { addPartItemAction, addLaborItemAction, deleteJobItemAction, saveInvoiceAction, issueInvoiceAction, deleteInvoiceAction, deleteServiceJobAction } from "../actions";
+import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction } from "../actions";
 import { site } from "@/lib/site";
 
 export const metadata = { title: "Service object — admin" };
@@ -15,24 +16,22 @@ const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", 
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const inp = "w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none";
 
-export default async function ServiceJobPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ServiceJobPage({ params,searchParams }: {searchParams:Promise<{posting?:string}>, params: Promise<{ id: string }> }) {
   const { id } = await params;
   const jobId = Number(id);
   if (!Number.isFinite(jobId)) notFound();
   const job = getServiceJob(jobId);
   if (!job) notFound();
 
-  const invoice = getInvoiceForJob(jobId);
-  // Issue #21: once issued, the frozen snapshot is authoritative — later edits to the job's
-  // line items or totals can no longer change what this page shows. Drafts follow live rows.
-  let snap: { items?: any[]; subtotal?: number; vatCents?: number; total?: number } | null = null;
-  try { if (invoice?.issued_snapshot) snap = JSON.parse(invoice.issued_snapshot); } catch { snap = null; }
-  const items = snap && Array.isArray(snap.items) ? snap.items : listJobItems(jobId);
+  const items = listJobItems(jobId);
   const catalog = listCatalog();
-  const liveTotal = snap && typeof snap.subtotal === "number" ? snap.subtotal : jobTotalCents(jobId);
-  const vatCents = snap && typeof snap.vatCents === "number" ? snap.vatCents : (invoice && invoice.vat_rate != null ? Math.round((liveTotal * invoice.vat_rate) / 100) : null);
+  const {invoice,issued,version,legacy}=readInvoice(jobId)
+  const credit=issued?readInvoice(jobId,true).invoice:null
+  const posting=(await searchParams).posting
+  const vatCents=invoice?.vat_cents
+  const net=invoice?.total_cents??0
   const factuurLabel = invoice ? (invoice.invoice_number?.trim() || `#${invoice.id}`) : "";
-  const total = snap && typeof snap.total === "number" ? snap.total : jobTotalCents(jobId);
+  const total = jobTotalCents(jobId);
   const bikes = listBikes();
   const bike = job.bike_id ? bikes.find((b) => b.id === job.bike_id) : undefined;
 
@@ -109,38 +108,41 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
           <h2 className="font-display font-semibold text-white text-sm">Factuur</h2>
           {invoice && (
             <div className="ms-auto flex flex-wrap gap-2">
-              <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">🖨 Printen</PopupLink>
-              <a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — MotoSchurink`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${euro(liveTotal)}.\n\nMet vriendelijke groet,\nMotoSchurink`)}`}
-                className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">✉ Mailen</a>
-              {invoice.issued_at ? (
-                <span className="self-center text-xs font-semibold text-volt" title="Na uitgifte is de factuur vergrendeld; voor wijzigingen delete en opnieuw aanmaken.">Uitgegeven ✓</span>
-              ) : (
-                <form action={issueInvoiceAction as never}>
-                  <input type="hidden" name="job_id" value={jobId} />
-                  <button type="submit" className="px-3 py-1.5 rounded-lg border border-volt/30 text-volt text-xs hover:bg-volt/10 transition-colors">Uitgeven</button>
-                </form>
-              )}
-              <ConfirmForm action={deleteInvoiceAction as never} confirmMsg={`Factuur ${factuurLabel} verwijderen?`} className="ms-auto">
+              <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">{issued?"Afdrukken":"Concept bekijken"}</PopupLink>
+              {issued&&!credit&&<a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — ${invoice.seller_name}`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${euro(invoice.gross_cents)}.\n\nMet vriendelijke groet,\n${invoice.seller_name}`)}`}
+                className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">✉ Mailen</a>}
+              {!issued&&<ConfirmForm action={deleteInvoiceAction as never} confirmMsg={`Factuur ${factuurLabel} verwijderen?`} className="ms-auto">
                 <input type="hidden" name="job_id" value={jobId} />
                 <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Verwijderen</button>
-              </ConfirmForm>
+              </ConfirmForm>}
+ {!credit&&<ConfirmForm action={postInvoiceAction} confirmMsg={issued?"Volledig crediteren? Het origineel blijft bewaard.":"Het opgeslagen concept definitief uitgeven? Niet-opgeslagen wijzigingen worden niet meegenomen."}>
+ <input type="hidden" name="job_id" value={jobId}/>
+ <input type="hidden" name="invoice_id" value={invoice.id}/>
+ <input type="hidden" name="kind" value={issued?"credit":"invoice"}/>
+ <input type="hidden" name="version" value={version}/>
+ <button className="rounded-lg bg-volt px-3 py-2 text-xs font-bold">{issued?"Volledig crediteren":"Opgeslagen concept uitgeven"}</button>
+ </ConfirmForm>}
+ {credit&&<PopupLink href={absPath(`/admin/service/${jobId}/factuur?credit=1`)} className="underline">Creditfactuur {credit.invoice_number} · {euro(credit.gross_cents)}</PopupLink>}
+
             </div>
           )}
         </div>
-        {invoice ? (
+{posting&&posting!=="ok"&&<p role="alert">{posting==="number"?"Factuurnummer al in gebruik. Kies een ander nummer.":posting==="draft"?"Voeg eerst een factuurregel toe.":"De gegevens zijn gewijzigd. Controleer het document opnieuw."}</p>}
+ {legacy&&<p>Oud concept zonder uitgiftehistorie. Controleer de regels en het nummer vóór uitgifte.</p>}
+ {invoice&&<p>{credit?"Gecrediteerd · Maak een nieuwe opdracht voor de vervangende factuur.":issued?"Uitgegeven · Werkbonwijzigingen veranderen deze factuur niet.":"Concept · Sla wijzigingen op vóór uitgifte."}</p>}
+ {invoice ? (
           <div className="rounded-xl border border-volt/30 bg-volt/5 p-3 text-xs text-body">
             Factuur <span className="text-white font-semibold">{factuurLabel}</span> — klant:{" "}
             <span className="text-white">{invoice.customer_name?.trim() || "anoniem"}</span>
             {invoice.customer_address?.trim() ? <> · adres: <span className="text-white">{invoice.customer_address}</span></> : ""} ·{" "}
             {vatCents != null
-              ? <>subtl. <span className="text-white">{euro(liveTotal)}</span> + btw {invoice.vat_rate}% (<span className="text-white">{euro(vatCents)}</span>) = totaal <span className="text-volt font-semibold">{euro(liveTotal + vatCents)}</span></>
-              : <>totaal <span className="text-volt font-semibold">{euro(liveTotal)}</span> (nog geen btw-tarief)</>}
+              ? <>subtl. <span className="text-white">{euro(net)}</span> + btw {invoice.vat_rate}% (<span className="text-white">{euro(vatCents)}</span>) = totaal <span className="text-volt font-semibold">{euro(invoice.gross_cents)}</span></>
+              : <>totaal <span className="text-volt font-semibold">{euro(net)}</span> (nog geen btw-tarief)</>}
           </div>
         ) : (
-          <p className="text-xs text-body">Nog geen factuur — vul hieronder de verplichte gegevens in en genereer; alles blijft daarna bewerkbaar.</p>
+          <p className="text-xs text-body">Nog geen factuur — vul hieronder de verplichte gegevens in en sla een concept op.</p>
         )}
-        {!invoice?.issued_at ? (
-        <form action={saveInvoiceAction} className="rounded-xl border border-edge bg-panel/40 p-4 space-y-3">
+        {!issued&&<form action={saveInvoiceAction} className="rounded-xl border border-edge bg-panel/40 p-4 space-y-3">
           <input type="hidden" name="job_id" value={jobId} />
           <div className="grid gap-2 md:grid-cols-2">
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Klantnaam</span>
@@ -148,7 +150,7 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Klantadres</span>
               <input name="customer_address" defaultValue={invoice?.customer_address ?? ""} placeholder="Straat + huisnummer, postcode en plaats (geen postbus)" maxLength={200} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Factuurnummer</span>
-              <input name="invoice_number" defaultValue={invoice?.invoice_number ?? ""} placeholder={`uniek opeenvolgend nummer (leeg = #${jobId})`} maxLength={40} className={inp} /></label>
+              <input name="invoice_number" defaultValue={invoice?.invoice_number ?? ""} placeholder={`leeg = automatisch bij uitgifte`} maxLength={40} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Factuurdatum</span>
               <input name="invoice_date" type="date" defaultValue={invoice?.invoice_date ?? todayISO()} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Leveringsdatum / diensttijdvak</span>
@@ -179,20 +181,17 @@ export default async function ServiceJobPage({ params }: { params: Promise<{ id:
               <input name="reference" defaultValue={invoice?.reference ?? ""} placeholder="optioneel — als de klant daarom vraagt" maxLength={120} className={inp} /></label>
           </div>
           <button type="submit" className="px-5 py-2 rounded-lg bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors w-fit">
-            {invoice ? "Factuur opslaan" : "Genereer factuur"}
+            Concept opslaan
           </button>
-        </form>
-        ) : (
-          <p className="text-xs text-body/60 italic px-1">Deze factuur is uitgegeven — de regels zijn vergrendeld. Verwijder de factuur om hem opnieuw te openen.</p>
-        )}
+        </form>}
       </section>
 
       {/* delete job */}
       <div className="pt-2 border-t border-edge/60">
-        <ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${job.id} incl. eventuele factuur verwijderen?`}>
+        {!issued&&<ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${job.id} incl. eventuele factuur verwijderen?`}>
           <input type="hidden" name="id" value={jobId} />
           <button type="submit" className="px-4 py-2 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Service object verwijderen</button>
-        </ConfirmForm>
+        </ConfirmForm>}
       </div>
     </div>
   );

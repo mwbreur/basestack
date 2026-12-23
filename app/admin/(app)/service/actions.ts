@@ -6,7 +6,7 @@ import { actionRedirect } from "@/lib/actionRedirect";
 import { requireAdmin } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
-  saveInvoice, deleteInvoice, issueInvoice, getInvoiceForJob, addCatalogItem, updateCatalogItem, deleteCatalogItem,
+  saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
 } from "@/lib/db";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
@@ -85,9 +85,6 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
-  // Issue #21: an issued invoice is immutable — silently re-render, never overwrite the
-  // frozen row (the db layer also guards, but a clean no-op keeps the action contract stable).
-  if (getInvoiceForJob(jobId)?.issued_at) { revalidateJob(jobId); return; }
   const text = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max) || null;
   const vatRaw = String(formData.get("vat_rate") ?? "").trim();
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(vatRaw)||Number(vatRaw)>100)return
@@ -115,15 +112,6 @@ export async function deleteInvoiceAction(formData: FormData): Promise<void> {
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
   deleteInvoice(jobId);
-  revalidateJob(jobId);
-}
-
-/** Issue (freeze) a draft factuur — after issuance the row is immutable (issue #21). */
-export async function issueInvoiceAction(formData: FormData): Promise<void> {
-  await requireAdmin();
-  const jobId = Number(formData.get("job_id"));
-  if (!Number.isFinite(jobId) || !jobId) return;
-  try { issueInvoice(jobId); } catch (e) { console.error("[invoice] issue failed:", e); }
   revalidateJob(jobId);
 }
 
