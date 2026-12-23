@@ -31,6 +31,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Seed demo data
+        # Regression scripts expect the seeded demo owner ('eigenaar') and demo
+        # records to exist; a fresh CI checkout has no data/ directory. The seed
+        # is idempotent, so this is also safe to re-run locally.
+        run: npm run seed
+
       - name: Regression tests (effect-verified, against a live server)
         # scripts/run-regressions.mjs boots its own production server on a free
         # port, waits for it to answer, runs every scripts/test-*.mjs in turn
