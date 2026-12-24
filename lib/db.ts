@@ -247,7 +247,7 @@ import type { Role } from "./permissions";
 /* users */
 export const getUser = (username: string) =>
   db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
-    | { id: number; username: string; role: Role; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number; admin_lang?: string | null }
+    | { id: number; username: string; role: Role; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number; admin_lang?: string | null; admin_density?: string | null }
     | undefined;
 export const listUsers = () =>
   db.prepare("SELECT username, role, created_at FROM users ORDER BY id").all() as { username: string; role: string; created_at: number }[];
@@ -291,6 +291,16 @@ export const getAdminLang = (username: string): "nl" | "en" =>
 export const setAdminLang = (username: string, lang: string): { ok: boolean } => {
   if (!getUser(username)) return { ok: false };
   db.prepare("UPDATE users SET admin_lang = ? WHERE username = ?").run(lang === "en" ? "en" : "nl", username);
+  return { ok: true };
+};
+/** Issue #24 §6: per-administrator table-density preference. Same contract as admin_lang (#41):
+ *  values outside the known set read back as the comfortable default, so a tampered or stale
+ *  form value can never blank the UI. */
+export const getAdminDensity = (username: string): "comfortable" | "compact" =>
+  getUser(username)?.admin_density === "compact" ? "compact" : "comfortable";
+export const setAdminDensity = (username: string, density: string): { ok: boolean } => {
+  if (!getUser(username)) return { ok: false };
+  db.prepare("UPDATE users SET admin_density = ? WHERE username = ?").run(density === "compact" ? "compact" : "comfortable", username);
   return { ok: true };
 };
 
@@ -344,6 +354,7 @@ db.transaction(() => {
     addColumnIfMissing("appointments", column);
   }
   addColumnIfMissing("users", "admin_lang"); // issue #41: per-admin UI language (Dutch default)
+  addColumnIfMissing("users", "admin_density"); // issue #24 §6: per-admin table density ("comfortable" default)
 }).immediate();
 db.exec("CREATE INDEX IF NOT EXISTS idx_appointment_time ON appointments(preferred_date)");
 

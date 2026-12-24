@@ -64,3 +64,10 @@ html { scroll-behavior: smooth; }
   main { padding: 0 !important; max-width: none !important; }
   .no-print { display: none !important; }
 }
+
+/* Issue #24 §6: per-account table density (users.admin_density, read live by the admin shell and
+   rendered as data-density on its wrapper). "compact" tightens list-row and table-cell vertical
+   padding; the default "comfortable" adds no rules. Unlayered so it outranks the utility classes
+   without needing !important everywhere. */
+[data-density="compact"] main :is(td, th) { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+[data-density="compact"] main ul > li { padding: 0.5rem 0.75rem; }

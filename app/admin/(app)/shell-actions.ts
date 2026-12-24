@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { setAdminLang, getUser } from "@/lib/db";
+import { setAdminLang, setAdminDensity, getUser } from "@/lib/db";
 import { absPath } from "@/lib/absPath";
 import { normalizeAdminLang } from "@/lib/admin-i18n";
 
@@ -15,5 +15,16 @@ export async function setAdminLangAction(formData: FormData): Promise<void> {
   // Only existing accounts may store a preference (no ghost rows, no data loss on rename).
   if (!getUser(user.username)) redirect(absPath("/admin/login"));
   setAdminLang(user.username, normalizeAdminLang(String(formData.get("lang") ?? "")));
+  redirect(absPath("/admin"));
+}
+
+/** Issue #24 §6: the acting admin sets their own table-density preference. Same contract as
+ *  setAdminLangAction (#41): per-user column (users.admin_density), existing accounts only,
+ *  unknown/tampered values normalize to the comfortable default server-side. */
+export async function setAdminDensityAction(formData: FormData): Promise<void> {
+  const user = await currentUser();
+  if (!user) redirect(absPath("/admin/login"));
+  if (!getUser(user.username)) redirect(absPath("/admin/login"));
+  setAdminDensity(user.username, String(formData.get("density") ?? ""));
   redirect(absPath("/admin"));
 }
