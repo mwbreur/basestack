@@ -1,17 +1,16 @@
 import { site } from "@/lib/site";
 import { t, type PublicLang } from "@/lib/public-i18n";
+import { whatsappHref } from "@/lib/whatsapp-number.mjs";
 
 /**
  * Lightweight, site-wide WhatsApp action for public pages.
  * Uses the existing Website-instellingen number and intentionally renders
- * nothing until a real international number has been configured.
+ * nothing until a valid international number has been configured.
  */
 export function FloatingWhatsApp({ lang }: { lang: PublicLang }) {
-  const number = site.whatsapp.replace(/\\D/g, "");
-  if (number.length < 8 || number.length > 15) return null;
-
   const message = t(lang, "whatsapp.message", { site: site.name });
-  const href = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  const href = whatsappHref(site.whatsapp, message);
+  if (!href) return null;
 
   return (
     <a
