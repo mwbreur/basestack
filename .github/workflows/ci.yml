@@ -34,8 +34,8 @@ jobs:
             exit 1
           fi
 
-      - name: Dependency audit (advisory warning)
-        run: npm audit --omit=dev --audit-level=high || echo "::warning::npm audit reported high/critical vulnerabilities in production dependencies"
+      - name: Dependency audit (all dependencies)
+        run: npm audit --audit-level=high
 
       - name: Type-check
         run: npx tsc --noEmit
