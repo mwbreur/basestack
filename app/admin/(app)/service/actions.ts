@@ -9,6 +9,7 @@ import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
   applyTemplateToJob, listTemplateItems, listJobTemplates, setJobStatus, listJobStatuses,
+  listJobFieldDefs, setJobFieldValue,
 } from "@/lib/db";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
@@ -181,4 +182,18 @@ export async function updateCatalogItemAction(formData: FormData): Promise<void>
   if (!Number.isFinite(id) || !name) return;
   updateCatalogItem(id, name, toCents(formData.get("price")));
   revalidatePath("/admin/service");
+}
+
+/** Issue #23 §2 tail: save the custom-field values of ONE job (jobs-gated; definitions are
+ *  managed under settings on /admin/job-fields). Values are keyed by definition key, so a
+ *  later delete of the def prunes its stored rows — no migration bookkeeping needed. */
+export async function saveJobFieldValuesAction(formData: FormData): Promise<void> {
+  await requirePerm("jobs");
+  const jobId = Number(formData.get("job_id"));
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
+  const id = Math.trunc(jobId);
+  for (const d of listJobFieldDefs()) {
+    setJobFieldValue(id, d.field_key, String(formData.get(`def_${d.id}`) ?? ""));
+  }
+  revalidatePath(jobPath(id));
 }

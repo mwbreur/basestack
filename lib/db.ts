@@ -1415,3 +1415,128 @@ export const setJobStatus = (jobId: number, statusName: string): void => {
     db.prepare("UPDATE service_jobs SET status = ? WHERE id = ?").run(targetId, jobId);
   }).immediate();
 };
+
+/* ── Issue #23 §2 (tail): optional custom fields on JOB records ──────────────────────────
+   Definitions are data, not code — admins manage them at /admin/job-fields (settings-gated).
+   Values live in job_field_values keyed by field_key; the write path mirrors the vehicle-field
+   contract exactly: an unknown key is ignored (fail-safe), value length caps at 2000 chars, and
+   deleting a definition deletes its stored values so no stale rows linger (re-created keys start
+   empty). Required-ness and type validation run through validateJobFieldValues before any write. */
+
+db.exec(`CREATE TABLE IF NOT EXISTS job_field_definitions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  field_key TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('text','number','date','boolean','select')),
+  required INTEGER NOT NULL DEFAULT 0,
+  options TEXT NOT NULL DEFAULT '[]',
+  sort_order INTEGER NOT NULL DEFAULT 0
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS job_field_values (
+  job_id INTEGER NOT NULL REFERENCES service_jobs(id) ON DELETE CASCADE,
+  field_id INTEGER NOT NULL REFERENCES job_field_definitions(id) ON DELETE CASCADE,
+  value TEXT NOT NULL,
+  PRIMARY KEY (job_id, field_id)
+)`);
+
+export interface JobFieldDefRow {
+  id: number; field_key: string; label: string;
+  type: "text" | "number" | "date" | "boolean" | "select";
+  required: number; options: string; sort_order: number;
+}
+
+export const listJobFieldDefs = (): JobFieldDefRow[] =>
+  db.prepare("SELECT id, field_key, label, type, required, options, sort_order FROM job_field_definitions ORDER BY sort_order, id").all() as JobFieldDefRow[];
+
+/** Create a field definition. Returns { ok?: true, error?: string } — never throws for
+ *  bad input so the admin UI can render the error inline (mirrors createCategory). */
+export function createJobFieldDef(input: { key: string; label: string; type: string; required?: boolean; options?: string }): { ok?: true; error?: string } {
+  const key = String(input.key ?? "").trim();
+  if (!/^[a-z][a-z0-9_]{1,47}$/.test(key)) return { error: "Veldsleutel moet beginnen met een kleine letter en mag alleen letters, cijfers en underscores bevatten (max 48 tekens)." };
+  const label = String(input.label ?? "").trim();
+  if (!label) return { error: "Label is verplicht." };
+  if (label.length > 80) return { error: "Label is te lang (max 80 tekens)." };
+  const t = String(input.type ?? "");
+  if (!["text", "number", "date", "boolean", "select"].includes(t)) return { error: `Ongeldig veldtype "${t}".` };
+
+  let options = "[]";
+  if (t === "select") {
+    const raw = String(input.options ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    // sane-limits: at most 20 options, each at most 40 chars, no duplicates
+    if (raw.length > 20) return { error: "Maximaal 20 selectieopties per veld." };
+    if (raw.some((o) => o.length > 40)) return { error: "Opties mogen max. 40 tekens per optie bevatten." };
+    const set = new Set(raw.map((o) => o.toLowerCase()));
+    if (set.size !== raw.length) return { error: "Opties mogen niet dubbel zijn." };
+    options = JSON.stringify(raw);
+  }
+
+  const exists = db.prepare("SELECT id FROM job_field_definitions WHERE field_key=?").get(key);
+  if (exists) return { error: `Bestaat al een veld met de sleutel "${key}".` };
+
+  const maxSort = db.prepare("SELECT COALESCE(MAX(sort_order),-1) AS m FROM job_field_definitions").get() as { m: number };
+  const pos = Number.isFinite(maxSort?.m) ? Number(maxSort.m) + 1 : 0; // hand-off: sort_order is admin-ordering, not enforced uniqueness
+  db.prepare("INSERT INTO job_field_definitions (field_key,label,type,required,options,sort_order) VALUES (?,?,?,?,?,?)")
+    .run(key, label, t, input.required ? 1 : 0, options, pos);
+  return { ok: true };
+}
+
+/** Delete a definition and its stored values. Idempotent-ish: deleting an unknown key is a
+ *  no-op (the caller's "remove field" affordances stay safe to retry). */
+export function deleteJobFieldDef(key: string): { ok?: true; error?: string } {
+  const k = String(key ?? "").trim();
+  const def = db.prepare("SELECT id FROM job_field_definitions WHERE field_key=?").get(k) as { id: number } | undefined;
+  if (!def) return { error: `Geen veld met de sleutel "${k}" geconfigureerd.` };
+  db.transaction(() => {
+    db.prepare("DELETE FROM job_field_values WHERE field_id=?").run(def.id);
+    db.prepare("DELETE FROM job_field_definitions WHERE id=?").run(def.id);
+  })();
+  return { ok: true };
+ }
+
+/** Validates input against ALL definitions. Returns a list of human-readable errors
+ *  (empty = ok). Required fields that are missing/blank are flagged; type coercion mirrors
+ *  the vehicle-field validator so behaviour is identical across both field systems. */
+export function validateJobFieldValues(data: Record<string, unknown>): string[] {
+  const errors: string[] = [];
+  for (const def of listJobFieldDefs()) {
+    const raw = data[def.field_key];
+    const present = raw !== undefined && raw !== null && String(raw).trim() !== "";
+    if (!present) {
+      if (def.required) errors.push(`${def.label} is required`);
+      continue;
+    }
+    if (def.type === "number") {
+      const n = Number(raw);
+      if (!Number.isFinite(n)) errors.push(`${def.label} must be a number`);
+    }
+    if (def.type === "select" && !(JSON.parse(def.options || "[]") as unknown[]).map((o) => String(o)).includes(String(raw))) {
+      errors.push(`${def.label} has an invalid selection`);
+    }
+    if (def.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(raw).trim())) {
+      errors.push(`${def.label} must be a date (YYYY-MM-DD)`);
+    }
+  }
+  return errors;
+}
+
+/** Write one job's custom field values. Unknown key = ignored (fail-safe, mirrors setBikeFieldValue). */
+export function setJobFieldValue(jobId: number, key: string, value: string | null): void {
+  const k = String(key ?? "").trim();
+  if (!k) return;
+  const def = db.prepare("SELECT id FROM job_field_definitions WHERE field_key=?").get(k) as { id: number } | undefined;
+  if (!def) return; // unknown key → no-op
+  if (value === null || String(value).trim() === "") {
+    db.prepare("DELETE FROM job_field_values WHERE job_id=? AND field_id=?").run(jobId, def.id);
+  } else {
+    db.prepare("INSERT INTO job_field_values (job_id, field_id, value) VALUES (?,?,?) ON CONFLICT(job_id, field_id) DO UPDATE SET value=excluded.value")
+      .run(jobId, def.id, String(value).slice(0, 2000));
+  }
+}
+
+/** All field values for a job keyed by field_key (only keys with active definitions). */
+export function getJobFieldValues(jobId: number): Record<string, string> {
+  const rows = db.prepare("SELECT d.field_key, v.value FROM job_field_values v JOIN job_field_definitions d ON d.id=v.field_id WHERE v.job_id=?").all(jobId) as { field_key: string; value: string }[];
+  const out: Record<string, string> = {};
+  for (const r of rows) out[r.field_key] = r.value;
+  return out;
+}

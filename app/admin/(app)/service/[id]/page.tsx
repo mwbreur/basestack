@@ -3,11 +3,11 @@ import {resolveVatRate, resolveDefaultPaymentTerms} from "@/lib/invoice-defaults
 import { fmtAmount } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes, listJobTemplates, listJobStatuses, listStatusTransitions } from "@/lib/db";
+import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes, listJobTemplates, listJobStatuses, listStatusTransitions, listJobFieldDefs, getJobFieldValues } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PopupLink } from "@/components/PopupLink";
 import { absPath } from "@/lib/absPath";
-import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction, applyTemplateToJobAction, setJobStatusAction } from "../actions";
+import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction, applyTemplateToJobAction, setJobStatusAction, saveJobFieldValuesAction } from "../actions";
 import { site } from "@/lib/site";
 
 export const metadata = { title: "Service object — admin" };
@@ -44,6 +44,10 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
   const total = jobTotalCents(jobId);
   const bikes = listBikes();
   const bike = job.bike_id ? bikes.find((b) => b.id === job.bike_id) : undefined;
+  // Issue #23 §2 tail: optional custom fields on job records — the card renders only when
+  // definitions exist (zero-config default keeps existing jobs untouched).
+  const fieldDefs = listJobFieldDefs().map((d) => ({ ...d, required: d.required === 1 })); // store stores 0/1; the DOM boolean wants a real bool
+  const fieldValues = getJobFieldValues(jobId);
 
   return (
     <div className="space-y-5">
@@ -151,6 +155,40 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <div className="text-xs text-body/60">Geen andere statussen geconfigureerd om naar over te zetten — maak eerst een extra status onder Statussen.</div>
           )}
         </div>
+      )}
+
+      {/* Issue #23 §2 tail: custom job-field card — rendered only when definitions exist */}
+      {fieldDefs.length > 0 && (
+        <form action={saveJobFieldValuesAction} className="rounded-xl border border-edge bg-panel p-4 space-y-3">
+          <div className="text-xs font-semibold text-white uppercase tracking-wide">Jobvelden</div>
+          <input type="hidden" name="job_id" value={jobId} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {fieldDefs.map((d) => (
+              <label key={d.id} className="flex items-center justify-between gap-3 rounded-lg border border-edge bg-ink px-3 py-2">
+                <span className="text-xs text-body/80">{d.label}{d.required ? " *" : ""}</span>
+                {d.type === "boolean" ? (
+                  <select name={`def_${d.id}`} required={d.required} defaultValue={fieldValues[d.field_key] ?? ""} className="rounded-lg bg-panel border border-edge px-2 py-1 text-white text-xs focus:border-volt outline-none">
+                    <option value="">—</option>
+                    <option value="true">Ja</option>
+                    <option value="false">Nee</option>
+                  </select>
+                ) : d.type === "select" ? (
+                  <select name={`def_${d.id}`} required={d.required} defaultValue={fieldValues[d.field_key] ?? ""} className="rounded-lg bg-panel border border-edge px-2 py-1 text-white text-xs focus:border-volt outline-none">
+                    <option value="">—</option>
+                    {(JSON.parse(d.options || "[]") as string[]).map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ) : d.type === "number" ? (
+                  <input type="number" name={`def_${d.id}`} required={d.required} defaultValue={fieldValues[d.field_key] ?? ""} className="w-28 rounded-lg bg-panel border border-edge px-2 py-1 text-white text-xs focus:border-volt outline-none" />
+                ) : d.type === "date" ? (
+                  <input type="date" name={`def_${d.id}`} required={d.required} defaultValue={fieldValues[d.field_key] ?? ""} className="rounded-lg bg-panel border border-edge px-2 py-1 text-white text-xs focus:border-volt outline-none" />
+                ) : (
+                  <input type="text" name={`def_${d.id}`} required={d.required} defaultValue={fieldValues[d.field_key] ?? ""} className="flex-1 min-w-0 rounded-lg bg-panel border border-edge px-2 py-1 text-white text-xs focus:border-volt outline-none" />
+                )}
+              </label>
+            ))}
+          </div>
+          {fieldDefs.some((d) => d.required) && <p className="text-[10px] text-body/50">Velden met * zijn verplicht.</p>}
+        </form>
       )}
 
       {/* factuur module — alle wettelijk verplichte velden bewerkbaar */}
