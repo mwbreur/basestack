@@ -9,6 +9,8 @@ assert.equal(normalizeWhatsAppNumber(""), null);
 assert.equal(normalizeWhatsAppNumber("06 12345678"), null);
 assert.equal(normalizeWhatsAppNumber("+31 6 ABCD 5678"), null);
 assert.equal(normalizeWhatsAppNumber("+31+6+12345678"), null);
+assert.equal(normalizeWhatsAppNumber("+31 )6( 12345678"), null);
+assert.equal(normalizeWhatsAppNumber("+31 (6 1234 5678"), null);
 assert.equal(normalizeWhatsAppNumber("1234567"), null);
 assert.equal(normalizeWhatsAppNumber("1234567890123456"), null);
 assert.equal(normalizeWhatsAppNumber(null), null);
@@ -18,4 +20,4 @@ assert.equal(
 );
 assert.equal(whatsappHref("316XXXXXXXX", "Hello"), null);
 
-console.log("whatsapp-number: all 13 assertions passed");
+console.log("whatsapp-number: all 15 assertions passed");
