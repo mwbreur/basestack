@@ -1,7 +1,16 @@
 import http from "node:http";
 import { parseArgs } from "node:util";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import next from "next";
 import { normalize, withClient } from "./lib/client-address.mjs";
+
+// Location-independent boot: resolve every path against this package's own
+// directory, never the folder it was started from. chdir before Next boots so
+// .next/, .env.local, data/, uploads/ and the auth secret all follow the
+// package wherever it is placed (copy/mount/symlink anywhere, run from any cwd).
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+process.chdir(ROOT);
 
 const { values } = parseArgs({
   options: {

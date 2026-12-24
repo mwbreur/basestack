@@ -14,9 +14,12 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 
-const ROOT = process.cwd();
+// Script-relative root: the suite works no matter which folder it is invoked from
+// (test scripts are spawned below with cwd: ROOT, so they inherit this resolution).
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function freePort() {
   return new Promise((resolve, reject) => {
