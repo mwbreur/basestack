@@ -16,7 +16,7 @@ Everything after "Step 1" happens inside that window. You type a command, press 
 ## Step 1 — install Node.js (the engine everything runs on)
 
 1. Check if you already have it: in Terminal type `node --version` and press Enter.
-   - If you see `v20.x`, `v22.x` or `v24.x` (even-numbered = LTS) → **skip to Step 2**.
+   - If you see `v22.x`, `v24.x` or `v26.x` (supported Node.js LTS lines) → **skip to Step 2**.
    - If you see v20 or lower, or a non-LTS release such as v25/v27 → install a supported LTS release (v22, v24 or v26) from nodejs.org, then continue below.
    - If you see `command not found` or an error → continue below.
 2. Open your browser and go to **https://nodejs.org**
