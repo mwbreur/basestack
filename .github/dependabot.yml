@@ -6,10 +6,10 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     ignore:
-      # Keep Next.js on v15 until a dedicated Next 16 migration PR
+      # Keep Next.js major upgrades deliberate; the repository currently runs the 16.5.x line.
       - dependency-name: "next"
         update-types: ["version-update:semver-major"]
-      # Next.js 15 calls ts.sys.fileExists, which is incompatible with TypeScript 7
+      # Defer TypeScript 7 until the test loader is migrated and Next.js 16 config loading is verified (issue #60).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
