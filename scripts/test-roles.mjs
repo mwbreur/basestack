@@ -23,6 +23,20 @@ try {
   execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   // Seed idempotent demo data (owner user + demo enquiries).
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
+  const SeedDatabase = (await import("better-sqlite3")).default;
+  const seedDb = new SeedDatabase(path.join(cwd, "data", "motoschurink.db"));
+  const seededOwner = seedDb.prepare("SELECT scrypt_hash, salt FROM users WHERE username = 'eigenaar'").get();
+  assert.ok(seededOwner, "seed must create the owner account");
+  assert.equal(
+    crypto.scryptSync(env.BASESTACK_SEED_PASSWORD, seededOwner.salt, 64).toString("hex"),
+    seededOwner.scrypt_hash,
+    "seed must use the explicit test-only password when provided",
+  );
+  assert.notEqual(
+    crypto.scryptSync("demo1234", seededOwner.salt, 64).toString("hex"),
+    seededOwner.scrypt_hash,
+    "seed must never create the published demo password",
+  );
 
   // ── unit level: the permission matrix and account guards ──────────────────
   const out = execFileSync(
