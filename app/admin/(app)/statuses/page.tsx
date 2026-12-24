@@ -17,7 +17,7 @@ export default async function StatusesPage() {
   const statuses = listJobStatuses();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-xl font-semibold text-white">Statussen</h1>
       <p className="text-sm text-body/70">
         Configureer de workflow-statussen voor service jobs. Een status blokkeerovergangen alleen

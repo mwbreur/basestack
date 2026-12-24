@@ -50,9 +50,10 @@ Terminal downloads a few hundred MB and prints progress bars, ending with someth
 
 ```
 npm run seed
+node scripts/setpassword.mjs eigenaar 'choose-a-unique-password'
 ```
 
-You should see a line like `created user eigenaar / demo1234`. This creates a local file `data/motoschurink.db` with a login and a handful of demo moto's. Safe to run twice — it will just say everything already exists.
+You should see a message that the owner account was created and a reminder to set its password. The seed script creates a random, undisclosed initial password; set your own immediately with the command above. This creates `data/motoschurink.db` with a login and demo motorcycles. Safe to run twice — it will just say everything already exists.
 
 ## Step 6 — start the site
 
@@ -70,7 +71,7 @@ The build takes 2–4 minutes (you'll see webpack/next output; ignore yellow war
 
 ## Step 7 — log in
 
-Open **http://localhost:3000/admin/login** and sign in with username `eigenaar` and password `demo1234` (after Step 5). The public site is at http://localhost:3000.
+Open **http://localhost:3000/admin/login** and sign in with username `eigenaar` and the unique password you set in Step 5. The public site is at http://localhost:3000.
 
 ---
 
@@ -133,7 +134,7 @@ Optional features can be switched off via a `modules_disabled` settings key hold
 | `npm ci` fails with network errors | Check your internet/VPN/proxy, then run `npm ci` again. It starts a clean install from the committed lockfile. |
 | `npm ERR! code ENOENT` while installing | You're not in the project folder — go back to Step 3. |
 | `npm ci` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Check that you use Node.js 22 or newer and install the native build prerequisites for your platform, then run `npm rebuild better-sqlite3` (see DEPLOY.md troubleshooting). Do not assume every OS/CPU/libc combination has a prebuilt binary. |
-| Login doesn't work | Typo check: username is `eigenaar` (all lowercase), password is `demo1234`. Passwords are case-sensitive. If you never ran Step 5, run it now. |
+| Login doesn't work | Check username `eigenaar` and the unique password you set in Step 5. If you forgot it, use the `scripts/setpassword.mjs` command below. |
 | Forgot the owner password | Run `node scripts/setpassword.mjs eigenaar 'new-password'` to reset it immediately without losing any data. (If you want a completely fresh demo database instead: stop the site, delete `data/motoschurink.db*`, and run `npm run seed` again.) |
 | Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs the full regression suite under `scripts/`). |
 | The site won't start after editing code | Run `npm run build` again — Next.js caches builds. If something is weird, delete the `.next` folder and build once more. |

@@ -17,6 +17,10 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
+# The final runner only needs runtime dependencies; keep TypeScript, type
+# declarations and Tailwind/PostCSS tooling out of the production image.
+RUN npm prune --omit=dev
+
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 

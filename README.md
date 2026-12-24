@@ -15,7 +15,7 @@
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
-  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-8%20suites-22c55e?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-29%20suites-22c55e?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -81,6 +81,7 @@
 ```bash
 npm ci               # Node v22/v24/v26 LTS; better-sqlite3 requires Node >=22
 npm run seed         # Idempotent demo data: owner account + 5 motorcycles
+node scripts/setpassword.mjs eigenaar 'choose-a-unique-password' # Set your owner password
 npm run dev          # Local dev server → http://localhost:3000
 ```
 
@@ -91,13 +92,14 @@ npm run build        # Production Next.js build
 npm start            # Runs custom server.mjs (reads BASE_PATH & BASESTACK_TRUSTED_PROXY)
 ```
 
-**Default demo login (after `npm run seed`):** `eigenaar` / `demo1234`
+**Initial owner login:** username `eigenaar`; set your own password immediately after seeding with `scripts/setpassword.mjs`. No reusable default password is created.
 
 **Docker:**
 
 ```bash
 docker compose up -d --build
 docker compose exec basestack npm run seed
+docker compose exec basestack node scripts/setpassword.mjs eigenaar 'choose-a-unique-password'
 ```
 
 Prebuilt images publish to **`ghcr.io/mwbreur/basestack`** on `main` and `v*` tags (see [DEPLOY.md — Docker](./DEPLOY.md#part-2d--variant-running-with-docker)).

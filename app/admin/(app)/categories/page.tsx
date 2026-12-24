@@ -16,7 +16,7 @@ import { inputCls, cardCls, labelCls } from "@/lib/ui"; // Issue #24 §1: design
 export default async function CategoriesPage() {
   const categories = listCategories({ includeArchived: true });
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">Voertuigcategorieën</h1>
       <p className="text-sm text-body">
         Categorieën en specifieken zijn configureerbare data: wat u hier aanmaakt of archiveert, direct

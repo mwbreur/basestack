@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".roles-test-"));
-const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
+const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "test-only-seed-password" };
 let server;
 try {
   // Symlink the built app + deps so `next start` resolves inside the disposable install.
@@ -23,6 +23,21 @@ try {
   execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   // Seed idempotent demo data (owner user + demo enquiries).
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
+  const SeedDatabase = (await import("better-sqlite3")).default;
+  const seedDb = new SeedDatabase(path.join(cwd, "data", "motoschurink.db"));
+  const seededOwner = seedDb.prepare("SELECT scrypt_hash, salt FROM users WHERE username = 'eigenaar'").get();
+  assert.ok(seededOwner, "seed must create the owner account");
+  assert.equal(
+    crypto.scryptSync(env.BASESTACK_SEED_PASSWORD, seededOwner.salt, 64).toString("hex"),
+    seededOwner.scrypt_hash,
+    "seed must use the explicit test-only password when provided",
+  );
+  assert.notEqual(
+    crypto.scryptSync("demo1234", seededOwner.salt, 64).toString("hex"),
+    seededOwner.scrypt_hash,
+    "seed must never create the published demo password",
+  );
+  seedDb.close();
 
   // ── unit level: the permission matrix and account guards ──────────────────
   const out = execFileSync(
@@ -75,7 +90,7 @@ try {
     return { headers: { cookie: cookie.split(";")[0] } };
   }
 
-  const owner = await loginAs("eigenaar", "demo1234");
+  const owner = await loginAs("eigenaar", env.BASESTACK_SEED_PASSWORD);
   const admin = await loginAs("admin1", "demo1234");
   const mechanic = await loginAs("monteur", "demo1234");
   const sales = await loginAs("commercial", "demo1234");
@@ -131,6 +146,12 @@ try {
   // …and back up again proves the matrix reads live, not cached per-session.
   new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("UPDATE users SET role='sales' WHERE username='stage'").run();
   assert.equal((await fetch(base + "/admin/crm", { headers: stage.headers })).status, 200, "stage CRM after re-promotion");
+
+  // Deleting an account must revoke its still-valid signed session immediately.
+  new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("DELETE FROM users WHERE username='stage'").run();
+  const deletedSession = await fetch(base + "/admin/", { headers: stage.headers, redirect: "manual" });
+  assert.ok([302, 303, 307].includes(deletedSession.status), "deleted account's existing session must be rejected");
+  assert.match(String(deletedSession.headers.get("location") ?? ""), /login/, "deleted account must be redirected to login");
 
   console.log("ALL GOOD");
 } finally {

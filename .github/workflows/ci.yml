@@ -38,8 +38,8 @@ jobs:
             exit 1
           fi
 
-      - name: Dependency audit (advisory warning)
-        run: npm audit --omit=dev --audit-level=high || echo "::warning::npm audit reported high/critical vulnerabilities in production dependencies"
+      - name: Dependency audit (all dependencies)
+        run: npm audit --audit-level=high
 
       - name: Type-check
         run: npx tsc --noEmit
@@ -51,6 +51,8 @@ jobs:
         # Regression scripts expect the seeded demo owner ('eigenaar') and demo
         # records to exist; a fresh CI checkout has no data/ directory. The seed
         # is idempotent, so this is also safe to re-run locally.
+        env:
+          BASESTACK_SEED_PASSWORD: ci-only-seed-password
         run: npm run seed
 
       - name: Regression tests (effect-verified, against a live server)

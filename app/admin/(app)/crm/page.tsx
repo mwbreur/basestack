@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth";
 import { ENQUIRY_STATUSES, listEnquiries } from "@/lib/db";
 import { convertEnquiryAction, setEnquiryOwnerAction, setEnquiryStatusAction } from "./actions";
@@ -31,7 +32,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           {ENQUIRY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
-        {(q || status) && <a href="/admin/crm" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</a>}
+        {(q || status) && <Link href="/admin/crm" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
 
       {exporting && (

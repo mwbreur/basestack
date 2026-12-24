@@ -64,7 +64,7 @@ export default function WebsiteSettingsPage() {
   const currencySetting = currencyCode();
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <header>
         <h1 className="font-display text-2xl md:text-3xl font-bold">Website-instellingen</h1>
         <p className="text-body text-sm mt-1">

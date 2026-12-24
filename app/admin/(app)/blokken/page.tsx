@@ -18,7 +18,7 @@ import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives 
 export default function BlokkenAdminPage() {
   const blocks = listAllBlocks();
   return (
-    <div className="max-w-3xl">
+    <div>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-1">Homepage blokken</h1>
       <p className="text-body text-sm mb-6">
         Foto&apos;s, aanbevelingen, veelgestelde vragen, het over-de-winkel blok en Dienste-highlight&apos;s —

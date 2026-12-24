@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic"; // always show the stored text, never a 
 export default function TermsAdminPage() {
   const text = getTermsText(); // pre-filled with exactly what is live (or the placeholder copy)
   return (
-    <div className="max-w-3xl">
+    <div>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-1">Algemene voorwaarden</h1>
       <p className="text-body text-sm mb-6">
         Beheert de tekst op <span className="text-white">/voorwaarden</span> (de &quot;Algemene voorwaarden&quot;-link in de voetbalkant van de hoofdpagina).

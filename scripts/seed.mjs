@@ -1,6 +1,6 @@
 /**
  * Demo-data seed for MotoSchurink — idempotent (skips rows that already exist).
- * Usage: npm run seed   (then: npm run start, log in at /admin/login as eigenaar / demo1234)
+ * Usage: npm run seed   (then set a unique owner password with scripts/setpassword.mjs)
  */
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
@@ -17,13 +17,13 @@ const slugify = (make, model, year) =>
   `${make}-${model}-${year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /* ── admin user (owner) ─────────────────────────────────────────────── */
-const USER = { username: "eigenaar", password: "demo1234" };
+const USER = { username: "eigenaar", password: process.env.BASESTACK_SEED_PASSWORD || crypto.randomBytes(32).toString("base64url") };
 if (!db.prepare("SELECT id FROM users WHERE username = ?").get(USER.username)) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(USER.password, salt, 64).toString("hex");
   db.prepare("INSERT INTO users (username, role, scrypt_hash, salt, passkey_cred, passkey_counter, failed, locked_until) VALUES (?,?,?,?,?,?,?,?)")
     .run(USER.username, "owner", hash, salt, null, 0, 0, 0);
-  console.log(`created user ${USER.username} / ${USER.password}`);
+  console.log(`created user ${USER.username}; set a unique password with scripts/setpassword.mjs`);
 } else console.log("user already exists, skipping");
 
 /* ── bikes ───────────────────────────────────────────────────────────── */
