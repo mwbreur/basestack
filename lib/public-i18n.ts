@@ -359,6 +359,8 @@ const NL: Dict = {
   "privacy.updatedPlaceholder": "placeholder \u2014 vul datum in voor publicatie.",
   "terms.heading": "Algemene Voorwaarden",
   "terms.metadata.title": "Algemene Voorwaarden \u2014 MotoSchurink",
+  // Issue #24 §5: category filter chips on the public inventory list (/motoren).
+  "bikes.filterAll": "Alles",
 };
 
 const EN: Dict = {
@@ -659,6 +661,8 @@ const EN: Dict = {
   "privacy.updatedPlaceholder": "placeholder \u2014 fill in date before publication.",
   "terms.heading": "General Terms",
   "terms.metadata.title": "General Terms \u2014 MotoSchurink",
+  // Issue #24 §5: category filter chips on the public inventory list (/motoren).
+  "bikes.filterAll": "All",
 };
 
 /** Resolve a key for a locale; falls back to Dutch, then to the key itself. */

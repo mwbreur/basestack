@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPublicLang, t } from "@/lib/public-i18n";
-import { listBikes, bikePhotos } from "@/lib/db";
+import { listBikes, bikePhotos, listCategories } from "@/lib/db";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { BikeCard } from "@/components/BikeParts";
 
@@ -9,22 +9,40 @@ export const dynamic = "force-dynamic"; // inventory changes in the admin must s
 /** Sort whitelist — prevents SQL injection via the sort parameter. */
 const SORTS = ["price_asc", "price_desc", "year_desc", "year_asc", "mileage_desc"] as const;
 
-export default async function MotorenPage({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
+/** Shared chip styling so the category and sort bars read as one control family (issue #24 §5). */
+const chip = (on: boolean) =>
+  `px-3.5 py-2 rounded-lg text-sm border transition-colors ${on ? "bg-volt text-white border-volt" : "bg-panel text-body border-edge hover:text-white"}`;
+
+export default async function MotorenPage({ searchParams }: { searchParams: Promise<{ sort?: string; cat?: string }> }) {
   const lang = await getPublicLang();
-  const { sort } = await searchParams;
+  const { sort, cat } = await searchParams;
   const valid = (SORTS as readonly string[]).includes(sort ?? "") ? sort : undefined;
-  const bikes = listBikes({ sort: valid }).filter((b) => !b.hidden).map((b) => ({ ...b, _thumb: bikePhotos(b.id)[0]?.path ?? null }));
+  // Issue #24 §5: category chips (the #27 scoping plumbing was UI-less until now). An unknown or
+  // missing ?cat= slug falls back to the full list — fail-open, same contract as the sort param.
+  const cats = listCategories();
+  const activeCat = cats.find((c) => c.slug === cat);
+  const bikes = listBikes({ sort: valid, ...(activeCat ? { categoryIds: [activeCat.id] } : {}) }).filter((b) => !b.hidden).map((b) => ({ ...b, _thumb: bikePhotos(b.id)[0]?.path ?? null }));
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="font-display text-3xl font-bold mb-2">{t(lang, "bikes.titlePre")} <span className="text-volt">{t(lang, "bikes.titleAccent")}</span></h1>
       <p className="text-body mb-6">{t(lang, "bikes.subtitle")}</p>
 
+      {/* Category chips — hidden when there is nothing to filter by (single/default catalog) */}
+      {cats.length > 1 && (
+        <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t(lang, "bikes.filterAll")}>
+          <Link href="/motoren" className={chip(!activeCat)} aria-current={!activeCat ? "true" : undefined}>{t(lang, "bikes.filterAll")}</Link>
+          {cats.map((c) => (
+            <Link key={c.id} href={`/motoren?cat=${encodeURIComponent(c.slug)}`} className={chip(activeCat?.id === c.id)} aria-current={activeCat?.id === c.id ? "true" : undefined}>{c.label}</Link>
+          ))}
+        </div>
+      )}
+
       {/* Sort bar */}
       <div className="flex flex-wrap gap-2 mb-8">
         {([["", t(lang, "bikes.sort.new")], ["price_asc", t(lang, "bikes.sort.priceAsc")], ["price_desc", t(lang, "bikes.sort.priceDesc")], ["year_desc", t(lang, "bikes.sort.yearDesc")], ["mileage_desc", t(lang, "bikes.sort.mileageDesc")]] as const).map(([value, label]) => (
           <Link key={value || "none"} href={value ? `/motoren?sort=${value}` : "/motoren"}
-            className={`px-3.5 py-2 rounded-lg text-sm border transition-colors ${valid === value || (!value && !sort) ? "bg-volt text-white border-volt" : "bg-panel text-body border-edge hover:text-white"}`}>
+            className={chip(valid === value || (!value && !sort))}>
             {label}
           </Link>
         ))}
