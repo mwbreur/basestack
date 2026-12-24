@@ -125,7 +125,12 @@ export async function currentUser(): Promise<{ username: string; role: string } 
     const token = store.get(COOKIE)?.value;
     if (!token) return null;
     const { payload } = await jwtVerify(token, secret as Uint8Array, { algorithms: ["HS256"] });
-    return typeof payload.sub === "string" ? { username: payload.sub, role: String(payload.role ?? "admin") } : null;
+    if (typeof payload.sub !== "string") return null;
+    // A valid signed cookie is not sufficient after an account is deleted.
+    // Always resolve the live account and role so revocation takes effect now.
+    const user = getUser(payload.sub);
+    if (!user) return null;
+    return { username: user.username, role: user.role };
   } catch { return null; }
 }
 

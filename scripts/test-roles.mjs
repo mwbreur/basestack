@@ -132,6 +132,12 @@ try {
   new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("UPDATE users SET role='sales' WHERE username='stage'").run();
   assert.equal((await fetch(base + "/admin/crm", { headers: stage.headers })).status, 200, "stage CRM after re-promotion");
 
+  // Deleting an account must revoke its still-valid signed session immediately.
+  new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("DELETE FROM users WHERE username='stage'").run();
+  const deletedSession = await fetch(base + "/admin/", { headers: stage.headers, redirect: "manual" });
+  assert.ok([302, 303, 307].includes(deletedSession.status), "deleted account's existing session must be rejected");
+  assert.match(String(deletedSession.headers.get("location") ?? ""), /login/, "deleted account must be redirected to login");
+
   console.log("ALL GOOD");
 } finally {
   server?.kill("SIGTERM");
