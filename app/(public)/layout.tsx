@@ -19,7 +19,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <>
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} />
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} />
       <main className="min-h-screen pb-safe">{children}</main>
       <Footer lang={lang} />
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}

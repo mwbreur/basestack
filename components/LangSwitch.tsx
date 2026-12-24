@@ -10,7 +10,7 @@ import { t, type PublicLang } from "@/lib/public-i18n";
  * The current page's pathname (without basePath) is sent along so the server can
  * refresh back to exactly this URL — switching languages never navigates away.
  */
-export function LangSwitch({ lang }: { lang: PublicLang }) {
+export function LangSwitch({ lang, localeApi }: { lang: PublicLang; /** basePath-prefixed URL of the locale API — client fetch() does NOT get Next's basePath applied, so it must be passed in */ localeApi: string }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const pathname = usePathname();
@@ -19,7 +19,7 @@ export function LangSwitch({ lang }: { lang: PublicLang }) {
     if (next === lang || pending) return;
     startTransition(async () => {
       try {
-        await fetch("/api/locale", {
+        await fetch(localeApi, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lang: next, next: pathname }),

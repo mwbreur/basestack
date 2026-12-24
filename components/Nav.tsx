@@ -36,7 +36,7 @@ export function MobileTabBar({ lang }: { lang: PublicLang }) {
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc, lang }: { phone: string; siteName: string; logoSrc: string | null; lang: PublicLang }) {
+export function TopNav({ phone, siteName, logoSrc, lang, localeApi }: { phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string }) {
   const pathname = usePathname();
   return (
     <header className="sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge">
@@ -62,7 +62,7 @@ export function TopNav({ phone, siteName, logoSrc, lang }: { phone: string; site
             {t(lang, "nav.mobileCta")}
           </Link>
           {/* Issue #40: visitor language switcher — reachable on desktop and mobile navigation */}
-          <LangSwitch lang={lang} />
+          <LangSwitch lang={lang} localeApi={localeApi} />
         </div>
       </div>
     </header>
