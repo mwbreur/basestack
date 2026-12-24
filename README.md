@@ -81,6 +81,7 @@
 ```bash
 npm install          # Node v20–v24 LTS recommended (prebuilt better-sqlite3 binaries)
 npm run seed         # Idempotent demo data: owner account + 5 motorcycles
+node scripts/setpassword.mjs eigenaar 'choose-a-unique-password' # Set your owner password
 npm run dev          # Local dev server → http://localhost:3000
 ```
 
@@ -91,13 +92,14 @@ npm run build        # Production Next.js build
 npm start            # Runs custom server.mjs (reads BASE_PATH & BASESTACK_TRUSTED_PROXY)
 ```
 
-**Default demo login (after `npm run seed`):** `eigenaar` / `demo1234`
+**Initial owner login:** username `eigenaar`; set your own password immediately after seeding with `scripts/setpassword.mjs`. No reusable default password is created.
 
 **Docker:**
 
 ```bash
 docker compose up -d --build
 docker compose exec basestack npm run seed
+docker compose exec basestack node scripts/setpassword.mjs eigenaar 'choose-a-unique-password'
 ```
 
 Prebuilt images publish to **`ghcr.io/mwbreur/basestack`** on `main` and `v*` tags (see [DEPLOY.md — Docker](./DEPLOY.md#part-2d--variant-running-with-docker)).
