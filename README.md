@@ -15,7 +15,7 @@
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
-  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-8%20suites-22c55e?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-29%20suites-22c55e?style=for-the-badge" />
 </p>
 
 <p align="center">
