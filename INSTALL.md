@@ -40,7 +40,7 @@ In Terminal type `cd ` (that's c-d, then a **space**) and then **drag the `bases
 ## Step 4 — install the app's ingredients (once, ±3–5 minutes)
 
 ```
-npm install
+npm ci
 ```
 
 Terminal downloads a few hundred MB and prints progress bars, ending with something like `added 350 packages`. **Wait until the prompt reappears.** When it does and there is no red `ERROR` text: done.
@@ -130,9 +130,9 @@ Optional features can be switched off via a `modules_disabled` settings key hold
 |---|---|
 | `command not found: node` or `npm` | Node isn't installed (or Terminal was open while you installed it). Close Terminal, reopen, retry. Still broken? Restart the computer. |
 | `EADDRINUSE` / "port 3000 is in use" | Another copy of the site is already running. Find that terminal window and press `Ctrl + C`, or run `npm start` on a different port: `npm start -- -p 3001` (then visit http://localhost:3001). |
-| `npm install` fails with network errors | Check your internet/VPN/proxy, then run `npm install` again. It picks up where it left off. |
+| `npm ci` fails with network errors | Check your internet/VPN/proxy, then run `npm ci` again. It starts a clean install from the committed lockfile. |
 | `npm ERR! code ENOENT` while installing | You're not in the project folder — go back to Step 3. |
-| `npm install` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Check that you use Node.js 22 or newer and install the native build prerequisites for your platform, then run `npm rebuild better-sqlite3` (see DEPLOY.md troubleshooting). Do not assume every OS/CPU/libc combination has a prebuilt binary. |
+| `npm ci` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Check that you use Node.js 22 or newer and install the native build prerequisites for your platform, then run `npm rebuild better-sqlite3` (see DEPLOY.md troubleshooting). Do not assume every OS/CPU/libc combination has a prebuilt binary. |
 | Login doesn't work | Typo check: username is `eigenaar` (all lowercase), password is `demo1234`. Passwords are case-sensitive. If you never ran Step 5, run it now. |
 | Forgot the owner password | Run `node scripts/setpassword.mjs eigenaar 'new-password'` to reset it immediately without losing any data. (If you want a completely fresh demo database instead: stop the site, delete `data/motoschurink.db*`, and run `npm run seed` again.) |
 | Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs the full regression suite under `scripts/`). |
