@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues } from "@/lib/db";
+import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getBikePurchasePrice } from "@/lib/db";
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
@@ -16,6 +16,7 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
   const bike = Number.isFinite(bikeId) ? listBikes().find((b) => b.id === bikeId) : undefined;
   if (!bike) notFound();
 
+  const purchasePriceCents = getBikePurchasePrice(bike.id);
   const photos = bikePhotos(bike.id).map((p) => ({ id: p.id, path: p.path }));
 
   return (
@@ -38,6 +39,10 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
           <label className="text-sm"><span className="text-body">Prijs (€) *</span>
             <input required name="price_eur" type="number" min={50} max={5000000} step="1" defaultValue={Math.round(bike.price_cents / 100)} className={inputCls} /></label>
         </div>
+
+        <label className="text-sm block"><span className="text-body">Aankoop prijs (€) <span className="text-body/60">(admin only)</span></span>
+          <input name="purchase_price_eur" type="number" min={0} max={5000000} step="0.01" defaultValue={purchasePriceCents === null ? "" : (purchasePriceCents / 100).toFixed(2)} className={inputCls} />
+        </label>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm"><span className="text-body">Kilometerstand (km)</span>
