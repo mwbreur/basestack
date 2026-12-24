@@ -19,12 +19,12 @@ try {
   fs.mkdirSync(path.join(cwd, "scripts"));
   fs.copyFileSync(path.join(root, "scripts/seed.mjs"), path.join(cwd, "scripts/seed.mjs"));
   // First pass over lib/db.ts creates the schema (CREATE TABLE IF NOT EXISTS ...) and seeds defaults.
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd, env });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
 
   // ── unit level: helper semantics on a fresh database ──────────────────────
   const out = execFileSync(
-    process.execPath, ["--experimental-strip-types", path.join(root, "scripts/packages-assert.mjs"), root],
+    process.execPath, [path.join(root, "scripts/packages-assert.mjs"), root],
     { cwd, env, encoding: "utf8" },
   );
   assert.match(out, /ALL GOOD/, out);

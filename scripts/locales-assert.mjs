@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 
+import { register } from "node:module";
+register("./ts-hook.mjs", import.meta.url);
+
 const root = process.argv[2] ?? process.cwd();
 const mod = await import(pathToFileURL(path.join(root, "lib/public-i18n.ts")).href);
 

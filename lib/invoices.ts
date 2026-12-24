@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { resolveUpload } from "./uploads";
 import { getSetting } from "./db";
+import { resolveInvoicePrefix } from "./invoice-defaults";
 import { db, type InvoiceRow, type ServiceJobItem } from "./db";
 import { site } from "./site";
 import {
@@ -78,6 +79,7 @@ export function post(
         credit ? "credit" : "invoice",
         credit ? {} : seller(),
         version,
+        resolveInvoicePrefix(),
       ),
     )
     .immediate();

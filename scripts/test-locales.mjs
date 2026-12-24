@@ -20,11 +20,11 @@ try {
   fs.mkdirSync(path.join(cwd, "scripts"));
   fs.copyFileSync(path.join(root, "scripts/seed.mjs"), path.join(cwd, "scripts/seed.mjs"));
   fs.copyFileSync(path.join(root, "scripts/locales-assert.mjs"), path.join(cwd, "scripts/locales-assert.mjs"));
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd, env });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
 
   // ── unit level ────────────────────────────────────────────────────────────
-  const unit = execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "scripts/locales-assert.mjs"), root], { cwd, env, encoding: "utf8" });
+  const unit = execFileSync(process.execPath, [path.join(root, "scripts/locales-assert.mjs"), root], { cwd, env, encoding: "utf8" });
   assert.match(unit, /ALL GOOD/, unit);
 
   // ── seed bilingual fixtures directly (same insert pattern as test-adminlang) ──

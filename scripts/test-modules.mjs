@@ -15,13 +15,7 @@ import { register } from "node:module";
 // bundler resolves but bare Node does not. Register a process-local resolve hook that maps
 // such specifiers to their .ts source, so this script can import the real lib/modules.ts.
 // (the hook is async because Next-style resolution can reject asynchronously)
-register(
-  "data:text/javascript," +
-    encodeURIComponent(
-      "export async function resolve(s,c,n){try{return await n(s,c)}catch(e){if((s.startsWith('./')||s.startsWith('../'))&&!/\\.(json|js|mjs|cjs|node)$/.test(s))return await n(s+'.ts',c);throw e}}",
-    ),
-  import.meta.url,
-);
+register("./ts-hook.mjs", import.meta.url);
 
 const root = process.cwd();
 let checks = 0;

@@ -26,7 +26,7 @@ try {
   const init = () =>
     execFileSync(
       process.execPath,
-      ["--experimental-strip-types", path.join(root, "lib/db.ts")],
+      ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")],
       { cwd, env },
     );
   init();

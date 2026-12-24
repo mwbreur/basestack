@@ -20,13 +20,13 @@ try {
   fs.mkdirSync(path.join(cwd, "scripts"));
   fs.copyFileSync(path.join(root, "scripts/seed.mjs"), path.join(cwd, "scripts/seed.mjs"));
   // First pass over lib/db.ts creates the schema (audit_log etc.) and seeds defaults.
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd, env });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   // Seed idempotent demo data (owner user + demo enquiries).
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
 
   // ── unit level: the permission matrix and account guards ──────────────────
   const out = execFileSync(
-    process.execPath, ["--experimental-strip-types", path.join(root, "scripts/roles-assert.mjs"), root],
+    process.execPath, [path.join(root, "scripts/roles-assert.mjs"), root],
     { cwd, env, encoding: "utf8" },
   );
   assert.match(out, /ALL GOOD/, out);

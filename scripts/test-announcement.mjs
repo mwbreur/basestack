@@ -19,7 +19,7 @@ let db;
 try {
   for (const name of [".next", "public", "node_modules"]) fs.symlinkSync(path.join(root, name), path.join(cwd, name), "junction");
   // fresh disposable database — importing lib/db.ts creates the full schema (same as test-locales)
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd, env });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
 
   const Database = (await import("better-sqlite3")).default;
   db = new Database(path.join(cwd, "data", "motoschurink.db"));

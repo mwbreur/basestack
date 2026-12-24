@@ -20,13 +20,13 @@ try {
   fs.mkdirSync(path.join(cwd, "scripts"));
   fs.copyFileSync(path.join(root, "scripts/seed.mjs"), path.join(cwd, "scripts/seed.mjs"));
   // First pass over lib/db.ts creates the schema (enquiry_overlay + seeded defaults).
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd, env });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
   // Seed idempotent demo data (owner user + inkoop/afspraak enquiries).
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
 
   // ── unit level: status transitions, ownership, search filters, conversion ───
   const out = execFileSync(
-    process.execPath, ["--experimental-strip-types", path.join(root, "scripts/enquiries-assert.mjs"), root],
+    process.execPath, [path.join(root, "scripts/enquiries-assert.mjs"), root],
     { cwd, env, encoding: "utf8" },
   );
   assert.match(out, /ALL GOOD/, out);

@@ -5,7 +5,7 @@
 // executing) it opens <cwd>/data/motoschurink.db and runs every CREATE TABLE IF NOT
 // EXISTS + migration block, in file order. There is no separate migrator entry point;
 // the startup path IS the module evaluation, so this test executes lib/db.ts as a script
-// (node --experimental-strip-types), exactly like test-seo/test-roles do for disposable
+// (plain node execution, as in test-seo/test-roles) for disposable
 // installations.
 //
 // What is simulated here — an upgrade of a real old install, pre-migration schema:
@@ -37,11 +37,12 @@ const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SEC
 let checks = 0;
 const ok = (name) => { checks++; console.log(`  ok ${name}`); };
 
-// The app's startup/migration path: run lib/db.ts as a script from the disposable dir,
-// exactly like `npm start` does against an existing installation (test-seo pattern).
+// The app's startup/migration path: run lib/db.ts as a script from the disposable dir.
+// This node build has no compiled-in TypeScript support, so we preload the shared
+// transpiling hook (scripts/ts-register.mjs) instead of relying on --experimental-strip-types.
 function boot(label) {
   try {
-    execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib", "db.ts")], { cwd, env, stdio: "pipe" });
+    execFileSync(process.execPath, ["--import", path.join(root, "scripts", "ts-register.mjs"), path.join(root, "lib", "db.ts")], { cwd, env, stdio: "pipe" });
   } catch (err) {
     throw new Error(`${label}: lib/db.ts startup failed (exit ${err.status ?? "?"}):\n${String(err.stderr ?? err.message).slice(-800)}`);
   }

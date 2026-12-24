@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 
+import { register } from "node:module";
+register("./ts-hook.mjs", import.meta.url);
+
 const root = process.argv[2];
 const lib = await import(pathToFileURL(path.join(root, "lib/db.ts")).href);
 const { createUser, getAdminLang, setAdminLang, getUser, listUsers } = lib;

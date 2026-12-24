@@ -16,13 +16,13 @@ try {
   fs.copyFileSync("scripts/seed.mjs", path.join(cwd, "scripts/seed.mjs"));
   // First pass creates the schema + default categories; seeding runs afterwards so the
   // assertion child's import of lib/db.ts backfills category ids onto all seeded bikes.
-  execFileSync(process.execPath, ["--experimental-strip-types", path.join(root, "lib/db.ts")], { cwd });
+  execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd });
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd });
   seedOk = true;
 
   const out = execFileSync(
     process.execPath,
-    ["--experimental-strip-types", path.join(root, "scripts/categories-assert.mjs"), root],
+    [path.join(root, "scripts/categories-assert.mjs"), root],
     { cwd, encoding: "utf8" },
   );
   assert.match(out, /ALL GOOD/);

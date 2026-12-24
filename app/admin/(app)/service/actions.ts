@@ -1,6 +1,7 @@
 "use server";
 
 import { post } from "@/lib/invoices";
+import { resolveVatRate } from "@/lib/invoice-defaults";
 import { revalidatePath } from "next/cache";
 import { actionRedirect } from "@/lib/actionRedirect";
 import { requirePerm } from "@/lib/auth";
@@ -86,7 +87,8 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
   const text = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max) || null;
-  const vatRaw = String(formData.get("vat_rate") ?? "").trim();
+  // Empty VAT falls back to the business default (issue #23 §3); garbage still aborts.
+  const vatRaw = String(formData.get("vat_rate") ?? "").trim() || String(resolveVatRate());
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(vatRaw)||Number(vatRaw)>100)return
   const vatRate = Number(vatRaw);
   saveInvoice(jobId, {

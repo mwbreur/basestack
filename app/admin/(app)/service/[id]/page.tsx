@@ -1,4 +1,5 @@
 import {readInvoice} from "@/lib/invoices";
+import {resolveVatRate, resolveDefaultPaymentTerms} from "@/lib/invoice-defaults";
 import { fmtAmount } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -156,7 +157,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Leveringsdatum / diensttijdvak</span>
               <input name="delivery_text" defaultValue={invoice?.delivery_text ?? ""} placeholder="bv. 12-03-2026, of 'maart 2026' voor een tijdvak" maxLength={120} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">BTW-tarief (%)</span>
-                <select name="vat_rate" defaultValue={String(invoice?.vat_rate ?? 21)} className={inp}>
+                <select name="vat_rate" defaultValue={String(invoice?.vat_rate ?? resolveVatRate())} className={inp}>
                 <option value="21">21% (standaard)</option>
                 <option value="9">9%</option>
                 <option value="0">0%</option>
@@ -176,7 +177,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">IBAN</span>
               <input name="iban" defaultValue={invoice?.iban ?? ""} placeholder="NL00 BANK 0000 0000 00" maxLength={40} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Betaaltermijn</span>
-              <input name="payment_terms" defaultValue={invoice?.payment_terms ?? ""} placeholder="bv. 14 dagen, contant bij levering…" maxLength={120} className={inp} /></label>
+              <input name="payment_terms" defaultValue={invoice?.payment_terms ?? (resolveDefaultPaymentTerms() ?? "")} placeholder="bv. 14 dagen, contant bij levering…" maxLength={120} className={inp} /></label>
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Referentie / inkoopnummer</span>
               <input name="reference" defaultValue={invoice?.reference ?? ""} placeholder="optioneel — als de klant daarom vraagt" maxLength={120} className={inp} /></label>
           </div>
