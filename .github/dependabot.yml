@@ -9,6 +9,9 @@ updates:
       # Keep Next.js on v15 until a dedicated Next 16 migration PR
       - dependency-name: "next"
         update-types: ["version-update:semver-major"]
+      # Next.js 15 calls ts.sys.fileExists, which is incompatible with TypeScript 7
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
