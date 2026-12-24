@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { BikeRow } from "@/lib/db";
 import { t, type PublicLang } from "@/lib/public-i18n";
+import { currencyCode } from "@/lib/format";
 
 const LOCALE_TAG: Record<PublicLang, string> = { nl: "nl-NL", en: "en-GB" };
 
 export const fmtPrice = (cents: number, lang: PublicLang = "nl") =>
-  new Intl.NumberFormat(LOCALE_TAG[lang] ?? "nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
+  new Intl.NumberFormat(LOCALE_TAG[lang] ?? "nl-NL", { style: "currency", currency: currencyCode(), maximumFractionDigits: 0 }).format(cents / 100);
 
 export const fmtKm = (km: number, lang: PublicLang = "nl") => new Intl.NumberFormat(LOCALE_TAG[lang] ?? "nl-NL").format(km) + " km";
 

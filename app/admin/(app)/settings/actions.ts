@@ -147,3 +147,16 @@ export async function saveColorsAction(formData: FormData): Promise<void> {
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
+
+const CURRENCY_RE = /^[A-Z]{3}$/;
+
+/** Issue #23 slice 1: currency is a runtime setting — lib/format.ts resolves it per render,
+ * so changing it here applies immediately everywhere money is shown (no restart, no rebuild). */
+export async function saveCurrencyAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const code = String(formData.get("currency_code") ?? "").toUpperCase().trim();
+  if (CURRENCY_RE.test(code)) setSetting("currency_code", code);
+  else setSetting("currency_code", ""); // empty/invalid → fall back to the shipped default (EUR)
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}

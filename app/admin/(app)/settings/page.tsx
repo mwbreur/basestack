@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { site } from "@/lib/site";
+import { currencyCode } from "@/lib/format";
 import { getSetting } from "@/lib/db";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
@@ -15,6 +16,7 @@ import {
   uploadFaviconAction,
   uploadLogoAction,
   savePresentationAction,
+  saveCurrencyAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
@@ -49,6 +51,8 @@ export default function WebsiteSettingsPage() {
   const flags = presentationFlags();
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
+  // Issue #23 slice 1: the currency selector shows the effective value (settings override, else EUR default)
+  const currencySetting = currencyCode();
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -271,6 +275,21 @@ export default function WebsiteSettingsPage() {
           <div className="sm:col-span-2">
             <button className={btn}>Opslaan</button>
           </div>
+        </form>
+      </Card>
+
+      {/* ── currency (issue #23 slice 1) ── */}
+      <Card title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
+        <form action={saveCurrencyAction} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-44 flex-1">
+            <label className={label}>Valuta</label>
+            <select name="currency_code" defaultValue={currencySetting} className={input}>
+              {["EUR","USD","GBP","CHF","CAD","AUD","NZD","SEK","NOK","DKK","PLN","CZK"].map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <button className={btn}>Opslaan</button>
         </form>
       </Card>
     </div>

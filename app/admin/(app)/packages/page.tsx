@@ -4,10 +4,10 @@ import { adminPackages, listCatalog, listBikes } from "@/lib/db";
 import { requireAreaPage } from "@/lib/auth";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { createPackageAction, updatePackageAction, setPackagePublishedAction, archivePackageAction, deletePackageAction, reorderPackagesAction } from "./actions";
+import { fmtAmount } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pakketten — admin" };
 
-const euro = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format((cents ?? 0) / 100);
 import { inputCls, cardCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 /** Issue #26: service package editor. Everything here is data (service_packages table) —
@@ -55,7 +55,7 @@ export default async function PackagesPage() {
           <label className="text-sm"><span className="text-body">Aanbevolen onderdeel</span>
             <select name="suggested_part_id" defaultValue="" className={inputCls}>
               <option value="">— geen —</option>
-              {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} ({euro(c.price_cents)})</option>)}
+              {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} ({fmtAmount(c.price_cents)})</option>)}
             </select></label>
         </div>
         <div className="flex justify-end">
@@ -75,7 +75,7 @@ export default async function PackagesPage() {
                 <div>
                   <div className="font-display text-lg font-semibold text-white">{r.name}</div>
                   <div className="text-xs text-body">
-                    {r.price_cents > 0 ? euro(r.price_cents) : "vrijblijvend"} ·{" "}
+                    {r.price_cents > 0 ? fmtAmount(r.price_cents) : "vrijblijvend"} ·{" "}
                     {r.duration_minutes ?? "geen timeframe"} · BTW {Math.round((r.vat_rate ?? 0.21) * 100)}% ·{" "}
                     <span className={r.published ? "text-emerald-400" : "text-yellow-400"}>{r.published ? "gepubliceerd" : "concept"}</span>
                     {r.archived && <span className="text-red-400"> · gearchiveerd</span>}
@@ -133,7 +133,7 @@ export default async function PackagesPage() {
                     <label className="text-sm"><span className="text-body">Aanbevolen onderdeel</span>
                       <select name="suggested_part_id" defaultValue={r.suggested_part_id ?? ""} className={inputCls}>
                         <option value="">— geen —</option>
-                        {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} ({euro(c.price_cents)})</option>)}
+                        {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} ({fmtAmount(c.price_cents)})</option>)}
                       </select></label>
                   </div>
                   <div className="flex justify-end gap-2">

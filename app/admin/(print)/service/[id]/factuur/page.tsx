@@ -4,8 +4,8 @@ import type {InvoiceRow} from "@/lib/db";
 import {readInvoice} from "@/lib/invoices";
 import { PrintButton } from "@/components/PrintButton";
 import { currentUser } from "@/lib/auth";
+import { fmtAmount } from "@/lib/format";
 
-const euro = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cents / 100);
 
 /** Factuurdatum: the entered date when set, else the generation time. */
 const invoiceDate = (inv: Pick<InvoiceRow, "invoice_date" | "created_at">): string => {
@@ -82,32 +82,32 @@ export default async function FactuurPage({ params,searchParams }: { params: Pro
             {items.map((it) => (
               <tr key={it.id} className="border-b border-gray-100">
                 <td className="py-2">{it.kind === "part" ? ` Onderdeel: ${it.part_name ?? `#${it.part_id}`}` : `Arbeid: ${it.label}`}</td>
-                <td className="py-2 text-right">{it.qty} × {euro(it.unit_price_cents)}</td>
-                <td className="py-2 text-right whitespace-nowrap">{euro(it.unit_price_cents * it.qty)}</td>
+                <td className="py-2 text-right">{it.qty} × {fmtAmount(it.unit_price_cents)}</td>
+                <td className="py-2 text-right whitespace-nowrap">{fmtAmount(it.unit_price_cents * it.qty)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="text-xs text-gray-600">
               <td className="pt-2" colSpan={2}>Subtotaal excl. btw</td>
-              <td className="pt-2 text-right whitespace-nowrap">{euro(net)}</td>
+              <td className="pt-2 text-right whitespace-nowrap">{fmtAmount(net)}</td>
             </tr>
             {vatCents != null && invoice.vat_rate != null && (
               <>
                 <tr className="text-xs text-gray-600">
                   <td colSpan={2}>BTW ({invoice.vat_rate}%)</td>
-                  <td className="text-right whitespace-nowrap">{euro(vatCents)}</td>
+                  <td className="text-right whitespace-nowrap">{fmtAmount(vatCents)}</td>
                 </tr>
                 <tr className="font-bold text-base">
                   <td className="pt-1" colSpan={2}>Totaal incl. btw</td>
-                  <td className="pt-1 text-right whitespace-nowrap">{euro(invoice.gross_cents)}</td>
+                  <td className="pt-1 text-right whitespace-nowrap">{fmtAmount(invoice.gross_cents)}</td>
                 </tr>
               </>
             )}
             {vatCents == null && (
               <tr className="font-bold text-base">
                 <td className="pt-3" colSpan={2}>Totaal</td>
-                <td className="pt-3 text-right whitespace-nowrap">{euro(net)}</td>
+                <td className="pt-3 text-right whitespace-nowrap">{fmtAmount(net)}</td>
               </tr>
             )}
           </tfoot>

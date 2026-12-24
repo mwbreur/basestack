@@ -2,10 +2,10 @@ import Link from "next/link";
 import { db, listServiceJobs, listCatalog, listBikes } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
+import { fmtAmount } from "@/lib/format";
 
 export const metadata = { title: "Service — admin" };
 
-const euro = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cents / 100);
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
 export default async function ServicePage() {
@@ -56,7 +56,7 @@ export default async function ServicePage() {
                 {j.description && <div className="text-xs text-body truncate mt-0.5">{j.description}</div>}
                 <div className="text-xs text-body/60 mt-0.5">{fmtDate(j.created_at)}</div>
               </Link>
-              <div className="text-volt text-sm font-semibold whitespace-nowrap">{euro(j.total_cents)}</div>
+              <div className="text-volt text-sm font-semibold whitespace-nowrap">{fmtAmount(j.total_cents)}</div>
               {!locked.has(j.id) && <ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${j.id} incl. factuur verwijderen?`} className="shrink-0">
                 <input type="hidden" name="id" value={j.id} />
                 <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Verwijderen</button>
@@ -84,7 +84,7 @@ export default async function ServicePage() {
                   {/* two-row card: info row never warps, editor expands downward in column flow */}
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-white flex-1 truncate">{c.name}</span>
-                    <span className="text-body whitespace-nowrap">{euro(c.price_cents)}</span>
+                    <span className="text-body whitespace-nowrap">{fmtAmount(c.price_cents)}</span>
                    <form action={deleteCatalogItemAction} className="shrink-0">
                      <input type="hidden" name="id" value={c.id} />
                      <button type="submit" className="text-red-300/70 hover:text-red-300 transition-colors">Verwijderen</button>

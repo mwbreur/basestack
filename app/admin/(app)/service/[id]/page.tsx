@@ -1,4 +1,5 @@
 import {readInvoice} from "@/lib/invoices";
+import { fmtAmount } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes } from "@/lib/db";
@@ -10,7 +11,6 @@ import { site } from "@/lib/site";
 
 export const metadata = { title: "Service object — admin" };
 
-const euro = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(cents / 100);
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 /** Local-today as YYYY-MM-DD — pre-fill for the factuurdatum date input. */
 const todayISO = () => new Date().toLocaleDateString("en-CA");
@@ -63,7 +63,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
               <span className="text-white flex-1 min-w-0 truncate">
                 {it.kind === "part" ? `${it.part_name ?? `#${it.part_id}`} × ${it.qty}` : it.label}
               </span>
-              <span className="text-body whitespace-nowrap">{euro(it.kind === "part" ? (it.unit_price_cents * it.qty) : it.unit_price_cents)}</span>
+              <span className="text-body whitespace-nowrap">{fmtAmount(it.kind === "part" ? (it.unit_price_cents * it.qty) : it.unit_price_cents)}</span>
               <form action={deleteJobItemAction} className="shrink-0">
                 <input type="hidden" name="job_id" value={jobId} />
                 <input type="hidden" name="item_id" value={it.id} />
@@ -72,7 +72,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             </li>
           ))}
         </ul>
-        <div className="text-right text-sm font-semibold text-volt">Totaal: {euro(total)}</div>
+        <div className="text-right text-sm font-semibold text-volt">Totaal: {fmtAmount(total)}</div>
       </section>
 
       {/* add forms */}
@@ -82,7 +82,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
           <div className="text-xs font-semibold text-white">Onderdeel uit catalogus</div>
           <select name="part_id" required className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
             <option value="">— kies onderdeel —</option>
-            {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {euro(c.price_cents)}</option>)}
+            {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {fmtAmount(c.price_cents)}</option>)}
           </select>
           <div className="flex gap-2">
             <input name="qty" type="number" min={1} defaultValue={1} className="w-20 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none" />
@@ -109,7 +109,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
           {invoice && (
             <div className="ms-auto flex flex-wrap gap-2">
               <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">{issued?"Afdrukken":"Concept bekijken"}</PopupLink>
-              {issued&&!credit&&<a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — ${invoice.seller_name}`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${euro(invoice.gross_cents)}.\n\nMet vriendelijke groet,\n${invoice.seller_name}`)}`}
+              {issued&&!credit&&<a href={`mailto:?subject=${encodeURIComponent(`Factuur ${factuurLabel} — ${invoice.seller_name}`)}&body=${encodeURIComponent(`Beste ${invoice.customer_name?.trim() || "klant"},\n\nHierbij de factuur ${factuurLabel} voor service object #${jobId}: ${fmtAmount(invoice.gross_cents)}.\n\nMet vriendelijke groet,\n${invoice.seller_name}`)}`}
                 className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">✉ Mailen</a>}
               {!issued&&<ConfirmForm action={deleteInvoiceAction as never} confirmMsg={`Factuur ${factuurLabel} verwijderen?`} className="ms-auto">
                 <input type="hidden" name="job_id" value={jobId} />
@@ -122,7 +122,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
  <input type="hidden" name="version" value={version}/>
  <button className="rounded-lg bg-volt px-3 py-2 text-xs font-bold">{issued?"Volledig crediteren":"Opgeslagen concept uitgeven"}</button>
  </ConfirmForm>}
- {credit&&<PopupLink href={absPath(`/admin/service/${jobId}/factuur?credit=1`)} className="underline">Creditfactuur {credit.invoice_number} · {euro(credit.gross_cents)}</PopupLink>}
+ {credit&&<PopupLink href={absPath(`/admin/service/${jobId}/factuur?credit=1`)} className="underline">Creditfactuur {credit.invoice_number} · {fmtAmount(credit.gross_cents)}</PopupLink>}
 
             </div>
           )}
@@ -136,8 +136,8 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <span className="text-white">{invoice.customer_name?.trim() || "anoniem"}</span>
             {invoice.customer_address?.trim() ? <> · adres: <span className="text-white">{invoice.customer_address}</span></> : ""} ·{" "}
             {vatCents != null
-              ? <>subtl. <span className="text-white">{euro(net)}</span> + btw {invoice.vat_rate}% (<span className="text-white">{euro(vatCents)}</span>) = totaal <span className="text-volt font-semibold">{euro(invoice.gross_cents)}</span></>
-              : <>totaal <span className="text-volt font-semibold">{euro(net)}</span> (nog geen btw-tarief)</>}
+              ? <>subtl. <span className="text-white">{fmtAmount(net)}</span> + btw {invoice.vat_rate}% (<span className="text-white">{fmtAmount(vatCents)}</span>) = totaal <span className="text-volt font-semibold">{fmtAmount(invoice.gross_cents)}</span></>
+              : <>totaal <span className="text-volt font-semibold">{fmtAmount(net)}</span> (nog geen btw-tarief)</>}
           </div>
         ) : (
           <p className="text-xs text-body">Nog geen factuur — vul hieronder de verplichte gegevens in en sla een concept op.</p>
