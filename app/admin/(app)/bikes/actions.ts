@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requirePerm } from "@/lib/auth";
-import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, db } from "@/lib/db";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setBikePurchasePrice, db } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 
 export type ActionResult = { ok?: boolean; error?: string };
@@ -24,6 +24,12 @@ export async function saveBikeAction(formData: FormData) {
   const model = String(formData.get("model") ?? "").trim();
   const year = Number(formData.get("year"));
   const price_eur = Number(String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", "."));
+  const purchasePriceRaw = formData.get("purchase_price_eur");
+  const purchasePrice = purchasePriceRaw === null ? null : String(purchasePriceRaw).trim().replace(",", ".");
+  const purchaseEuros = purchasePrice === null || purchasePrice === "" ? null : Number(purchasePrice);
+  if (purchaseEuros !== null && (!/^\d+(?:\.\d{1,2})?$/.test(purchasePrice!) || !Number.isFinite(purchaseEuros) || purchaseEuros < 0 || purchaseEuros > 5_000_000)) {
+    return { error: "Aankoop prijs moet tussen €0 en €5.000.000 liggen, met maximaal twee decimalen." };
+  }
   const mileage = Number(formData.get("mileage") || 0);
   const engine_cc = Number(formData.get("engine_cc") || 0) || undefined;
   const power_kw = Number(formData.get("power_kw") || 0) || undefined;
@@ -52,14 +58,18 @@ export async function saveBikeAction(formData: FormData) {
 
   const price_cents = Math.round(price_eur * 100);
   try {
-    const bikeId = upsertBike({
-      id, make, model, year,
-      price_cents, mileage,
-      engine_cc: engine_cc ?? null, power_kw: power_kw ?? null,
-      status, description, frame_number, kenteken,
-      category_id: categoryId,
-    });
-    for (const [key, value] of Object.entries(data)) setBikeFieldValue(bikeId, key, value === "" ? null : value);
+    const bikeId = db.transaction(() => {
+      const savedId = upsertBike({
+        id, make, model, year,
+        price_cents, mileage,
+        engine_cc: engine_cc ?? null, power_kw: power_kw ?? null,
+        status, description, frame_number, kenteken,
+        category_id: categoryId,
+      });
+      if (purchasePriceRaw !== null) setBikePurchasePrice(savedId, purchaseEuros === null ? null : Math.round(purchaseEuros * 100));
+      for (const [key, value] of Object.entries(data)) setBikeFieldValue(savedId, key, value === "" ? null : value);
+      return savedId;
+    })();
     const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
     for (const file of photoFiles) {
       try {
@@ -69,6 +79,7 @@ export async function saveBikeAction(formData: FormData) {
     }
     if (!id) redirect(`/admin/bikes/${bikeId}/edit?saved=1`);
     revalidatePath("/admin/bikes");
+    revalidatePath(`/admin/bikes/${bikeId}/edit`);
     revalidatePath(`/admin/bikes/${bikeId}`);
     revalidatePath("/motoren");
     return { ok: true };
