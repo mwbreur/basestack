@@ -1137,3 +1137,71 @@ export function resolveLocalized(source: string, entity: string, entityId: numbe
   if (lang !== "en") return source;
   return getTranslation(entity, entityId, field, "en") ?? source;
 }
+
+// ---- Issue #37: homepage content blocks ------------------------------------
+/**
+ * One generic table backs every owner-managed homepage section (gallery items,
+ * testimonials, FAQ entries, the about block, service highlights). `kind` is the
+ * discriminator; ordering/visibility are per-block (`sort`, `enabled`). Kept in
+ * db.ts next to the other content tables so a fresh install always has the schema.
+ */
+db.exec(`CREATE TABLE IF NOT EXISTS homepage_blocks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK(kind IN ('gallery','testimonial','faq','about','service')),
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT DEFAULT '',
+  image_path TEXT,
+  link TEXT DEFAULT '',
+  author TEXT DEFAULT '',
+  rating INTEGER,
+  sort INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  featured INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+)`);
+
+export const BLOCK_KINDS = ["gallery", "testimonial", "faq", "about", "service"] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
+export interface HomepageBlock {
+  id: number; kind: BlockKind; title: string; body: string; image_path: string | null;
+  link: string; author: string; rating: number | null; sort: number; enabled: number;
+  featured: number; created_at: number;
+}
+
+/** Enabled blocks grouped per kind, each group ordered by (sort, id) — the public page renders groups in fixed DOM slots and skips empty ones. */
+export function listPublicBlocks(): Record<BlockKind, HomepageBlock[]> {
+  const rows = db.prepare("SELECT * FROM homepage_blocks WHERE enabled=1 ORDER BY kind, sort ASC, id ASC").all() as HomepageBlock[];
+  const out = { gallery: [], testimonial: [], faq: [], about: [], service: [] } as unknown as Record<BlockKind, HomepageBlock[]>;
+  for (const r of rows) (out[r.kind] ??= []).push(r);
+  return out;
+}
+
+/** All blocks (including disabled) for the admin list — same ordering as the public view. */
+export function listAllBlocks(): HomepageBlock[] {
+  return db.prepare("SELECT * FROM homepage_blocks ORDER BY kind, sort ASC, id ASC").all() as HomepageBlock[];
+}
+
+function clampInt(v: unknown, min: number, max: number, fallback: number): number {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+export function insertHomepageBlock(b: { kind: BlockKind; title: string; body: string; image_path: string | null; link: string; author: string; rating: number | null; sort: number; enabled: number; featured: number }): number {
+  const res = db.prepare("INSERT INTO homepage_blocks (kind,title,body,image_path,link,author,rating,sort,enabled,featured) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run(b.kind, b.title, b.body, b.image_path, b.link, b.author, b.rating, b.sort, b.enabled, b.featured);
+  return Number(res.lastInsertRowid);
+}
+
+export function updateHomepageBlock(id: number, b: { title: string; body: string; image_path: string | null; link: string; author: string; rating: number | null; sort: number; enabled: number; featured: number }): void {
+  db.prepare("UPDATE homepage_blocks SET title=?, body=?, image_path=?, link=?, author=?, rating=?, sort=?, enabled=?, featured=? WHERE id=?")
+    .run(b.title, b.body, b.image_path, b.link, b.author, b.rating, b.sort, b.enabled, b.featured, id);
+}
+
+export function deleteHomepageBlock(id: number): void {
+  db.prepare("DELETE FROM homepage_blocks WHERE id=?").run(id);
+}
+
+export function setBlockEnabled(id: number, enabled: boolean): void {
+  db.prepare("UPDATE homepage_blocks SET enabled=? WHERE id=?").run(enabled ? 1 : 0, id);
+}

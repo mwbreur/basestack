@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { marqueeBikes, bikePhotos, listNieuws, resolveLocalized } from "@/lib/db";
+import { marqueeBikes, bikePhotos, listNieuws, listPublicBlocks, resolveLocalized } from "@/lib/db";
+import { safeAnnouncementHref } from "@/lib/announcement";
+import { BlockGallery } from "@/components/BlockGallery";
 import { getPublicLang, t } from "@/lib/public-i18n";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
@@ -26,6 +28,9 @@ export default async function Home() {
     thumb: bikePhotos(b.id)[0]?.path ?? null,
   }));
   const nieuws = listNieuws(6);
+  // Issue #37: owner-managed homepage blocks (gallery/testimonials/FAQ/about/services).
+  // Empty or fully-disabled kinds render nothing — no awkward gaps.
+  const blocks = listPublicBlocks();
 
   return (
     <>
@@ -82,6 +87,77 @@ export default async function Home() {
                 </div>
               </article>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Issue #37: owner-managed content blocks — each section renders only when it has enabled items */}
+      {blocks.gallery.some((b) => b.image_path) && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksGallery")}</h2>
+          <BlockGallery items={blocks.gallery.filter((b) => b.image_path).map((b) => ({ src: mediaUrl(b.image_path!)!, alt: b.title?.trim() || t(lang, "home.blocksImageAlt") }))} />
+        </section>
+      )}
+
+      {blocks.testimonial.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksTestimonials")}</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {blocks.testimonial.map((tb) => (
+              <figure key={tb.id} className={`rounded-xl border p-5 ${tb.featured ? "border-volt/60 bg-volt/5" : "border-edge bg-panel"}`}>
+                {typeof tb.rating === "number" && tb.rating >= 1 && (
+                  <div className="text-volt text-sm mb-2" aria-label={`${tb.rating}/5`}>{"★".repeat(Math.min(5, Math.max(1, tb.rating)))}</div>
+                )}
+                <blockquote className="text-sm text-body whitespace-pre-line">{tb.body}</blockquote>
+                {tb.author && <figcaption className="mt-3 text-xs uppercase tracking-wide text-body/70">— {tb.author}{new Date(tb.created_at * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "nl-NL", { day: "numeric", month: "short", year: "numeric" })}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {blocks.faq.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksFaq")}</h2>
+          <div className="rounded-xl border border-edge bg-panel px-6">
+            {blocks.faq.map((q) => (
+              <details key={q.id} className="group border-b border-edge/60 py-4 transition-colors open:border-b-0">
+                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden">
+                  <span className="font-display font-semibold text-base text-white">{q.title}</span>
+                  <span className="text-volt shrink-0 text-sm transition-transform group-open:rotate-90" aria-hidden="true">▸</span>
+                </summary>
+                {q.body && <p className="pt-2 pb-1 text-sm text-body whitespace-pre-line">{q.body}</p>}
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {blocks.about[0]?.body && (
+        <section className="mt-14 grid gap-6 md:grid-cols-[1fr_1.25fr] items-start">
+          <h2 className="font-display text-2xl font-bold md:sticky md:top-20">{t(lang, "home.blocksAbout")}</h2>
+          <div className="text-sm text-body leading-relaxed whitespace-pre-line">{blocks.about[0]?.body}</div>
+        </section>
+      )}
+
+      {blocks.service.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksServices")}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {blocks.service.map((s) => {
+              const href = safeAnnouncementHref(s.link); // re-validate on render — never trust stored data
+              const inner = (
+                <>
+                  <h3 className="font-display font-semibold text-lg">{s.title}</h3>
+                  {s.body && <p className="mt-1 text-sm text-body">{s.body}</p>}
+                </>
+              );
+              return href ? (
+                <Link key={s.id} href={href} className="group rounded-xl border border-edge bg-panel p-6 hover:border-volt/50 transition-colors">{inner}</Link>
+              ) : (
+                <div key={s.id} className="rounded-xl border border-edge bg-panel p-6">{inner}</div>
+              );
+            })}
           </div>
         </section>
       )}
