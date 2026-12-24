@@ -10,24 +10,17 @@ import AdminNavLink from "@/components/AdminNavLink"; // Issue #24 §2: active-s
 import { absPath } from "@/lib/absPath";
 import { logoutAction } from "@/app/admin/(auth)/login/actions";
 
-/** Protected admin shell: every page under this layout requires a valid session. */
-const NAV: [string, string, Area | null][] = [
-  ["/admin", "nav.dashboard", null],
-  ["/admin/bikes", "nav.bikes", "vehicles"],
-  ["/admin/categories", "nav.categories", "vehicles"],
-  ["/admin/inkoop", "nav.inkoop", "customers"],
-  ["/admin/afspraken", "nav.appointments", "appointments"],
-  ["/admin/crm", "nav.crm", "customers"],
-  ["/admin/service", "nav.service", "jobs"],
-  ["/admin/templates", "nav.templates", "settings"],
-  ["/admin/statuses", "nav.statuses", "settings"],
-  ["/admin/job-fields", "nav.jobFields", "settings"],
-  ["/admin/nieuws", "nav.nieuws", "settings"],
-  ["/admin/blokken", "nav.blokken", "settings"],
-  ["/admin/voorwaarden", "nav.voorwaarden", "settings"],
-  ["/admin/uren", "nav.uren", "settings"],
-  ["/admin/settings", "nav.settings", "settings"],
-  ["/admin/users", "nav.users", "users"],
+/** Protected admin shell: every page under this layout requires a valid session.
+ *  Sidebar entries are grouped by function; `labelKey: null` renders no header
+ *  (used for the top Overview group, which sits directly under the logo). */
+type NavItem = [string, string, Area | null];
+const NAV_GROUPS: { labelKey: string | null; items: NavItem[] }[] = [
+  { labelKey: null, items: [["/admin", "nav.dashboard", null]] },
+  { labelKey: "navgroup.voorraad", items: [["/admin/bikes", "nav.bikes", "vehicles"], ["/admin/categories", "nav.categories", "vehicles"], ["/admin/inkoop", "nav.inkoop", "customers"]] },
+  { labelKey: "navgroup.klanten", items: [["/admin/crm", "nav.crm", "customers"], ["/admin/afspraken", "nav.appointments", "appointments"]] },
+  { labelKey: "navgroup.workshop", items: [["/admin/service", "nav.service", "jobs"], ["/admin/templates", "nav.templates", "settings"], ["/admin/statuses", "nav.statuses", "settings"], ["/admin/job-fields", "nav.jobFields", "settings"]] },
+  { labelKey: "navgroup.website", items: [["/admin/nieuws", "nav.nieuws", "settings"], ["/admin/blokken", "nav.blokken", "settings"], ["/admin/voorwaarden", "nav.voorwaarden", "settings"], ["/admin/uren", "nav.uren", "settings"], ["/admin/settings", "nav.settings", "settings"]] },
+  { labelKey: "navgroup.beheer", items: [["/admin/users", "nav.users", "users"]] },
 ];
 
 // Issue #24 §2: less-used sections collapse into a "Meer" dropdown on the mobile pill bar.
@@ -43,7 +36,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // claim) and hides areas this role may not touch. Hiding is UX only — every
   // action re-checks permissions server-side via requirePerm/requireAreaPage.
   const liveRole = getUser(user.username)?.role ?? "guest";
-  const nav = NAV.filter(([, , area]) => area === null || hasPerm(liveRole, area));
+  const visible = ([, , area]: NavItem) => area === null || hasPerm(liveRole, area);
+  // Flat list drives the mobile pill bar; the desktop sidebar renders per-group and hides empty groups.
+  const nav = NAV_GROUPS.flatMap((g) => g.items).filter(visible);
   // Issue #41: per-account UI language — read live so a change shows on the next request.
   const liveLang = getAdminLang(user.username);
   // Issue #24 §6: per-account table density — same live-read contract as the language preference.
@@ -54,9 +49,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {/* Sidebar */}
       <aside className="hidden md:flex w-56 shrink-0 flex-col border-r border-edge bg-ink/95 p-4 gap-1">
         <div className="font-display font-black text-lg mb-4 px-2">Moto<span className="text-volt">Schurink</span></div>
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1">{nav.map(([href, key]) => (
-          <AdminNavLink key={href} href={href} className="px-3 py-2 rounded-lg text-sm text-body hover:bg-panel hover:text-white transition-colors">{t(liveLang, key)}</AdminNavLink>
-        ))}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1">{NAV_GROUPS.map((g) => {
+          const items = g.items.filter(visible);
+          if (!items.length) return null;
+          return (
+            <div key={g.labelKey ?? "overview"} className="flex flex-col gap-1">
+              {g.labelKey && <div className="px-3 pt-3 text-[10px] font-semibold uppercase tracking-widest text-body/60">{t(liveLang, g.labelKey)}</div>}
+              {items.map(([href, key]) => (
+                <AdminNavLink key={href} href={href} className="px-3 py-2 rounded-lg text-sm text-body hover:bg-panel hover:text-white transition-colors">{t(liveLang, key)}</AdminNavLink>
+              ))}
+            </div>
+          );
+        })}</div>
         <div className="mt-auto pt-4 border-t border-edge">
           <div className="px-3 pb-2 text-xs text-body truncate">{user.username} · {liveRole}</div>
           {/* Issue #41: language picker — client component so the auto-submit select's onChange stays inside a client boundary. */}
@@ -92,7 +96,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </div>
           </details>
         </nav>
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8 max-w-5xl mx-auto w-full">{children}</main>
+        {/* Wide column: uses the full screen up to 1440p width (2560px), then caps and stays centered.
+            The scroll container IS the content column, so the scrollbar sits next to it, not in a far gutter. */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8 max-w-[2560px] mx-auto w-full">{children}</main>
       </div>
     </div>
   );

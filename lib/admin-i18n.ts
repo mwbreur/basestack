@@ -34,6 +34,11 @@ const NL: Dict = {
   "nav.uren": "Openingstijden",
   "nav.settings": "Website instellingen",
   "nav.users": "Gebruikers",
+  "navgroup.voorraad": "Voorraad",
+  "navgroup.klanten": "Klanten & planning",
+  "navgroup.workshop": "Workshop",
+  "navgroup.website": "Website",
+  "navgroup.beheer": "Beheer",
   "shell.language": "Taal",
   "shell.logout": "Uitloggen",
 };
@@ -55,6 +60,11 @@ const EN: Dict = {
   "nav.uren": "Opening hours",
   "nav.settings": "Website settings",
   "nav.users": "Users",
+  "navgroup.voorraad": "Inventory",
+  "navgroup.klanten": "Customers & planning",
+  "navgroup.workshop": "Workshop",
+  "navgroup.website": "Website",
+  "navgroup.beheer": "Administration",
   "shell.language": "Language",
   "shell.logout": "Log out",
 };
