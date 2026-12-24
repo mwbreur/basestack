@@ -6,21 +6,26 @@ import { useEffect, useState } from "react";
 import { t, type PublicLang } from "@/lib/public-i18n";
 import { LangSwitch } from "@/components/LangSwitch";
 
-const TABS = [
+interface Tab { href: string; key: Parameters<typeof t>[1]; icon: string; /** admin module that hides this entry (issue #24 §5) — hidden, never removed: the route keeps working */ module?: string }
+const TABS: Tab[] = [
   { href: "/", key: "nav.home", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
   { href: "/motoren", key: "nav.bikes", icon: "M12 6v6l4 2M12 22a8 8 0 100-16 8 8 0 000 16z" },
-  { href: "/inkoop", key: "nav.buy", icon: "M12 5v14M5 12h14" },
+  { href: "/inkoop", key: "nav.buy", icon: "M12 5v14M5 12h14", module: "inkoop" },
   { href: "/onderhoud", key: "nav.service", icon: "M14 7l-6 6a3 3 0 104 4l6-6M13 5l2 2 3-3-2-2z" },
   { href: "/contact", key: "nav.contact", icon: "M4 5h16v12H7l-3 3z" },
 ];
+/** Issue #24 §5: entries whose admin module is disabled are hidden from the chrome, not removed —
+ *  direct URLs still resolve (only the nav links disappear). Resolved per request in app/(public)/layout.tsx. */
+const visibleTabs = (tabs: Tab[], disabledModules?: readonly string[]) =>
+  disabledModules?.length ? tabs.filter((tab) => !tab.module || !disabledModules.includes(tab.module)) : tabs;
 
 /** Fixed bottom tab bar — visible on mobile only (md:hidden). */
-export function MobileTabBar({ lang }: { lang: PublicLang }) {
+export function MobileTabBar({ lang, disabledModules }: { lang: PublicLang; disabledModules?: readonly string[] }) {
   const pathname = usePathname();
   return (
     <nav className="fixed bottom-0 inset-x-0 z-50 md:hidden border-t border-edge bg-ink/95 backdrop-blur border-t-edge">
       <div className="grid grid-cols-5">
-        {TABS.map((tab) => {
+        {visibleTabs(TABS, disabledModules).map((tab) => {
           const active = tab.href === "/" ? pathname === "/" : pathname?.startsWith(tab.href);
           return (
             <Link key={tab.href} href={tab.href}
@@ -37,13 +42,15 @@ export function MobileTabBar({ lang }: { lang: PublicLang }) {
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass }: {
+export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass, disabledModules }: {
   phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string;
   /** Issue #36: server-resolved class set for the header (style + stickiness + contrast guard). */
   headerClass?: string;
   /** When provided, the header swaps to these classes after the visitor scrolls past ~half a
    * viewport (client-only effect); undefined keeps the static server-rendered classes. */
   scrollSolidClass?: string;
+  /** Issue #24 §5: admin-disabled modules whose chrome entries are hidden (routes keep working). */
+  disabledModules?: readonly string[];
 }) {
   const pathname = usePathname();
   // Issue #36: optional transparent → solid swap on scroll. State lives in React so a navigation
@@ -73,7 +80,7 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
           <img src={logoSrc ?? "/logo.jpeg"} alt="" className="h-11 w-11 rounded-full object-cover" />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
-          {TABS.slice(1).map((tab) => (
+          {visibleTabs(TABS.slice(1), disabledModules).map((tab) => (
             <Link key={tab.href} href={tab.href}
               className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(tab.href) ? "text-volt" : "text-body hover:text-white"}`}>
               {t(lang, tab.key)}

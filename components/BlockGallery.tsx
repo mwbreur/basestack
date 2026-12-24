@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 
 /**
  * Issue #37 — accessible lightbox for owner-managed gallery blocks.
@@ -53,8 +54,7 @@ export function BlockGallery({ items }: { items: { src: string; alt: string }[] 
             className="group relative rounded-xl overflow-hidden border border-edge bg-panel block p-0 text-left"
             aria-label={`${it.alt} — ${i + 1}/${items.length}`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={it.src} alt={it.alt} loading="lazy" decoding="async"
+            <Image src={it.src} alt={it.alt} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className="w-full aspect-[4/3] object-cover group-hover:opacity-90 transition-opacity" />
           </button>
         ))}
@@ -83,8 +83,7 @@ export function BlockGallery({ items }: { items: { src: string; alt: string }[] 
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors">›</button>
             </>
           )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={items[open]?.src} alt={items[open]?.alt ?? ""} className="max-h-[85vh] max-w-full object-contain rounded-xl" />
+          <Image src={items[open]?.src} alt={items[open]?.alt ?? ""} sizes="(max-width: 768px) 100vw, 80vw" className="max-h-[85vh] max-w-full object-contain rounded-xl" />
         </div>
       )}
     </>

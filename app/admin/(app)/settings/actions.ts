@@ -10,6 +10,7 @@ import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { saveUploadedFile } from "@/lib/uploads";
+import { MODULES } from "@/lib/modules";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
 function revalidateSite(): void {
@@ -26,7 +27,10 @@ function setIfPresent(formData: FormData, key: string): void {
 
 export async function saveContactAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
-  for (const key of ["contact_phone", "contact_whatsapp", "contact_email", "address_street", "address_zip", "address_city", "kvk_number", "btw_id"]) {
+  // Issue #23 §1: site_tagline / site_city / site_owner / address_country complete the
+  // profile surface — lib/site.ts already reads these keys (MotoSchurink fallbacks),
+  // they just had no UI until now. Same empty-clears-override convention as before.
+  for (const key of ["contact_phone", "contact_whatsapp", "contact_email", "address_street", "address_zip", "address_city", "kvk_number", "btw_id", "site_tagline", "site_city", "site_owner", "address_country"]) {
     setIfPresent(formData, key);
   }
   revalidateSite();
@@ -157,6 +161,45 @@ export async function saveCurrencyAction(formData: FormData): Promise<void> {
   const code = String(formData.get("currency_code") ?? "").toUpperCase().trim();
   if (CURRENCY_RE.test(code)) setSetting("currency_code", code);
   else setSetting("currency_code", ""); // empty/invalid → fall back to the shipped default (EUR)
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
+/**
+ * Issue #23 §1: business defaults that pre-fill the invoice-creation form on a fresh
+ * installation. Contract for consumers (invoice form / ledger slices, which live in
+ * files owned by other agents): read via getSetting and treat ""/unset as "no override" —
+ *   vat:      const v = getSetting("default_vat_rate"); valid = v && /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 → Number(v), else 21
+ *   prefix:   (getSetting("invoice_number_prefix") ?? "").trim() || "F-"   (prepended to generated numbers)
+ *   terms:    ["14","30","60"].includes(getSetting("default_payment_terms") ?? "") → e.g. `${terms} dagen`, else ""
+ */
+export async function saveBusinessDefaultsAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  // VAT rate: percent, 0–100 with at most 2 decimals (the input steps by 0.1); invalid/empty clears the override
+  const vat = String(formData.get("default_vat_rate") ?? "").trim();
+  if (/^\d{1,3}(\.\d{1,2})?$/.test(vat) && Number(vat) <= 100) setSetting("default_vat_rate", String(Number(vat)));
+  else setSetting("default_vat_rate", "");
+  // Invoice number prefix: free text, trimmed, capped; empty clears (generator falls back to "F-"/"C-")
+  const prefix = String(formData.get("invoice_number_prefix") ?? "").trim().slice(0, 12);
+  setSetting("invoice_number_prefix", prefix);
+  // Payment terms: fixed choice — anything else clears the override
+  const terms = String(formData.get("default_payment_terms") ?? "").trim();
+  if (["14", "30", "60"].includes(terms)) setSetting("default_payment_terms", terms);
+  else setSetting("default_payment_terms", "");
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
+/**
+ * Issue #23 §1: module toggles. Stores a comma-separated list of disabled modules under
+ * `modules_disabled` (empty = everything enabled). Components hide themselves via the
+ * exported helper isModuleDisabled() in lib/modules.ts — same per-call settings read as
+ * lib/format.ts, so a toggle applies on the very next request without a restart.
+ */
+export async function saveModulesAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const disabled = MODULES.filter((m) => formData.get(m) === "true");
+  setSetting("modules_disabled", disabled.join(",")); // unchecked = not in the list = enabled
   revalidateSite();
   await actionRedirect("/admin/settings");
 }

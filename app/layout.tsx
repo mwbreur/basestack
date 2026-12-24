@@ -6,6 +6,10 @@ import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
 import ChunkRecovery from "@/components/ChunkRecovery";
+import { THEME_PRESETS, THEME_PRESET_KEY } from "@/lib/theme-presets";
+
+// Issue #24 (§6): compact map (colors only) embedded in the pre-hydration boot script below.
+const PRESET_BOOT = `(function(){try{var id=localStorage.getItem(${JSON.stringify(THEME_PRESET_KEY)});if(!id)return;var P=${JSON.stringify(Object.fromEntries(Object.entries(THEME_PRESETS).map(([k, p]) => [k, { v: p.volt, d: p.voltDim }])))};var s=document.documentElement.style;if(P[id]){s.setProperty("--color-volt",P[id].v);s.setProperty("--color-volt-dim",P[id].d);}else{s.removeProperty("--color-volt");s.removeProperty("--color-volt-dim");}}catch(e){}})();`;
 
 // Contact details and branding are edited live in admin, so the metadata must never be cached.
 export const dynamic = "force-dynamic";
@@ -38,6 +42,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang}>
       <body className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`} style={themeStyle}>
+        {/* Issue #24 (§6): replay the stored accent preset synchronously pre-hydration (first child of
+            <body>) so a saved choice never flashes the default palette. Mirrors CookieNotice's consent-read pattern. */}
+        <script dangerouslySetInnerHTML={{ __html: PRESET_BOOT }} />
         <ChunkRecovery />
         {children}
       </body>

@@ -13,11 +13,8 @@
  * pages — migrating callers here is intentionally visual-change-free except
  * for the documented drift fixes (blokken inputs, bike-form input density).
  *
- * KNOWN GAP: `bg-card` in cardCls does not resolve to a Tailwind utility
- * because no `--color-card` token exists yet (cards currently render
- * transparent inside bordered boxes). Left as-is on purpose: defining the
- * token is a brand decision (surface elevation), and when it lands, every
- * admin page picks it up from this one line.
+ * The `--color-card` token landed 2026-12-24 (issue #24 §1): bg-card now
+ * resolves to the anthracite surface, so cardCls renders as documented.
  */
 
 /** Standard text input / textarea base for admin forms. */
@@ -27,5 +24,13 @@ export const inputCls =
 /** Small uppercase-ish field label used above admin form controls. */
 export const labelCls = "text-xs text-body";
 
-/** Bordered anthracite section card (see KNOWN GAP note above re: bg-card). */
+/** Bordered anthracite section card. */
 export const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
+
+/** Primary action button class string — the single source for links styled as
+ *  buttons (the Button component in components/ui.tsx covers real <button>s;
+ *  this export prevents per-page re-declaration of the same pill styling). */
+export const btnCls = "px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors";
+
+/** File-upload input styling (label-wrapped <input type="file">), single source. */
+export const fileBtnCls = "text-sm text-body file:mr-3 file:rounded-lg file:border-0 file:bg-volt/15 file:px-3 file:py-2 file:text-volt hover:file:bg-volt/25";

@@ -8,6 +8,7 @@
   --color-volt: #8b5cf6;       /* electric purple accent          */
   --color-volt-dim: #6d4bd0;
   --color-body: #a1a1aa;       /* cool light gray body text       */
+  --color-card: #16161a;        /* anthracite card surface (issue #24 §1 KNOWN GAP fix) */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-chakra), "Arial Narrow", sans-serif;
 }

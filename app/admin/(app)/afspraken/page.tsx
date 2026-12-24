@@ -7,6 +7,7 @@ import { listAppointments } from "@/lib/db";
 import { deleteAppointmentAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EntryCrm } from "@/components/EntryCrm";
+import { Badge, EmptyState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Afspraken — admin" };
 
@@ -36,10 +37,10 @@ export default async function AppointmentsPage({
       )}
 
       {appts.length === 0 ? (
-        <p className="border border-dashed border-edge rounded-xl p-8 text-center text-body">
-          Nog geen afspraakverzoeken. Het contactformulier op de publieke site
-          is klaar — zodra iemand een verzoek verstuurt verschijnt het hier.
-        </p>
+        <EmptyState
+          title="Nog geen afspraakverzoeken"
+          hint="Het contactformulier op de publieke site is klaar — zodra iemand een verzoek verstuurt verschijnt het hier."
+        />
       ) : (
         <ul className="space-y-3">
           {appts.map((a) => (
@@ -56,7 +57,7 @@ export default async function AppointmentsPage({
                       " (" + a.reserved_minutes + " min incl. buffer)"}
                   </div>
                   {a.state === "geannuleerd" ? (
-                    "Geannuleerd"
+                    <Badge tone="danger">Geannuleerd</Badge>
                   ) : (
                     <form action={changeStatus}>
                       <input type="hidden" name="id" value={a.id} />

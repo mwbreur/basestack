@@ -40,8 +40,9 @@ export default async function Home() {
       {/* Hero - full-bleed banner scales proportionally with the viewport; CTAs scale with it */}
       <section className="relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
-          // eslint-disable-next-line next/image/no-img-element -- media route streams from disk
-          <img src={heroUrl} alt={t(lang, "home.heroAlt")} className="block w-full h-auto" />
+          /* Issue #24 §5: full-bleed hero — 100vw by definition; priority keeps the pre-conversion
+             eager load (LCP image) while next/image owns the loading/decoding attributes. */
+          <Image src={heroUrl} alt={t(lang, "home.heroAlt")} sizes="100vw" priority className="block w-full h-auto" />
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
@@ -94,8 +95,8 @@ export default async function Home() {
             {nieuws.map((p) => (
               <article key={p.id} className="rounded-xl border border-edge bg-panel overflow-hidden">
                 {p.image_path && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={mediaUrl(p.image_path)!} alt={resolveLocalized(p.title, "nieuws", p.id, "title", lang)} className="w-full h-40 object-cover" />
+                  /* Issue #24 §5: sizes mirrors the card grid breakpoints (sm:2-col, lg:3-col) */
+                  <Image src={mediaUrl(p.image_path)!} alt={resolveLocalized(p.title, "nieuws", p.id, "title", lang)} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="w-full h-40 object-cover" />
                 )}
                 <div className="p-4">
                   <div className="text-xs text-body/70 mb-1">{new Date(p.created_at * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "nl-NL", { day: "numeric", month: "long", year: "numeric" })}</div>
@@ -203,3 +204,4 @@ export async function generateMetadata() {
   const { site } = await import("@/lib/site");
   return pageSeo({ title: `${site.name} — ${site.tagline}`, path: "/" });
 }
+import Image from "next/image";

@@ -10,6 +10,7 @@ import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
 import { presentation } from "@/lib/presentation";
+import { MODULES, isModuleDisabled } from "@/lib/modules";
 
 // hours + news are edited in admin and must show up immediately — never cache this chrome
 export const dynamic = "force-dynamic";
@@ -21,17 +22,20 @@ export default async function PublicLayout({ children }: { children: React.React
   const lang = await getPublicLang();
   // Issue #36: owner-curated header/hero presentation — resolved per request like announcements.
   const present = presentation();
+  // Issue #24 §5: chrome entries for admin-disabled modules are hidden (routes keep resolving —
+  // only the nav/footer links disappear). Resolved per request so toggles apply immediately.
+  const disabledModules = MODULES.filter((m) => isModuleDisabled(m));
   return (
     <>
       {/* Issue #38B: owner-managed announcement — rendered above the nav in normal flow so it
           pushes content down instead of overlaying the sticky header or the fixed mobile tab bar. */}
       <AnnouncementStrip />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} />
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} />
       <main className="min-h-screen pb-safe">{children}</main>
-      <Footer lang={lang} />
+      <Footer lang={lang} disabledModules={disabledModules} />
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}
-      <MobileTabBar lang={lang} />
+      <MobileTabBar lang={lang} disabledModules={disabledModules} />
       <CookieNotice lang={lang} />
       <FloatingWhatsApp lang={lang} />
       {/* Issue #38A: schema.org LocalBusiness identity on every public URL */}

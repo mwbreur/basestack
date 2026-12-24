@@ -91,6 +91,39 @@ WEBAUTHN_RP_ID=your-domain.tld        # only if you use passkeys on that domain
 
 Generate `SESSION_SECRET` with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 
+---
+
+## Configuration model — what you can change without touching code
+
+Everything an owner can configure lives in one key/value table (`settings`) inside `data/motoschurink.db` and is edited through the admin back office at `/admin`. Every read happens at render time (lib/db.ts `getSetting()`), so **changes apply on the next page load — no restart, no rebuild** (server actions also bust Next's cache automatically). Clearing a field deletes the override, and the shipped default shows again. The inventory below is exhaustive: anything you don't see here is code-level configuration, not an owner setting.
+
+### Owner-editable settings — all read at render time, so existing records re-render with the new value
+
+| Area (edited at `/admin/settings` unless noted) | Keys | Notes |
+|---|---|---|
+| Contact & legal identity | `contact_phone`, `contact_whatsapp`, `contact_email`, `address_street`, `address_zip`, `address_city`, `kvk_number`, `btw_id` | flow into footer, contact page and invoice header — but see "existing vs new documents" below |
+| Social links | `social_instagram`, `social_facebook`, `social_youtube`, `social_tiktok` | rendered in footer/nav |
+| Announcement strip (#38B) | `announcement_enabled` (`true`/`false`), `announcement_text`, `announcement_dest` | dest is sanitized on write; invalid/empty → no link on the strip |
+| Header & hero presentation (#36) | `header_style` (solid/transparent/glass), `hero_overlay` (none/subtle/strong), `header_sticky` (`on`/`off`), `header_scroll_solid` (`on`/`off`), `hero_title` (≤140 chars), `hero_subtitle` (≤220), `hero_cta1_label`, `hero_cta2_label` (each ≤60), `hero_cta1_href`, `hero_cta2_href` | values are validated against allow-lists on write; empty CTA href → shipped defaults `/motoren` / `/inkoop`; labels/hrefs sanitized before they reach anchors |
+| Branding | `site_name`, `brand_logo` (upload), `brand_favicon` (upload, used only when set) | the banner image is the **file** `uploads/hero.webp`, not a settings key; empty `site_name` restores "MotoSchurink" |
+| Theme palette | `theme_volt`, `theme_ink`, `theme_panel`, `theme_edge` | must be `#rrggbb`; invalid/empty falls back to the shipped theme; overrides are injected as CSS variables per request |
+| Currency (#23) | `currency_code` | uppercase ISO-4217; empty/invalid falls back to **EUR**; resolved per call in lib/format.ts, so changing it re-renders **all amounts — existing records included** — immediately |
+| Opening hours / terms / scheduling (each has its own admin page) | `hours` (JSON), `terms`, `schedule` (JSON) | edited at `/admin/uren`, `/admin/voorwaarden`, `/admin/afspraken`; consumed by lib/hours.ts, lib/terms.ts, lib/scheduling.ts with code-level defaults when unset |
+
+### Internal-with-fallback settings — read by the app but no admin editor
+
+`site_tagline` ("Motorshop & Workshop"), `site_city` ("Enschede"), `site_owner` ("Schurink") and `address_country` ("Nederland") are read through lib/site.ts with shipped defaults, but **no field in the admin UI writes them** — they only change via a direct edit of `data/motoschurink.db`. Treat them as reserved for a future settings screen; don't build workflows around them being editable.
+
+### Scope: existing records vs new documents
+
+- Everything in the tables above is re-read per request, so changing a value retroactively changes how **existing records are displayed** (bikes, contact blocks, hero, footer). Nothing is baked into rows at write time.
+- The one exception is invoicing: when an invoice is **issued**, its number, date, total and the full document JSON (line items, seller name/address, KvK, BTW, logo) are frozen into a snapshot in `invoice_documents`. Later changes to contact/branding/terms affect **drafts and newly issued invoices only** — an already-issued invoice keeps exactly what it was issued with (that is what scripts/test-invoice-snapshot.mjs guards). Rule of thumb: set your business details *before* issuing documents, not after.
+
+### Module toggles (issue #23 §4 — planned contract, not yet wired)
+
+Optional features are intended to be switched off via a `modules_disabled` settings key holding a comma-separated list of module names, consumed by `isModuleDisabled()` in lib/modules.ts. **No consumer exists as of this commit** — today every route renders regardless. When it lands, disabling a module will only affect navigation and page visibility, never existing records or data.
+
+
 ## Troubleshooting — exact symptom → exact fix
 
 | What you see | What it means / what to do |
@@ -102,7 +135,7 @@ Generate `SESSION_SECRET` with: `node -e "console.log(require('crypto').randomBy
 | `npm install` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Your Node is newer than the prebuilt binaries (v25/v26 have none yet). Install Node v22 or v24 LTS, or run `npm rebuild better-sqlite3` (needs build tools; see DEPLOY.md troubleshooting). |
 | Login doesn't work | Typo check: username is `eigenaar` (all lowercase), password is `demo1234`. Passwords are case-sensitive. If you never ran Step 5, run it now. |
 | Forgot the owner password | Run `node scripts/setpassword.mjs eigenaar 'new-password'` to reset it immediately without losing any data. (If you want a completely fresh demo database instead: stop the site, delete `data/motoschurink.db*`, and run `npm run seed` again.) |
-| Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs all 8 live-server regression scripts). |
+| Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs the full regression suite under `scripts/`). |
 | The site won't start after editing code | Run `npm run build` again — Next.js caches builds. If something is weird, delete the `.next` folder and build once more. |
 | Make-up / anything else you see that isn't in this table | Write down the full error text, ask mwbreur (or paste it into ChatGPT) — don't guess and don't run random Fix-It commands from blogs. |
 

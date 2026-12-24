@@ -1,6 +1,7 @@
 import { BLOCK_KINDS, listAllBlocks } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { addBlockAction, editBlockAction, removeBlockAction, toggleBlockAction } from "./actions";
+import { Badge, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic"; // blocks must appear/hide immediately after admin edits
 
@@ -55,14 +56,14 @@ export default function BlokkenAdminPage() {
 
       {/* existing blocks */}
       {blocks.length === 0 ? (
-        <p className="text-body text-sm border border-edge rounded-xl p-6 text-center">Nog geen blokken aangemaakt.</p>
+        <EmptyState title="Nog geen blokken aangemaakt" hint="Gebruik het formulier hierboven om het eerste homepage-blok aan te maken." />
       ) : (
         <div className="space-y-3">
           {blocks.map((b) => (
             <div key={b.id} className={`rounded-xl border p-4 flex gap-4 items-start ${b.featured ? "border-volt/50 bg-volt/5" : "border-edge bg-panel"}`}>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-semibold tracking-wide uppercase text-volt border border-volt/30 rounded px-1.5 py-0.5">{b.kind}</span>
+                  <Badge tone="info" className="text-[10px] uppercase tracking-wide">{b.kind}</Badge>
                   {b.featured ? <span className="text-[10px] text-volt">★ uitgelicht</span> : null}
                   {!b.enabled ? <span className="text-[10px] text-body/60">verborgen</span> : null}
                   <span className="text-[10px] text-body/60">sort: {b.sort}</span>

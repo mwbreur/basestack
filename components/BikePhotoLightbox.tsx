@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 
 export interface LightboxPhoto { id: number; url: string }
 
@@ -49,8 +50,7 @@ export function BikePhotoLightbox({ photos, label }: { photos: LightboxPhoto[]; 
           <button key={p.id} type="button" onClick={() => setActive(i)}
             aria-label={`Bekijk ${label} — foto ${i + 1} van ${photos.length}`}
             className="block rounded-xl overflow-hidden border border-edge hover:border-volt/60 transition-colors cursor-zoom-in">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.url} alt={`${label} — foto ${i + 1}`} loading={i === 0 ? "eager" : "lazy"}
+            <Image src={p.url} alt={`${label} — foto ${i + 1}`} loading={i === 0 ? "eager" : "lazy"} sizes="(max-width: 640px) 50vw, 33vw"
               className="w-full aspect-[4/3] object-cover bg-panel hover:opacity-90 transition-opacity" />
           </button>
         ))}
@@ -73,8 +73,7 @@ export function BikePhotoLightbox({ photos, label }: { photos: LightboxPhoto[]; 
               touchX.current = null;
               if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
             }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photos[active].url} alt={`${label} — foto ${active + 1}`}
+            <Image src={photos[active].url} alt={`${label} — foto ${active + 1}`} sizes="(max-width: 768px) 100vw, 85vw"
               className="max-h-[78vh] max-w-full object-contain rounded-xl bg-panel shadow-2xl select-none" />
 
             {photos.length > 1 && (

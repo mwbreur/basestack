@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import Link from "next/link";
 import { site } from "@/lib/site";
 import { currencyCode } from "@/lib/format";
 import { getSetting } from "@/lib/db";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
+import { isModuleDisabled } from "@/lib/modules";
 import {
   saveAnnouncementAction,
   saveBrandingAction,
@@ -17,19 +19,26 @@ import {
   uploadLogoAction,
   savePresentationAction,
   saveCurrencyAction,
+  saveBusinessDefaultsAction,
+  saveModulesAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
 
-const input =
-  "w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none";
-const label = "text-xs uppercase tracking-wider text-body mb-1 block";
-const btn =
-  "px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors";
-const fileBtn =
-  "text-sm text-body file:mr-3 file:rounded-lg file:border-0 file:bg-volt/15 file:px-3 file:py-2 file:text-volt hover:file:bg-volt/25";
+import { inputCls as input, labelCls as label, btnCls, fileBtnCls } from "@/lib/ui";
+import { Button } from "@/components/ui";
+import { ThemePresets } from "@/components/ThemePresets";
 
-function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Card({ title, hint, children, collapsible }: { title: string; hint?: string; children: React.ReactNode; collapsible?: boolean }) {
+  // Issue #24 §4 (progressive disclosure): non-essential groups collapse behind a
+  // <details><summary> so required settings (contact, site identity) stay visible.
+  if (collapsible) return (
+    <details className="rounded-2xl border border-edge bg-panel/40 p-5 space-y-3">
+      <summary className="cursor-pointer font-display font-semibold text-white hover:text-volt transition-colors select-none">{title}</summary>
+      {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
+      {children}
+    </details>
+  );
   return (
     <section className="rounded-2xl border border-edge bg-panel/40 p-5 space-y-3">
       <div>
@@ -92,6 +101,10 @@ export default function WebsiteSettingsPage() {
             <input name="address_city" defaultValue={site.address.city} placeholder="Enschede" className={input} />
           </div>
           <div>
+            <label className={label}>Land</label>
+            <input name="address_country" defaultValue={site.address.country} placeholder="Nederland" className={input} />
+          </div>
+          <div>
             <label className={label}>KvK-nummer</label>
             <input name="kvk_number" defaultValue={site.kvk.startsWith("KvK ") ? site.kvk.slice(4) : site.kvk} placeholder="82345678" className={input} />
           </div>
@@ -100,13 +113,34 @@ export default function WebsiteSettingsPage() {
             <input name="btw_id" defaultValue={site.btw.startsWith("BTW ") ? site.btw.slice(4) : site.btw} placeholder="NL123456789B01" className={input} />
           </div>
           <div className="sm:col-span-2">
-            <button className={btn}>Opslaan</button>
+            <Button>Opslaan</Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── business profile (issue #23 §1: tagline/city/owner had no UI until now) ── */}
+      <Card title="Bedrijfsprofiel" hint="Korte teksten over uw bedrijf — gebruikt in de footer en metadata van de openbare site.">
+        <form action={saveContactAction} className="grid sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
+            <label className={label}>Tagline / ondertitel</label>
+            <input name="site_tagline" defaultValue={getSetting("site_tagline") ?? ""} placeholder="Motorshop & Workshop" className={input} />
+          </div>
+          <div>
+            <label className={label}>Plaats (tentoonstellocatie)</label>
+            <input name="site_city" defaultValue={getSetting("site_city") ?? ""} placeholder="Enschede" className={input} />
+          </div>
+          <div>
+            <label className={label}>Eigenaar / bedrijfsnaam</label>
+            <input name="site_owner" defaultValue={getSetting("site_owner") ?? ""} placeholder="Voor- en achternaam" className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <Button>Opslaan</Button>
           </div>
         </form>
       </Card>
 
       {/* ── socials ── */}
-      <Card title="Social media" hint="Links shown in the footer — use a full URL including https://">
+      <Card collapsible title="Social media" hint="Links shown in the footer — use a full URL including https://">
         <form action={saveSocialsAction} className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className={label}>Instagram</label>
@@ -125,13 +159,13 @@ export default function WebsiteSettingsPage() {
             <input name="social_youtube" defaultValue={site.socials.youtube} placeholder="https://youtube.com/@…" className={input} />
           </div>
           <div className="sm:col-span-2">
-            <button className={btn}>Opslaan</button>
+            <Button>Opslaan</Button>
           </div>
         </form>
       </Card>
 
       {/* ── announcement strip (issue #38B) ── */}
-      <Card title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
+      <Card collapsible title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
         <form action={saveAnnouncementAction} className="space-y-3">
           <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
             <input type="checkbox" name="announcement_enabled" value="true" defaultChecked={announcementEnabled} className="h-4 w-4 accent-volt" />
@@ -147,13 +181,13 @@ export default function WebsiteSettingsPage() {
             <p className="text-xs text-body/60 mt-1">Alleen http(s)-URL's of relatieve paden — javascript:/data:-links worden geweigerd. Een geldige bestemming maakt het bericht zelf klikbaar.</p>
           </div>
           <div>
-            <button className={btn}>Opslaan</button>
+            <Button>Opslaan</Button>
           </div>
         </form>
       </Card>
 
       {/* ── homepage presentation (issue #36) ── */}
-      <Card title="Homepage presentatie" hint="Bepaalt de headerbalk en de hero. Standaard = hoe de site er nu uitziet; een leeg tekstveld herstelt de standaardwaarde.">
+      <Card collapsible title="Homepage presentatie" hint="Bepaalt de headerbalk en de hero. Standaard = hoe de site er nu uitziet; een leeg tekstveld herstelt de standaardwaarde.">
         <form action={savePresentationAction} className="space-y-4">
           <fieldset>
             <legend className={label}>Headerstijl</legend>
@@ -212,7 +246,7 @@ export default function WebsiteSettingsPage() {
           </div>
           <p className="text-xs text-body/60">Ongeldige of lege bestemmingen vallen terug op de standaard — javascript:/data:-links worden bij het opslaan geweigerd.</p>
           <div>
-            <button className={btn}>Opslaan</button>
+            <Button>Opslaan</Button>
           </div>
         </form>
       </Card>
@@ -223,26 +257,26 @@ export default function WebsiteSettingsPage() {
           <form action={saveBrandingAction} className="space-y-2">
             <label className={label}>Website naam</label>
             <input name="site_name" defaultValue={site.name} className={input} />
-            <button className={btn}>Naam opslaan</button>
+            <Button>Naam opslaan</Button>
           </form>
           <form action={uploadLogoAction} className="space-y-2">
             <label className={label}>Logo (header en voettekst)</label>
-            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
             {logoRel && <img src={mediaUrl(logoRel)} alt="Huidig logo" className="h-10 w-10 rounded-full object-cover border border-edge" />}
-            <button className={btn}>Logo uploaden</button>
+            <Button>Logo uploaden</Button>
           </form>
           <form action={uploadFaviconAction} className="space-y-2">
             <label className={label}>Favicon (browser tab)</label>
-            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
             {faviconRel && <img src={mediaUrl(faviconRel)} alt="Huidig favicon" className="h-10 w-10 rounded-full object-cover border border-edge" />}
-            <button className={btn}>Favicon uploaden</button>
+            <Button>Favicon uploaden</Button>
           </form>
           <div className="space-y-2">
             <form action={uploadBannerAction} className="space-y-2">
               <label className={label}>Bannervermelding (homepage)</label>
-              <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtn} />
+              <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
               {hasCustomBanner && <p className="text-xs text-volt">Aangepaste bannervermelding actief</p>}
-              <button className={btn}>Banner uploaden</button>
+              <Button>Banner uploaden</Button>
             </form>
             {hasCustomBanner ? (
               <form action={resetBannerAction}>
@@ -258,7 +292,7 @@ export default function WebsiteSettingsPage() {
       </Card>
 
       {/* ── colors ── */}
-      <Card title="Websitekleuren" hint="De accentkleur (knoppen, links) en de achtergrondkleuren van de site.">
+      <Card collapsible title="Websitekleuren" hint="De accentkleur (knoppen, links) en de achtergrondkleuren van de site.">
         <form action={saveColorsAction} className="grid sm:grid-cols-2 gap-3">
           {([
             ["theme_volt", "Accentkleur"],
@@ -273,13 +307,17 @@ export default function WebsiteSettingsPage() {
             </div>
           ))}
           <div className="sm:col-span-2">
-            <button className={btn}>Opslaan</button>
+            <Button>Opslaan</Button>
           </div>
         </form>
+        {/* Issue #24 §6: curated accent presets — one-click overrides applied
+            client-side (localStorage + pre-hydration script in app/layout.tsx) so a
+            stored choice never flashes the default palette on reload. */}
+        <ThemePresets />
       </Card>
 
       {/* ── currency (issue #23 slice 1) ── */}
-      <Card title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
+      <Card collapsible title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
         <form action={saveCurrencyAction} className="flex flex-wrap items-end gap-3">
           <div className="min-w-44 flex-1">
             <label className={label}>Valuta</label>
@@ -289,7 +327,72 @@ export default function WebsiteSettingsPage() {
               ))}
             </select>
           </div>
-          <button className={btn}>Opslaan</button>
+          <Button>Opslaan</Button>
+        </form>
+      </Card>
+
+      {/* ── business defaults (issue #23 §1: pre-fill the invoice form on a fresh profile) ── */}
+      <Card collapsible title="Standaardwaarden factuur" hint="Worden als standaardvalues in het factuurformulier op /admin/service geplaatst; laat leeg voor de huidige standaardgedraging.">
+        <form action={saveBusinessDefaultsAction} className="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label className={label}>BTW-tarief (%)</label>
+            <input name="default_vat_rate" type="number" min="0" max="100" step="0.1" defaultValue={getSetting("default_vat_rate") ?? ""} placeholder="21" className={input} />
+          </div>
+          <div>
+            <label className={label}>Factuurnummer-prefix</label>
+            <input name="invoice_number_prefix" maxLength={12} defaultValue={getSetting("invoice_number_prefix") ?? ""} placeholder="F-2026-" className={input} />
+          </div>
+          <div>
+            <label className={label}>Betalingstermen</label>
+            <select name="default_payment_terms" defaultValue={getSetting("default_payment_terms") ?? ""} className={input}>
+              <option value="">— geen standaard —</option>
+              <option value="14">14 dagen</option>
+              <option value="30">30 dagen</option>
+              <option value="60">60 dagen</option>
+            </select>
+          </div>
+          <div className="sm:col-span-3">
+            <Button>Opslaan</Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── first-run setup wizard (issue #23 §1) ── */}
+      <Card title="Installatiewizard" hint="Doorloop in vijf stappen de basisgegevens van uw bedrijf — later altijd te wijzigen via deze pagina.">
+        {(() => {
+          const done = (getSetting("setup_completed") ?? "").trim() !== "";
+          return done ? (
+            <p className="text-xs text-body/60">Setup is al afgerond — u kunt hieronder blijven aanpassen.</p>
+          ) : (
+            <Link href="/admin/setup" className={`${btnCls} inline-block`}>Run setup wizard</Link>
+          );
+        })()}
+      </Card>
+
+      {/* ── module toggles (issue #23 §1) ── */}
+      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan.">
+        <form action={saveModulesAction} className="space-y-3">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="inkoop" value="true" defaultChecked={isModuleDisabled("inkoop")} className="h-4 w-4 accent-volt" />
+              Inkoopformulier (verkoopmodaliteit)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="nieuws" value="true" defaultChecked={isModuleDisabled("nieuws")} className="h-4 w-4 accent-volt" />
+              Nieuwsfeed op de homepage
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="blocks" value="true" defaultChecked={isModuleDisabled("blocks")} className="h-4 w-4 accent-volt" />
+              Homepage-blokken
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="announcement" value="true" defaultChecked={isModuleDisabled("announcement")} className="h-4 w-4 accent-volt" />
+              Aankondigingsbalk
+            </label>
+          </div>
+          <div className="sm:col-span-2">
+            <Button>Opslaan</Button>
+          </div>
         </form>
       </Card>
     </div>

@@ -166,7 +166,7 @@ Every push and pull request to `main` runs `.github/workflows/ci.yml`: type-chec
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm test             # typecheck + build + all 8 regression scripts
+npm test             # typecheck + build + full regression suite (scripts/test-*.mjs)
 ```
 
 <details>

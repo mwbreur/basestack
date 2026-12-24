@@ -3,6 +3,7 @@ import {bounds} from "@/lib/slots.mjs"
 import type { Metadata } from "next";
 import { site, waLink } from "@/lib/site";
 import { getHours } from "@/lib/hours";
+import { getSetting } from "@/lib/db";
 import { AppointmentForm } from "@/components/AppointmentForm";
 import { getPublicLang, t } from "@/lib/public-i18n";
 
@@ -12,11 +13,17 @@ export default async function ContactPage() {
   const lang = await getPublicLang();
   const config = schedule();
   const hours = getHours(); // same source as /admin/uren (settings table via lib/hours)
-  // computed per request — module-level constants would snapshot site.* at server start and ignore settings changes
+  // Issue #24 §5: contact placeholders — a card only renders once the owner has configured the
+  // underlying setting (same raw-read pattern as FloatingWhatsApp, which hides itself on the
+  // placeholder number). Raw settings, not the lib/site fallbacks: unconfigured means hidden.
+  const phone = (getSetting("contact_phone") ?? "").trim();
+  const waDigits = site.whatsapp.replace(/\D/g, ""); // same validity rule as FloatingWhatsApp (8–15 digits)
   const addressDisplay = `${site.address.street}, ${site.address.zip} ${site.address.city} (${site.address.country})`;
   const CONTACT_CARDS = [
-    { label: t(lang, "contact.cardPhone"), value: site.phone, href: `tel:${site.phone.replace(/\s/g, "")}` },
-    { label: t(lang, "contact.cardWhatsapp"), value: t(lang, "contact.cardWhatsappValue"), href: waLink(t(lang, "contact.whatsappDefault")) },
+    ...(phone ? [{ label: t(lang, "contact.cardPhone"), value: phone, href: `tel:${phone.replace(/\s/g, "")}` }] : []),
+    ...(waDigits.length >= 8 && waDigits.length <= 15
+      ? [{ label: t(lang, "contact.cardWhatsapp"), value: t(lang, "contact.cardWhatsappValue"), href: waLink(t(lang, "contact.whatsappDefault")) }]
+      : []),
     { label: t(lang, "contact.cardEmail"), value: site.email, href: `mailto:${site.email}` },
     { label: t(lang, "contact.cardAddress"), value: addressDisplay, href: `https://maps.google.com/?q=${encodeURIComponent(addressDisplay)}` },
   ];
@@ -24,8 +31,11 @@ export default async function ContactPage() {
     <section className="mx-auto max-w-5xl px-4 py-10">
       <h1 className="font-display text-3xl md:text-4xl font-bold mb-2">{t(lang, "contact.titlePre")} <span className="text-volt">{t(lang, "contact.titleAccent")}</span></h1>
       <p className="text-body mb-8 max-w-2xl">
-        {t(lang, "contact.intro")}{" "}
-        <a className="text-volt hover:underline whitespace-nowrap" href={waLink(t(lang, "contact.whatsappDefault"))}>{site.phone} →</a>
+        {t(lang, "contact.intro")}{""}
+        {/* Issue #24 §5: the quick-contact chip only appears once real contact info is configured */}
+        {phone && waDigits.length >= 8 && waDigits.length <= 15 && (
+          <a className="text-volt hover:underline whitespace-nowrap" href={waLink(t(lang, "contact.whatsappDefault"))}>{site.phone} →</a>
+        )}
       </p>
 
       <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">

@@ -5,6 +5,8 @@ import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
 import { absPath } from "@/lib/absPath";
+import { ActionForm } from "@/components/ActionForm";
+import { Button } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Motor bewerken — admin" };
 
@@ -23,7 +25,7 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="font-display text-2xl font-bold">{bike.make} {bike.model} · {bike.year}</h1>
 
-      <form action={saveBikeAction as never} className="space-y-4">
+      <ActionForm action={saveBikeAction} className="space-y-4">
         <input type="hidden" name="id" value={bike.id} />
 
         <div className="grid grid-cols-2 gap-3">
@@ -83,13 +85,10 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
         </label>
 
         <div className="flex gap-2 pt-2">
-          <button type="submit"
-            className="px-5 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold transition-colors glow-volt">
-            Bewaar wijzigingen
-          </button>
+          <Button type="submit">Bewaar wijzigingen</Button>
           <a href={absPath("/admin/bikes")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Terug</a>
         </div>
-      </form>
+      </ActionForm>
 
       {/* photos admin */}
       <details className="pt-2" open>

@@ -6,9 +6,12 @@ import { getHours, getSchedule } from "@/lib/hours";
 import { t, type PublicLang } from "@/lib/public-i18n";
 
 /** Public-site footer: nav, contact, legal links. Server component. */
-export async function Footer({ lang }: { lang: PublicLang }) {
+export async function Footer({ lang, disabledModules }: { lang: PublicLang; disabledModules?: readonly string[] }) {
   const hours = getHours();       // per-day rows, admin-editable via /admin/uren
   const schedule = getSchedule(); // parsed open/close pairs for the live pill
+  /** Issue #24 §5: entries whose admin module is off are hidden from the footer, not removed —
+   *  /inkoop (and the other routes) keep working for direct visitors. */
+  const linkVisible = (mod?: string) => !mod || !(disabledModules ?? []).includes(mod);
   return (
     <footer className="border-t border-edge bg-panel/40 mt-16">
       <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 md:grid-cols-3 text-sm">
@@ -36,7 +39,9 @@ export async function Footer({ lang }: { lang: PublicLang }) {
           <div className="font-display font-bold text-white mb-2">{t(lang, "footer.nav")}</div>
           <div className="grid grid-cols-2 gap-1 text-body">
             <Link className="hover:text-volt" href="/motoren">{t(lang, "footer.bikes")}</Link>
-            <Link className="hover:text-volt" href="/inkoop">{t(lang, "footer.buy")}</Link>
+            {linkVisible("inkoop") && (
+              <Link className="hover:text-volt" href="/inkoop">{t(lang, "footer.buy")}</Link>
+            )}
             <Link className="hover:text-volt" href="/onderhoud">{t(lang, "footer.service")}</Link>
             <Link className="hover:text-volt" href="/over">{t(lang, "footer.about", { site: site.name })}</Link>
             <Link className="hover:text-volt" href="/contact">{t(lang, "footer.contact")}</Link>

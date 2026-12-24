@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { getUser, getAdminLang } from "@/lib/db";
@@ -6,6 +5,7 @@ import { hasPerm, type Area } from "@/lib/permissions";
 import { t } from "@/lib/admin-i18n";
 import { setAdminLangAction } from "./shell-actions";
 import AdminLangSelect from "@/components/AdminLangSelect";
+import AdminNavLink from "@/components/AdminNavLink"; // Issue #24 §2: active-state admin nav links
 import { absPath } from "@/lib/absPath";
 import { logoutAction } from "@/app/admin/(auth)/login/actions";
 
@@ -25,6 +25,9 @@ const NAV: [string, string, Area | null][] = [
   ["/admin/settings", "nav.settings", "settings"],
   ["/admin/users", "nav.users", "users"],
 ];
+
+// Issue #24 §2: less-used sections collapse into a "Meer" dropdown on the mobile pill bar.
+const MEER = ["/admin/nieuws", "/admin/voorwaarden", "/admin/users"];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
@@ -46,7 +49,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="hidden md:flex w-56 shrink-0 flex-col border-r border-edge bg-ink/95 p-4 gap-1">
         <div className="font-display font-black text-lg mb-4 px-2">Moto<span className="text-volt">Schurink</span></div>
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1">{nav.map(([href, key]) => (
-          <Link key={href} href={href} className="px-3 py-2 rounded-lg text-sm text-body hover:bg-panel hover:text-white transition-colors">{t(liveLang, key)}</Link>
+          <AdminNavLink key={href} href={href} className="px-3 py-2 rounded-lg text-sm text-body hover:bg-panel hover:text-white transition-colors">{t(liveLang, key)}</AdminNavLink>
         ))}</div>
         <div className="mt-auto pt-4 border-t border-edge">
           <div className="px-3 pb-2 text-xs text-body truncate">{user.username} · {liveRole}</div>
@@ -67,11 +70,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <button type="submit" className="text-sm text-red-300 px-3 py-1.5 rounded-lg border border-edge">Uitloggen</button>
           </form>
         </header>
-        {/* mobile nav pills */}
+        {/* mobile nav pills — Issue #24 §2: direct shortcuts for frequent areas, "Meer" for the rest */}
         <nav className="md:hidden flex gap-1 overflow-x-auto px-2 py-2 border-b border-edge text-sm">
-          {nav.map(([href, key]) => (
-            <Link key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{t(liveLang, key)}</Link>
+          {nav.filter(([href]) => !MEER.includes(href)).map(([href, key]) => (
+            <AdminNavLink key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{t(liveLang, key)}</AdminNavLink>
           ))}
+          <details className="shrink-0 relative">
+            <summary className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap cursor-pointer list-none">Meer</summary>
+            <div className="absolute right-0 top-full z-20 mt-1 flex min-w-44 flex-col gap-1 rounded-xl border border-edge bg-panel p-2 shadow-xl">
+              {nav.filter(([href]) => MEER.includes(href)).map(([href, key]) => (
+                <AdminNavLink key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{t(liveLang, key)}</AdminNavLink>
+              ))}
+            </div>
+          </details>
         </nav>
         <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8 max-w-5xl mx-auto w-full">{children}</main>
       </div>

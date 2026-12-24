@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 
 /** Swipeable photo gallery (scroll-snap + dots). Client component; photos are media-route URLs. */
 export function Gallery({ slides }: { slides: string[] }) {
@@ -28,7 +29,7 @@ export function Gallery({ slides }: { slides: string[] }) {
         }}
       >
         {slides.map((src, i) => (
-          <img key={i} src={src} alt={`Foto ${i + 1}`} loading={i === 0 ? "eager" : "lazy"}
+          <Image key={i} src={src} alt={`Foto ${i + 1}`} loading={i === 0 ? "eager" : "lazy"} sizes="100vw"
             className="w-full flex-shrink-0 snap-center aspect-[4/3] object-cover bg-panel" />
         ))}
       </div>

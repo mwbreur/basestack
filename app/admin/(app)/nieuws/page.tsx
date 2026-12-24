@@ -1,6 +1,7 @@
 import { listNieuws, getTranslation, hasTranslation } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { addNieuwsPost, editNieuwsPost, removeNieuwsPost } from "./actions";
+import { EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic"; // posts must appear immediately after admin edits
 
@@ -33,7 +34,7 @@ export default function NieuwsAdminPage() {
 
       {/* existing posts */}
       {posts.length === 0 ? (
-        <p className="text-body text-sm border border-edge rounded-xl p-6 text-center">Nog geen berichten geplaatst.</p>
+        <EmptyState title="Nog geen berichten geplaatst" hint="Gebruik het formulier hierboven om je eerste nieuwsbericht te plaatsen." />
       ) : (
         <div className="space-y-3">
           {posts.map((p) => (

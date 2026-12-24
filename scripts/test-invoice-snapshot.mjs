@@ -167,8 +167,11 @@ try {
   const original = read(job);
   assert.equal(original.delivery_text, "December");
   assert.equal(original.gross_cents, 1271);
+  // Strip script elements rather than cutting at the first one: Next.js emits
+  // inline hydration/preset scripts right after <body> (issue #24 theme boot),
+  // so "everything before the first <script" no longer contains the page content.
   const print = async () =>
-    (await get("/factuur")).split("<body")[1].split("<script")[0];
+    (await get("/factuur")).split("<body")[1].replace(/<script\b[\s\S]*?(?:<\/script>|\/>)/g, "");
   const before = await print();
   assert.ok(before.includes("UpdatedLabor") && before.includes("12,71"));
   edit.run("ChangedAgain", job);

@@ -81,4 +81,49 @@ assert.ok(ratio(volt, ink) >= 3.0, `volt accent on ink ≥ 3.0 (got ${ratio(volt
 assert.ok(ratio(body, panel) >= 4.5, `body text on panel ≥ 4.5 (got ${ratio(body, panel).toFixed(2)})`);
 ok("WCAG contrast: body-on-ink, white-on-volt, volt-on-ink, body-on-panel all pass");
 
-console.log(`design-tokens: ${checks}/4 check groups passed`);
+// ── 5. Component primitives exist and are the single source (issue #24 §1) ──
+const uiComp = fs.readFileSync(path.join(root, "components", "ui.tsx"), "utf8");
+for (const name of ["Button", "Badge", "Dialog", "EmptyState", "Alert", "PageHeader"]) {
+  assert.match(uiComp, new RegExp(`export function ${name}\\b`), `components/ui.tsx exports ${name}`);
+}
+ok("components/ui.tsx exports all six primitives");
+
+// ── 6. Inline-literal drift scan with a self-enforcing PENDING list ─────────
+// Files below may still hold pre-migration inline class literals; each one
+// MUST be removed from this list in the same change that migrates it (the
+// assertion below fails if a pending file no longer contains an escape, or
+// if a non-pending file grows one). This makes migration progress monotonic.
+// §1 migration (2026-12-24) covered the 7 admin pages that re-declared drifted
+// copies of the primitives. The files below still hold pre-migration inline
+// literals (some intentional visual variants, e.g. translucent bg-panel/60 on
+// the login card). Each entry re-allows exactly one legacy escape; the scan
+// fails if a pending file stops containing one, so the list can only shrink —
+// progress is enforced, not optional. Remove a file from this list in the same
+// change that migrates it to @/lib/ui / @/components/ui imports.
+const PENDING = [
+  "app/admin/(app)/settings/page.tsx",       // local Card variant (bg-panel/40)
+  "app/admin/(app)/setup/page.tsx",          // first-run wizard, pre-migration literals
+  "app/admin/(app)/users/page.tsx",          // table wrapper literal
+  "app/admin/(app)/voorwaarden/page.tsx",    // public terms page, pre-migration
+  "components/AppointmentForm.tsx",          // public booking form, pre-migration
+  "components/InkoopForm.tsx",               // purchase form, pre-migration (×3 inputs)
+  "components/LoginForm.tsx",                // login card + inputs (bg-panel/60 variant)
+  "components/PasskeyEnroll.tsx",            // passkey enroll card, pre-migration
+];
+const ESCAPE = /w-full rounded-xl bg-panel|rounded-2xl border border-edge|const (input|label|btn|field|fileBtn)\s*=\s*["`]/;
+for (const rel of PENDING) {
+  const src = fs.readFileSync(path.join(root, rel), "utf8");
+  assert.match(src, ESCAPE, `${rel} is still pending migration — remove it from the PENDING list once migrated`);
+}
+const literals = [];
+for (const f of walk(path.join(root, "app")).concat(walk(path.join(root, "components")))) {
+  const rel = path.relative(root, f);
+  if (rel === "components\\ui.tsx" || rel === "components/ui.tsx") continue; // the primitives module itself
+  if (PENDING.includes(rel)) continue;
+  const src = fs.readFileSync(f, "utf8");
+  if (ESCAPE.test(src)) literals.push(rel);
+}
+assert.deepEqual(literals, [], "no file outside the primitives module or PENDING list holds inline class literals");
+ok(`inline-literal drift scan clean (${PENDING.length} files pending migration)`);
+
+console.log(`design-tokens: ${checks}/6 check groups passed`);

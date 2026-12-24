@@ -3,6 +3,8 @@ import { activeCategories, allCategoryFields } from "@/lib/db";
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { saveBikeAction } from "../actions";
 import { absPath } from "@/lib/absPath";
+import { ActionForm } from "@/components/ActionForm";
+import { Button } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Nieuwe motor — admin" };
 
@@ -13,7 +15,7 @@ export default function NewBikePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="font-display text-2xl font-bold">Nieuwe motor</h1>
 
-      <form action={saveBikeAction as never} className="space-y-4">
+      <ActionForm action={saveBikeAction} className="space-y-4">
         <input type="hidden" name="id" value="" />
 
         <div className="grid grid-cols-2 gap-3">
@@ -71,13 +73,10 @@ export default function NewBikePage() {
         </label>
 
         <div className="flex gap-3">
-          <button type="submit"
-            className="px-5 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold transition-colors glow-volt">
-            Opslaan
-          </button>
+          <Button type="submit">Opslaan</Button>
           <a href={absPath("/admin/bikes")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">Annuleer</a>
         </div>
-      </form>
+      </ActionForm>
 
       <p className="text-xs text-body/60">* Verplichte velden. Foto&apos;s kunnen direct bij het aanmaken worden toegevoegd (max 6).</p>
     </div>

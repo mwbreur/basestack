@@ -6,6 +6,8 @@ import { fmtPrice } from "@/lib/format";
 import { saveBikeAction, setPriceAction, setBikeStatusAction, deleteBikeAction, toggleBikeHiddenAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PhotoManager } from "@/components/PhotoManager";
+import { Badge, EmptyState } from "@/components/ui";
+import { cardCls } from "@/lib/ui";
 
 function statusCls(current: string, s: "available" | "reserved" | "sold"): string {
   const base = "px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors";
@@ -18,14 +20,35 @@ function statusCls(current: string, s: "available" | "reserved" | "sold"): strin
 
 export const metadata: Metadata = { title: "Motoren — admin" };
 
-export default async function AdminBikesPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
-  const { deleted } = await searchParams;
-  const bikes = listBikes();
+export default async function AdminBikesPage({ searchParams }: { searchParams: Promise<{ deleted?: string; q?: string; page?: string }> }) {
+  const query = await searchParams;
+  const deleted = query.deleted;
+  const q = (query.q ?? "").trim();
+  const rawPage = Number.parseInt(query.page ?? "1", 10);
+  const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  // Issue #24 §3: server-side search + pagination (crm/page.tsx pattern — the page stays a server component).
+  const all = listBikes();
+  const visible = q
+    ? all.filter((b) => `${b.make} ${b.model} ${b.year}`.toLowerCase().includes(q.toLowerCase()))
+    : all;
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const shown = visible.slice((page - 1) * pageSize, page * pageSize);
+  const filterActive = Boolean(q || query.page);
+  const pageHref = (p: number) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (p > 1) sp.set("page", String(p));
+    const qs = sp.toString();
+    return `/admin/bikes${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl md:text-3xl font-bold">Voorraad — {bikes.length} motor(en)</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-bold">Voorraad — {all.length} motor(en)</h1>
         <Link href="/admin/bikes/new"
           className="px-4 py-2.5 rounded-xl bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors glow-volt">
           + Artikel toevoegen
@@ -34,20 +57,29 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
 
       {deleted && <p className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-4 py-2">Verwijderd.</p>}
 
-      {bikes.length === 0 ? (
-        <p className="text-body border border-dashed border-edge rounded-xl p-8 text-center">
-          Nog geen motoren.{" "}
-          <Link href="/admin/bikes/new" className="text-volt hover:underline">Eerste motor toevoegen →</Link>
-        </p>
+      {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
+      <form method="GET" className="flex flex-wrap gap-3 items-end">
+        <input name="q" defaultValue={q} placeholder="Zoek merk / model / jaar…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
+        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        {filterActive && <a href="/admin/bikes" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</a>}
+      </form>
+      {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} motoren</p>}
+
+      {visible.length === 0 ? (
+        all.length === 0 ? (
+          <EmptyState title="Nog geen motoren" hint="Voeg je eerste motor toe — die verschijnt direct in de voorraad hieronder." action={<Link href="/admin/bikes/new" className="text-volt hover:underline">Eerste motor toevoegen →</Link>} />
+        ) : (
+          <EmptyState title={`Geen motoren voor “${q}”`} hint="Pas de zoekterm aan of herstel het filter via de link hierboven." />
+        )
       ) : (
         <ul className="space-y-3">
-          {bikes.map((b) => {
+          {shown.map((b) => {
             const photos = bikePhotos(b.id);
             const mainPhoto = photos[0];
             // Issue #42: translation status — EN ✓ when an English description override exists.
             const en = hasTranslation("bikes", b.id, "description", "en");
             return (
-              <li key={b.id} className="rounded-2xl border border-edge bg-panel/60 p-4 space-y-3">
+              <li key={b.id} className={cardCls}>
                 <div className="flex flex-wrap items-center gap-3">
                   {/* thumbnail */}
                   {mainPhoto ? (
@@ -61,7 +93,7 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
                     <div className="font-display font-semibold text-lg leading-tight">
                       {b.make} {b.model} · <span className="text-body/80">{b.year}</span>
                       {Boolean(b.hidden) && (
-                        <span className="ml-2 align-middle rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">verborgen</span>
+                        <Badge tone="warn" className="ml-2 align-middle text-[10px] uppercase tracking-wide">verborgen</Badge>
                       )}
                     </div>
                     <div className="text-sm text-body">
@@ -121,6 +153,13 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
             );
           })}
         </ul>
+      )}
+      {totalPages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label="Paginatie">
+          {page > 1 ? <a href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</a> : null}
+          <span className="text-body">Pagina {page} / {totalPages}</span>
+          {page < totalPages ? <a href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</a> : null}
+        </nav>
       )}
     </div>
   );

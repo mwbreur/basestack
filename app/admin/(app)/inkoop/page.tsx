@@ -4,39 +4,71 @@ import { mediaUrl } from "@/lib/urls";
 import { setInkoopStatusAction, deleteInkoopAction, updateInkoopContactAction, addRequestPhotosAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EntryCustomerInfo, EntryNotes } from "@/components/EntryCrm";
+import { Badge, EmptyState } from "@/components/ui";
+import { cardCls } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Inkoop inbox — admin" };
 
 const STATUS_LABEL: Record<string, string> = {
   nieuw: "nieuw", beoordeeld: "beoordeeld", geaccepteerd: "geaccepteerd", afgekeurd: "afgekeurd",
 };
-const STATUS_COLOR: Record<string, string> = {
-  nieuw: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  beoordeeld: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  geaccepteerd: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  afgekeurd: "bg-red-500/15 text-red-300 border-red-500/30",
+/** Issue #24 §3: status → Badge tone map (rendered through the shared Badge primitive). */
+const STATUS_TONE: Record<string, "info" | "warn" | "ok" | "danger"> = {
+  nieuw: "info", beoordeeld: "warn", geaccepteerd: "ok", afgekeurd: "danger",
 };
 
-export default async function InkoopInboxPage() {
-  const requests = listInkoop();
+export default async function InkoopInboxPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const query = await searchParams;
+  const q = (query.q ?? "").trim();
+  const rawPage = Number.parseInt(query.page ?? "1", 10);
+  const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  // Issue #24 §3: server-side search + pagination (crm/page.tsx pattern — the page stays a server component).
+  const all = listInkoop();
+  const visible = q
+    ? all.filter((r) => `${r.name} ${r.kenteken}`.toLowerCase().includes(q.toLowerCase()))
+    : all;
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const shown = visible.slice((page - 1) * pageSize, page * pageSize);
+  const filterActive = Boolean(q || query.page);
+  const pageHref = (p: number) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (p > 1) sp.set("page", String(p));
+    const qs = sp.toString();
+    return `/admin/inkoop${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <div className="space-y-6">
       <h1 className="font-display text-2xl md:text-3xl font-bold">Inkoop inbox
-        <span className="text-body text-base font-normal ms-3">({requests.length} verzoeken)</span>
+        <span className="text-body text-base font-normal ms-3">({all.length} verzoeken)</span>
       </h1>
 
-      {requests.length === 0 && (
-        <p className="border border-dashed border-edge rounded-xl p-8 text-center text-body">
-          Nog geen inkoop aanvragen. Het formulier op de publieke site staat klaar — zodra iemand een motor invoert verschijnt hij hier.
-        </p>
+      {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
+      <form method="GET" className="flex flex-wrap gap-3 items-end">
+        <input name="q" defaultValue={q} placeholder="Zoek naam / kenteken…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
+        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        {filterActive && <a href="/admin/inkoop" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</a>}
+      </form>
+      {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} aanvragen</p>}
+
+      {visible.length === 0 && (
+        <EmptyState
+          title={all.length === 0 ? "Nog geen inkoop aanvragen" : `Geen aanvragen voor “${q}”`}
+          hint={all.length === 0
+            ? "Het formulier op de publieke site staat klaar — zodra iemand een motor invoert verschijnt hij hier."
+            : "Pas de zoekterm aan of herstel het filter via de link hierboven."}
+        />
       )}
 
       <ul className="space-y-4">
-        {requests.map((r) => {
+        {shown.map((r) => {
           const photos = inkoopPhotos(r.id);
           return (
-            <li key={r.id} className="rounded-2xl border border-edge bg-panel/60 p-4 space-y-3">
+            <li key={r.id} className={cardCls}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="font-display font-semibold text-lg">{r.name}
@@ -48,9 +80,7 @@ export default async function InkoopInboxPage() {
                   {r.notes && <p className="text-sm text-body mt-1 max-w-prose whitespace-pre-wrap">{r.notes}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${STATUS_COLOR[r.status] ?? STATUS_COLOR.nieuw}`}>
-                    {STATUS_LABEL[r.status] ?? r.status}
-                  </span>
+                  <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{STATUS_LABEL[r.status] ?? r.status}</Badge>
                   {/* status dropdown — native POST back */}
                   <form action={setInkoopStatusAction as never} className="flex gap-1.5">
                     <input type="hidden" name="id" value={r.id} />
@@ -119,6 +149,13 @@ export default async function InkoopInboxPage() {
           );
         })}
       </ul>
+      {totalPages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label="Paginatie">
+          {page > 1 ? <a href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</a> : null}
+          <span className="text-body">Pagina {page} / {totalPages}</span>
+          {page < totalPages ? <a href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</a> : null}
+        </nav>
+      )}
     </div>
   );
 }

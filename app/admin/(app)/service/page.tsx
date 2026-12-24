@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db, listServiceJobs, listCatalog, listBikes } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
+import { EmptyState } from "@/components/ui";
 import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
 import { fmtAmount } from "@/lib/format";
 
@@ -8,8 +9,29 @@ export const metadata = { title: "Service — admin" };
 
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
-export default async function ServicePage() {
-  const jobs = listServiceJobs();
+export default async function ServicePage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const query = await searchParams;
+  const q = (query.q ?? "").trim();
+  const rawPage = Number.parseInt(query.page ?? "1", 10);
+  const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  // Issue #24 §3: server-side search + pagination (crm/page.tsx pattern — the page stays a server component).
+  const all = listServiceJobs();
+  const visible = q
+    ? all.filter((j) => `${j.customer_name ?? ""} ${j.description}`.toLowerCase().includes(q.toLowerCase()))
+    : all;
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const shown = visible.slice((page - 1) * pageSize, page * pageSize);
+  const filterActive = Boolean(q || query.page);
+  const pageHref = (p: number) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (p > 1) sp.set("page", String(p));
+    const qs = sp.toString();
+    return `/admin/service${qs ? `?${qs}` : ""}`;
+  };
   const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents").pluck().all() as number[]));
   const catalog = listCatalog();
   const bikes = listBikes();
@@ -22,8 +44,16 @@ export default async function ServicePage() {
   return (
     <div className="space-y-6">
       <h1 className="font-display text-2xl md:text-3xl font-bold">Service
-        <span className="text-body text-base font-normal ms-3">({jobs.length} objects)</span>
+        <span className="text-body text-base font-normal ms-3">({all.length} objects)</span>
       </h1>
+
+      {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
+      <form method="GET" className="flex flex-wrap gap-3 items-end">
+        <input name="q" defaultValue={q} placeholder="Zoek klant / omschrijving…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
+        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        {filterActive && <a href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</a>}
+      </form>
+      {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} objecten</p>}
 
       {/* new job */}
       <form action={createServiceJobAction} className="rounded-xl border border-edge bg-panel p-5 space-y-3">
@@ -42,11 +72,15 @@ export default async function ServicePage() {
       </form>
 
       {/* job list */}
-      {jobs.length === 0 ? (
-        <p className="text-body text-sm border border-edge rounded-xl p-6 text-center">Nog geen service objecten.</p>
+      {visible.length === 0 ? (
+        all.length === 0 ? (
+          <EmptyState title="Nog geen service objecten" hint="Maak hieronder het eerste service object aan — het verschijnt direct in de lijst hierboven." />
+        ) : (
+          <EmptyState title={`Geen service objecten voor “${q}”`} hint="Pas de zoekterm aan of herstel het filter via de link hierboven." />
+        )
       ) : (
         <ul className="space-y-2">
-          {jobs.map((j) => (
+          {shown.map((j) => (
             <li key={j.id} className="rounded-xl border border-edge bg-panel/60 p-3 flex flex-wrap items-center gap-3">
               <Link href={`/admin/service/${j.id}`} className="flex-1 min-w-0 hover:bg-panel rounded-lg px-2 py-1 transition-colors">
                 <div className="text-white text-sm font-semibold truncate">
@@ -64,6 +98,13 @@ export default async function ServicePage() {
             </li>
           ))}
         </ul>
+      )}
+      {totalPages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label="Paginatie">
+          {page > 1 ? <a href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</a> : null}
+          <span className="text-body">Pagina {page} / {totalPages}</span>
+          {page < totalPages ? <a href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</a> : null}
+        </nav>
       )}
 
       {/* parts catalog management */}
