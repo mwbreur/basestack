@@ -8,8 +8,7 @@ import { createPackageAction, updatePackageAction, setPackagePublishedAction, ar
 export const metadata: Metadata = { title: "Pakketten — admin" };
 
 const euro = (cents: number) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format((cents ?? 0) / 100);
-const inputCls = "w-full rounded-xl bg-panel border border-edge px-3 py-2 text-white placeholder:text-body/50 focus:border-volt outline-none";
-const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
+import { inputCls, cardCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 /** Issue #26: service package editor. Everything here is data (service_packages table) —
  *  nothing hardcoded; the public onderhoud page renders published entries at request time. */

@@ -6,7 +6,7 @@ import { absPath } from "@/lib/absPath";
 
 export const metadata: Metadata = { title: "Nieuwe motor — admin" };
 
-const inputCls = "w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none";
+import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 export default function NewBikePage() {
   return (

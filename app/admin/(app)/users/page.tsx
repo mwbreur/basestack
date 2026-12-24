@@ -7,9 +7,7 @@ import { createUserAction, setUserRoleAction, deleteAccountAction } from "./acti
 
 export const metadata: Metadata = { title: "Gebruikers — admin" };
 
-const inputCls = "w-full rounded-xl bg-panel border border-edge px-3 py-2 text-white placeholder:text-body/50 focus:border-volt outline-none";
-const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
-const labelCls = "text-xs text-body";
+import { inputCls, cardCls, labelCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 /** Issue #30: staff accounts & roles. Owner-only; every mutation re-checks
  *  permissions server-side (requirePerm) and writes to the audit log. */

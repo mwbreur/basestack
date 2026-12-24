@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 export interface CategoryFieldDef {
   field_key: string; label: string; type: string; required: number; unit: string; options: string; sort_order: number;
@@ -24,7 +25,6 @@ export function BikeCategoryFields(props: {
     return <p className="text-sm text-body/70">Nog geen categorieën — maak eerst een category aan in Beheer → Categorieën.</p>;
   }
 
-  const inputCls = "w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none";
 
   return (
     <div className="space-y-4">

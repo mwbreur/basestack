@@ -8,9 +8,7 @@ import {
 
 export const metadata: Metadata = { title: "Categorieën — admin" };
 
-const inputCls = "w-full rounded-xl bg-panel border border-edge px-3 py-2 text-white placeholder:text-body/50 focus:border-volt outline-none";
-const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
-const labelCls = "text-xs text-body";
+import { inputCls, cardCls, labelCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 /** Issue #27: admin CRUD for vehicle categories + per-category spec-field definitions.
  *  Everything is data (vehicle_categories / bike_category_fields), nothing here is hardcoded —

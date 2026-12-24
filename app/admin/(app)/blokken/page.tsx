@@ -12,7 +12,7 @@ const KIND_LABEL: Record<string, string> = {
   service: "Dienste-highlight",
 };
 
-const inputCls = "w-full rounded-lg bg-ink border border-edge px-3 py-1.5 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none";
+import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 export default function BlokkenAdminPage() {
   const blocks = listAllBlocks();
