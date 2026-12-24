@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues } from "@/lib/db";
+import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation } from "@/lib/db";
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
@@ -71,6 +71,10 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
 
         <label className="text-sm block"><span className="text-body">Beschrijving</span>
           <textarea name="description" rows={4} defaultValue={bike.description} className={inputCls + " resize-y"} />
+        </label>
+
+        <label className="text-sm block"><span className="text-body">Description (EN, optioneel)</span>
+          <textarea name="description_en" rows={2} defaultValue={getTranslation("bikes", bike.id, "description", "en") ?? ""} placeholder="English description — blank clears the override…" className={inputCls + " resize-y"} />
         </label>
 
         <div className="flex gap-2 pt-2">

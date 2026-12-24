@@ -2,29 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { t, type PublicLang } from "@/lib/public-i18n";
+import { LangSwitch } from "@/components/LangSwitch";
 
 const TABS = [
-  { href: "/", label: "Home", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
-  { href: "/motoren", label: "Motoren", icon: "M12 6v6l4 2M12 22a8 8 0 100-16 8 8 0 000 16z" },
-  { href: "/inkoop", label: "Inkoop", icon: "M12 5v14M5 12h14" },
-  { href: "/onderhoud", label: "Service", icon: "M14 7l-6 6a3 3 0 104 4l6-6M13 5l2 2 3-3-2-2z" },
-  { href: "/contact", label: "Contact", icon: "M4 5h16v12H7l-3 3z" },
+  { href: "/", key: "nav.home", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
+  { href: "/motoren", key: "nav.bikes", icon: "M12 6v6l4 2M12 22a8 8 0 100-16 8 8 0 000 16z" },
+  { href: "/inkoop", key: "nav.buy", icon: "M12 5v14M5 12h14" },
+  { href: "/onderhoud", key: "nav.service", icon: "M14 7l-6 6a3 3 0 104 4l6-6M13 5l2 2 3-3-2-2z" },
+  { href: "/contact", key: "nav.contact", icon: "M4 5h16v12H7l-3 3z" },
 ];
 
 /** Fixed bottom tab bar — visible on mobile only (md:hidden). */
-export function MobileTabBar() {
+export function MobileTabBar({ lang }: { lang: PublicLang }) {
   const pathname = usePathname();
   return (
     <nav className="fixed bottom-0 inset-x-0 z-50 md:hidden border-t border-edge bg-ink/95 backdrop-blur border-t-edge">
       <div className="grid grid-cols-5">
-        {TABS.map((t) => {
-          const active = t.href === "/" ? pathname === "/" : pathname?.startsWith(t.href);
+        {TABS.map((tab) => {
+          const active = tab.href === "/" ? pathname === "/" : pathname?.startsWith(tab.href);
           return (
-            <Link key={t.href} href={t.href}
+            <Link key={tab.href} href={tab.href}
               className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium min-h-[56px] justify-center
                 ${active ? "text-volt" : "text-body"}`}>
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
-              {t.label}
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={tab.icon} /></svg>
+              {t(lang, tab.key)}
             </Link>
           );
         })}
@@ -34,7 +36,7 @@ export function MobileTabBar() {
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc }: { phone: string; siteName: string; logoSrc: string | null }) {
+export function TopNav({ phone, siteName, logoSrc, lang }: { phone: string; siteName: string; logoSrc: string | null; lang: PublicLang }) {
   const pathname = usePathname();
   return (
     <header className="sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge">
@@ -44,10 +46,10 @@ export function TopNav({ phone, siteName, logoSrc }: { phone: string; siteName: 
           <img src={logoSrc ?? "/logo.jpeg"} alt="" className="h-11 w-11 rounded-full object-cover" />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
-          {TABS.slice(1).map((t) => (
-            <Link key={t.href} href={t.href}
-              className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(t.href) ? "text-volt" : "text-body hover:text-white"}`}>
-              {t.label}
+          {TABS.slice(1).map((tab) => (
+            <Link key={tab.href} href={tab.href}
+              className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(tab.href) ? "text-volt" : "text-body hover:text-white"}`}>
+              {t(lang, tab.key)}
             </Link>
           ))}
           <a href={`tel:${phone.replace(/\s/g, "")}`}
@@ -55,9 +57,13 @@ export function TopNav({ phone, siteName, logoSrc }: { phone: string; siteName: 
             {phone}
           </a>
         </nav>
-        <Link href="/motoren" className="md:hidden px-3 py-2 text-sm rounded-lg bg-volt text-white glow-volt font-semibold">
-          Motoren
-        </Link>
+        <div className="flex items-center gap-2 md:ml-0 ml-auto">
+          <Link href="/motoren" className="md:hidden px-3 py-2 text-sm rounded-lg bg-volt text-white glow-volt font-semibold">
+            {t(lang, "nav.mobileCta")}
+          </Link>
+          {/* Issue #40: visitor language switcher — reachable on desktop and mobile navigation */}
+          <LangSwitch lang={lang} />
+        </div>
       </div>
     </header>
   );

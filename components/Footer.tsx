@@ -3,9 +3,10 @@ import { site } from "@/lib/site";
 import { OpenStatus } from "@/components/OpenStatus";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { getHours, getSchedule } from "@/lib/hours";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 /** Public-site footer: nav, contact, legal links. Server component. */
-export async function Footer() {
+export async function Footer({ lang }: { lang: PublicLang }) {
   const hours = getHours();       // per-day rows, admin-editable via /admin/uren
   const schedule = getSchedule(); // parsed open/close pairs for the live pill
   return (
@@ -32,17 +33,17 @@ export async function Footer() {
           </div>
         </div>
         <div>
-          <div className="font-display font-bold text-white mb-2">Navigatie</div>
+          <div className="font-display font-bold text-white mb-2">{t(lang, "footer.nav")}</div>
           <div className="grid grid-cols-2 gap-1 text-body">
-            <Link className="hover:text-volt" href="/motoren">Motoren te koop</Link>
-            <Link className="hover:text-volt" href="/inkoop">Inkoop</Link>
-            <Link className="hover:text-volt" href="/onderhoud">Onderhoud</Link>
-            <Link className="hover:text-volt" href="/over">Over Motoschurink</Link>
-            <Link className="hover:text-volt" href="/contact">Contact</Link>
+            <Link className="hover:text-volt" href="/motoren">{t(lang, "footer.bikes")}</Link>
+            <Link className="hover:text-volt" href="/inkoop">{t(lang, "footer.buy")}</Link>
+            <Link className="hover:text-volt" href="/onderhoud">{t(lang, "footer.service")}</Link>
+            <Link className="hover:text-volt" href="/over">{t(lang, "footer.about", { site: site.name })}</Link>
+            <Link className="hover:text-volt" href="/contact">{t(lang, "footer.contact")}</Link>
           </div>
         </div>
         <div>
-          <div className="font-display font-bold text-white mb-2">Openingstijden</div>
+          <div className="font-display font-bold text-white mb-2">{t(lang, "footer.hours")}</div>
           <div className="mb-2"><OpenStatus schedule={schedule} /></div>
           <table className="text-body w-full max-w-56">
             <tbody>
@@ -56,15 +57,15 @@ export async function Footer() {
       </div>
       <div className="mx-auto max-w-6xl px-4 pb-8 -mt-2">
         <div className="rounded-xl border border-edge bg-panel/40 p-4">
-          <div className="font-display font-bold text-white text-sm mb-2">Nieuwsbrief</div>
-          <p className="text-xs text-body mb-2">Ontvang updates over nieuwe motoren in voorraad — spamvrij, uitschrijven kan altijd.</p>
+          <div className="font-display font-bold text-white text-sm mb-2">{t(lang, "footer.newsletter")}</div>
+          <p className="text-xs text-body mb-2">{t(lang, "footer.newsletterBlurb")}</p>
           <NewsletterForm />
         </div>
       </div>
       <div className="border-t border-edge/60 py-4 text-center text-xs text-body/70">
         © {new Date().getFullYear()} {site.name} ·{" "}
-        <Link href="/privacy" className="hover:text-volt">Privacyverklaring</Link> ·{" "}
-        <Link href="/voorwaarden" className="hover:text-volt">Algemene voorwaarden</Link>
+        <Link href="/privacy" className="hover:text-volt">{t(lang, "footer.privacy")}</Link> ·{" "}
+        <Link href="/voorwaarden" className="hover:text-volt">{t(lang, "footer.terms")}</Link>
       </div>
     </footer>
   );

@@ -59,6 +59,9 @@ export default function NewBikePage() {
         <label className="text-sm block"><span className="text-body">Beschrijving</span>
           <textarea name="description" rows={4} placeholder={'bijv. „Instapklare motor met nieuwe banden en geldige APK tot 2027”…'} className={inputCls + " resize-y"} /></label>
 
+        <label className="text-sm block"><span className="text-body">Description (EN, optioneel)</span>
+          <textarea name="description_en" rows={2} placeholder="English description — optional override…" className={inputCls + " resize-y"} /></label>
+
         <BikeCategoryFields categories={activeCategories().map((c) => ({ id: c.id, label: c.label }))}
           fieldsByCategory={Object.fromEntries(activeCategories().map((c) => [String(c.id), allCategoryFields(c.id).filter((f) => f.active).map((f) => ({ field_key: f.field_key, label: f.label, type: f.type, required: f.required, unit: f.unit, options: f.options, sort_order: f.sort_order }))]))} />
 

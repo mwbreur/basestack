@@ -1,4 +1,5 @@
 "use server";
+import { getPublicLang, t } from "@/lib/public-i18n";
 
 import { addInkoop, addRequestPhoto } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
@@ -16,6 +17,7 @@ const MAX_AGGREGATE_BYTES = 48 * 1024 * 1024;
 
 /** Submit a trade-in / purchase request with up to 6 photos. Called from the client InkoopForm. */
 export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
+  const lang = await getPublicLang();
   const name = String(formData.get("name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
@@ -27,13 +29,13 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
 
   // collect ALL validation failures so every problem shows under its own field at once
   const errors: Record<string, string> = {};
-  if (name.length < 2) errors.name = "Vul een naam in.";
-  if (!/^[+\d][\d\s()-]{6,19}$/.test(phone)) errors.phone = "Vul een geldig telefoonnummer in.";
-  if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = "Vul een geldig e-mailadres in.";
-  if (!/^[A-Z0-9]{2}[A-Z0-9]{2,6}$/.test(kenteken.replace(/[^A-Z0-9]/g, ""))) errors.kenteken = "Kenteken lijkt niet geldig (bijv. AB-12-C).";
-  if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) errors.mileage = "Kilometerstand moet een positief getal zijn.";
-  if (!/^\d{4} ?[A-Za-z]{2}$/.test(postcode)) errors.postcode = "Vul een geldige postcode in (bijv. 1234 AB).";
-  if (address.length < 2) errors.address = "Vul een adres in.";
+  if (name.length < 2) errors.name = t(lang, "form.errors.name");
+  if (!/^[+\d][\d\s()-]{6,19}$/.test(phone)) errors.phone = t(lang, "form.errors.phone");
+  if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = t(lang, "form.errors.email");
+  if (!/^[A-Z0-9]{2}[A-Z0-9]{2,6}$/.test(kenteken.replace(/[^A-Z0-9]/g, ""))) errors.kenteken = t(lang, "form.errors.kenteken");
+  if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) errors.mileage = t(lang, "form.errors.mileage");
+  if (!/^\d{4} ?[A-Za-z]{2}$/.test(postcode)) errors.postcode = t(lang, "form.errors.postcode");
+  if (address.length < 2) errors.address = t(lang, "form.errors.address");
   if (Object.keys(errors).length) return { errors };
 
   // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
@@ -55,7 +57,7 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   try {
     reqId = addInkoop({ name, phone, email, kenteken, mileage, notes, address, postcode });
   } catch {
-    return { error: "Er ging iets mis — probeer het opnieuw." };
+    return { error: t(lang, "form.errors.generic") };
   }
 
   let saved = 0;

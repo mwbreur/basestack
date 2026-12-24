@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requirePerm } from "@/lib/auth";
-import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, db } from "@/lib/db";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, db } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 
 export type ActionResult = { ok?: boolean; error?: string };
@@ -60,6 +60,9 @@ export async function saveBikeAction(formData: FormData) {
       category_id: categoryId,
     });
     for (const [key, value] of Object.entries(data)) setBikeFieldValue(bikeId, key, value === "" ? null : value);
+    // Issue #42: optional English description override — blank input clears the override.
+    const descriptionEn = String(formData.get("description_en") ?? "").trim().slice(0, 4000);
+    setTranslation("bikes", bikeId, "description", "en", descriptionEn);
     const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
     for (const file of photoFiles) {
       try {

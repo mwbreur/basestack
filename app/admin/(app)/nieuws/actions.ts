@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addNieuws, deleteNieuws, updateNieuwsPost } from "@/lib/db";
+import { addNieuws, deleteNieuws, updateNieuwsPost, setTranslation } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
 import { requirePerm } from "@/lib/auth";
 
@@ -21,7 +21,10 @@ export async function addNieuwsPost(formData: FormData): Promise<void> {
     } catch { /* keep the post even if the photo fails */ }
   }
 
-  addNieuws(title, body, imagePath);
+  const newId = addNieuws(title, body, imagePath);
+  // Issue #42: optional English overrides (blank clears any override — no-op on fresh posts).
+  setTranslation("nieuws", newId, "title", "en", String(formData.get("title_en") ?? ""));
+  setTranslation("nieuws", newId, "body", "en", String(formData.get("body_en") ?? ""));
   revalidatePath("/");
   revalidatePath("/admin/nieuws");
 }
@@ -54,6 +57,9 @@ export async function editNieuwsPost(formData: FormData): Promise<void> {
   }
 
   updateNieuwsPost(id, title, body, imagePath);
+  // Issue #42: optional English overrides — blank input clears the override.
+  setTranslation("nieuws", id, "title", "en", String(formData.get("title_en") ?? ""));
+  setTranslation("nieuws", id, "body", "en", String(formData.get("body_en") ?? ""));
   revalidatePath("/");
   revalidatePath("/admin/nieuws");
 }

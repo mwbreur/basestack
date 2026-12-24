@@ -6,22 +6,26 @@ import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
+import { getPublicLang } from "@/lib/public-i18n";
 
 // hours + news are edited in admin and must show up immediately — never cache this chrome
 export const dynamic = "force-dynamic";
 
-/** Public-site chrome: desktop top nav, mobile bottom tab bar, footer. */
-export default function PublicLayout({ children }: { children: React.ReactNode }) {
+/** Public-site chrome: desktop top nav, mobile bottom tab bar, footer.
+ *  Issue #40: the visitor's language (cookie) is resolved once here and threaded
+ *  through every chrome component so the whole shell re-renders per locale. */
+export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getPublicLang();
   return (
     <>
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} />
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} />
       <main className="min-h-screen pb-safe">{children}</main>
-      <Footer />
+      <Footer lang={lang} />
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}
-      <MobileTabBar />
-      <CookieNotice />
-      <FloatingWhatsApp />
+      <MobileTabBar lang={lang} />
+      <CookieNotice lang={lang} />
+      <FloatingWhatsApp lang={lang} />
     </>
   );
 }

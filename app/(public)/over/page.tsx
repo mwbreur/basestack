@@ -1,4 +1,9 @@
-export const metadata = { title: "Over MotoSchurink — Dealer & Workshop" };
+import { getPublicLang, t } from "@/lib/public-i18n";
+import type { Metadata } from "next";
+export async function metadata(): Promise<Metadata> {
+  const lang = await getPublicLang();
+  return { title: t(lang, "over.metadata.title") };
+}
 
 /* Placeholder photography blocks — replace with real .webp files in /public or uploads/ later. */
 const Placeholder = ({ label }: { label: string }) => (
@@ -7,26 +12,17 @@ const Placeholder = ({ label }: { label: string }) => (
   </div>
 );
 
-export default function OverPage() {
+export default async function OverPage() {
+  const lang = await getPublicLang();
   return (
     <section className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="font-display text-3xl md:text-4xl font-bold mb-6">Over <span className="text-volt">MotoSchurink</span></h1>
+      <h1 className="font-display text-3xl md:text-4xl font-bold mb-6">{t(lang, "over.titlePre")} <span className="text-volt">MotoSchurink</span></h1>
 
       <div className="grid gap-8 md:grid-cols-2 items-start">
         <div className="prose prose-invert sm:prose-base text-body leading-relaxed space-y-4 [&_p]:mt-3">
-          <p>
-            MotoSchurink is opgericht uit een pure passie voor motors: elke motor die onze workshop binnenkomt,
-            wordt treated alsof het onze eigen is.OUR customers are family — and our passion for fair dealing shows in every price we ask.
-          </p>
-          <p>
-            Rather than cutting corners with generic parts or off-the-shelf tuners, we rebuild standard blocks
-          ourselves in our own workshop. We keep a inventory of part batches — old belts, cables, housings, tiles and bolts —
-          to ensure that our customers' safe and safe ride.
-          </p>
-          <p>
-            Van de eerste APK-check tot complete custom builds: bij ons vind je geen verrassingen onder de motorkap,
-            en dat is onze standaard belofte. <span className="text-white font-semibold">Duidelijkheid voorbij alles.</span>
-          </p>
+          {t(lang, "over.p1")}
+          {t(lang, "over.p2")}
+          {t(lang, "over.p3")}
         </div>
         <div className="grid gap-3 grid-cols-2">
           <Placeholder label="Workshop floor photo" />

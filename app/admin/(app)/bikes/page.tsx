@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { listBikes, bikePhotos } from "@/lib/db";
+import { listBikes, bikePhotos, hasTranslation } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { fmtPrice } from "@/lib/format";
 import { saveBikeAction, setPriceAction, setBikeStatusAction, deleteBikeAction, toggleBikeHiddenAction } from "./actions";
@@ -44,6 +44,8 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
           {bikes.map((b) => {
             const photos = bikePhotos(b.id);
             const mainPhoto = photos[0];
+            // Issue #42: translation status — EN ✓ when an English description override exists.
+            const en = hasTranslation("bikes", b.id, "description", "en");
             return (
               <li key={b.id} className="rounded-2xl border border-edge bg-panel/60 p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -93,6 +95,7 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
                   </form>
 
                   <div className="ms-auto flex gap-2">
+                    <span className={`self-center text-[10px] font-semibold tracking-wide ${en ? "text-emerald-300" : "text-body/40"}`}>EN {en ? "✓" : "—"}</span>
                     <form action={toggleBikeHiddenAction as never} className="inline" title={b.hidden ? "Zet weer zichtbaar in de marquee" : "Verberg deze motor uit de openbare marquee"}>
                       <input type="hidden" name="id" value={b.id} />
                       <button type="submit" className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${b.hidden ? "border-amber-500/40 text-amber-300 hover:bg-amber-500/10" : "border-edge text-body hover:text-white hover:border-volt/60"}`}>

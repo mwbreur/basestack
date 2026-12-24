@@ -1070,3 +1070,50 @@ export function createServiceJobFromPackage(bikeId: number, packageId: number): 
   }).immediate();
   return job;
 }
+
+/* ------------------------------------------------------------------ */
+/* Issue #42: bilingual content fields (translation overrides)         */
+/* ------------------------------------------------------------------ */
+/**
+ * Rows are keyed by (entity, entity_id, field, lang) and hold ONLY the English
+ * text. Dutch stays in the source column, so existing records need no migration,
+ * Dutch-only entry remains possible, and no inventory record is ever duplicated.
+ * An empty/blank value removes the override so the source text shows through.
+ */
+db.exec(`CREATE TABLE IF NOT EXISTS translations (
+  entity TEXT NOT NULL, entity_id INTEGER NOT NULL, field TEXT NOT NULL, lang TEXT NOT NULL,
+  value TEXT NOT NULL, updated_at INTEGER DEFAULT (strftime('%s','now')),
+  UNIQUE(entity, entity_id, field, lang)
+)`);
+
+export type ContentLang = "nl" | "en";
+
+export function setTranslation(entity: string, entityId: number, field: string, lang: ContentLang, value: string): void {
+  const v = (value ?? "").trim();
+  if (!v) {
+    db.prepare("DELETE FROM translations WHERE entity=? AND entity_id=? AND field=? AND lang=?").run(entity, entityId, field, lang);
+  } else {
+    db.prepare(`INSERT INTO translations(entity,entity_id,field,lang,value,updated_at) VALUES (?,?,?,?,?,strftime('%s','now'))
+      ON CONFLICT(entity,entity_id,field,lang) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).run(entity, entityId, field, lang, v);
+  }
+}
+
+export function getTranslation(entity: string, entityId: number, field: string, lang: ContentLang): string | null {
+  const row = db.prepare("SELECT value FROM translations WHERE entity=? AND entity_id=? AND field=? AND lang=?").get(entity, entityId, field, lang) as { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function hasTranslation(entity: string, entityId: number, field: string, lang: ContentLang): boolean {
+  return getTranslation(entity, entityId, field, lang) !== null;
+}
+
+/**
+ * The single resolution point for bilingual content (issue #42 fallback policy):
+ * Dutch always renders the source column; English renders the override when one
+ * exists and otherwise falls back to the Dutch source text — never blank, never
+ * machine-translated silently.
+ */
+export function resolveLocalized(source: string, entity: string, entityId: number, field: string, lang: ContentLang): string {
+  if (lang !== "en") return source;
+  return getTranslation(entity, entityId, field, "en") ?? source;
+}

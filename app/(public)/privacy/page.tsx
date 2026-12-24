@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
+import { getPublicLang, t } from "@/lib/public-i18n";
 
-export const metadata: Metadata = { title: "Privacy — MotoSchurink" };
+export async function metadata(): Promise<Metadata> {
+  const lang = await getPublicLang();
+  return { title: t(lang, "privacy.metadata.title") };
+}
 
 /** Placeholder copy — replace before launch with final legal text. */
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const lang = await getPublicLang();
   return (
     <section className="mx-auto max-w-3xl px-4 py-10 space-y-6 text-body leading-relaxed">
-      <h1 className="font-display text-3xl md:text-4xl font-bold text-white">Privacy Policy</h1>
-      <p className="text-sm text-body/70"><em>Laatste update: placeholder — vul datum in voor publicatie.</em></p>
+      <h1 className="font-display text-3xl md:text-4xl font-bold text-white">{t(lang, "privacy.title")}</h1>
+      <p className="text-sm text-body/70"><em>Laatste update: {t(lang, "privacy.updatedPlaceholder")}</em></p>
 
       {[
         ["1. Wat we verzamelen", "Persoonlijke gegevens die je ons verstrekt via het contactformulier, telefoon of WhatsApp (naam, telefoonnummer, e-mailadres, Kenteken-gegevens). Bij een inkoop aanvraag: naam, adres, contactinfo, mileage, Kenteken en foto&apos;s van de motor. Bij afspraakverzoeken: naam, telefoon, gewenste datum/tijd en serviceomschrijving."],

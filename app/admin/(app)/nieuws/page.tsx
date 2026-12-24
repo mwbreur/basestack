@@ -1,4 +1,4 @@
-import { listNieuws } from "@/lib/db";
+import { listNieuws, getTranslation, hasTranslation } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { addNieuwsPost, editNieuwsPost, removeNieuwsPost } from "./actions";
 
@@ -19,6 +19,10 @@ export default function NieuwsAdminPage() {
         <input name="title" placeholder="Titel *" required minLength={2} maxLength={200}
           className="w-full rounded-xl bg-ink border border-edge px-4 py-2.5 text-white placeholder:text-body/50 focus:border-volt outline-none" />
         <textarea name="body" rows={3} placeholder="Tekst (optioneel)…" maxLength={5000}
+          className="w-full rounded-xl bg-ink border border-edge px-4 py-2.5 text-white placeholder:text-body/50 focus:border-volt outline-none" />
+        <input name="title_en" placeholder="Titel (EN, optioneel)" maxLength={200}
+          className="w-full rounded-xl bg-ink border border-edge px-4 py-2.5 text-white placeholder:text-body/50 focus:border-volt outline-none" />
+        <textarea name="body_en" rows={3} placeholder="Body (EN, optioneel)…" maxLength={5000}
           className="w-full rounded-xl bg-ink border border-edge px-4 py-2.5 text-white placeholder:text-body/50 focus:border-volt outline-none" />
         <label className="block w-full py-3 text-center rounded-xl border border-dashed border-edge text-body hover:border-volt/60 hover:text-volt cursor-pointer text-sm transition-colors">
           📷 Foto toevoegen (optioneel) — tap om te kiezen
@@ -44,6 +48,8 @@ export default function NieuwsAdminPage() {
                 {p.body && <p className="text-sm text-body mt-1 line-clamp-2">{p.body}</p>}
               </div>
               <div className="flex flex-col gap-1.5 shrink-0 items-stretch">
+                {/* Issue #42: translation status — EN ✓ when an English title or body override exists */}
+                {(() => { const en = hasTranslation("nieuws", p.id, "title", "en") || hasTranslation("nieuws", p.id, "body", "en"); return <div className={`text-center text-[10px] font-semibold tracking-wide ${en ? "text-emerald-300" : "text-body/40"}`}>EN {en ? "✓" : "—"}</div>; })()}
                 <details>
                   <summary className="cursor-pointer select-none text-center px-3 py-1.5 rounded-lg border border-volt/30 text-volt text-xs hover:bg-volt/10 transition-colors">Bewerken</summary>
                   <form action={editNieuwsPost} className="mt-2 space-y-1.5 w-72 max-w-[70vw]">
@@ -52,6 +58,10 @@ export default function NieuwsAdminPage() {
                     <input name="title" defaultValue={p.title} required minLength={2} maxLength={200} placeholder="Titel *"
                       className="w-full rounded-lg bg-ink border border-edge px-3 py-1.5 text-white text-sm focus:border-volt outline-none" />
                     <textarea name="body" rows={3} defaultValue={p.body} maxLength={5000} placeholder="Tekst…"
+                      className="w-full rounded-lg bg-ink border border-edge px-3 py-1.5 text-white text-sm focus:border-volt outline-none" />
+                    <input name="title_en" defaultValue={getTranslation("nieuws", p.id, "title", "en") ?? ""} maxLength={200} placeholder="Titel (EN, optioneel)"
+                      className="w-full rounded-lg bg-ink border border-edge px-3 py-1.5 text-white text-sm focus:border-volt outline-none" />
+                    <textarea name="body_en" rows={2} defaultValue={getTranslation("nieuws", p.id, "body", "en") ?? ""} maxLength={5000} placeholder="Body (EN, optioneel)…"
                       className="w-full rounded-lg bg-ink border border-edge px-3 py-1.5 text-white text-sm focus:border-volt outline-none" />
                     <label className="block w-full text-center rounded-lg border border-dashed border-edge text-body hover:border-volt/60 hover:text-volt cursor-pointer text-xs py-2 transition-colors">
                       📷 Foto vervangen (optioneel)

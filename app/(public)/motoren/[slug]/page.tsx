@@ -4,6 +4,8 @@ import { listBikes, bikePhotos } from "@/lib/db";
 import { site } from "@/lib/site";
 import { whatsappUrl } from "@/lib/site";
 import { mediaUrl } from "@/lib/urls";
+import { getPublicLang, t } from "@/lib/public-i18n";
+import { resolveLocalized } from "@/lib/db";
 
 import { StatusBadge, fmtPrice, fmtKm } from "@/components/BikeParts";
 import { BikePhotoLightbox } from "@/components/BikePhotoLightbox";
@@ -12,6 +14,7 @@ import { BikePhotoLightbox } from "@/components/BikePhotoLightbox";
 export const dynamic = "force-dynamic";
 
 export default async function BikeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const lang = await getPublicLang();
   const { slug } = await params;
   const bike = listBikes().find((b) => b.slug === slug);
   if (!bike) notFound();
@@ -46,25 +49,25 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
 
         {/* Key specs grid */}
         <dl className="mt-6 grid grid-cols-2 gap-2 text-sm">
-          {spec("Bouwjaar", bike.year)}
-          {spec("Kilometerstand", fmtKm(bike.mileage))}
-          {spec("Motorinhoud", bike.engine_cc ? `${bike.engine_cc} cc` : null)}
-          {spec("Vermogen", bike.power_kw ? `${Math.round(bike.power_kw)} pk` : null)}
+          {spec(t(lang, "detail.year"), bike.year)}
+          {spec(t(lang, "detail.mileage"), fmtKm(bike.mileage))}
+          {spec(t(lang, "detail.engine"), bike.engine_cc ? `${bike.engine_cc} cc` : null)}
+          {spec(t(lang, "detail.power"), bike.power_kw ? `${Math.round(bike.power_kw)} pk` : null)}
         </dl>
 
-        {bike.description && (
-          <div className="mt-6 prose prose-invert prose-sm text-body leading-relaxed whitespace-pre-line">{bike.description}</div>
-        )}
+        {(() => { const d = resolveLocalized(bike.description ?? "", "bikes", bike.id, "description", lang); return d ? (
+          <div className="mt-6 prose prose-invert prose-sm text-body leading-relaxed whitespace-pre-line">{d}</div>
+        ) : null; })()}
 
         {/* Direct contact CTAs */}
         <div className="mt-8 space-y-3">
-          <a href={whatsappUrl(`Interesse in de ${bike.make} ${bike.model} (${bike.year}) — ${fmtPrice(bike.price_cents)}`)}
+          <a href={whatsappUrl(t(lang, "detail.whatsapp", { make: bike.make, model: bike.model, year: String(bike.year), price: fmtPrice(bike.price_cents) }))}
              className="block text-center px-5 py-3.5 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
-            WhatsApp ons over deze motor
+            {t(lang, "detail.whatsapp")}
           </a>
           <a href={`tel:${site.phone.replace(/\s/g, "")}`}
              className="block text-center px-5 py-3.5 rounded-xl border border-edge bg-panel hover:border-volt/60 transition-colors">
-            Maak een afspraak om te komen kijken
+            {t(lang, "detail.appointment")}
           </a>
         </div>
       </div>
@@ -74,7 +77,8 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
 
 /* Improve SEO */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const lang = await getPublicLang();
   const { slug } = await params;
   const bike = listBikes().find((b) => b.slug === slug);
-  return { title: bike ? `${bike.make} ${bike.model} — MotoSchurink` : "Motor te koop — MotoSchurink" };
+  return { title: bike ? `${bike.make} ${bike.model} — MotoSchurink` : t(lang, "detail.metaFallback") };
 }

@@ -1,15 +1,16 @@
 import { site } from "@/lib/site";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 /**
  * Lightweight, site-wide WhatsApp action for public pages.
  * Uses the existing Website-instellingen number and intentionally renders
  * nothing until a real international number has been configured.
  */
-export function FloatingWhatsApp() {
+export function FloatingWhatsApp({ lang }: { lang: PublicLang }) {
   const number = site.whatsapp.replace(/\\D/g, "");
   if (number.length < 8 || number.length > 15) return null;
 
-  const message = `Hallo, ik heb een vraag voor ${site.name}.`;
+  const message = t(lang, "whatsapp.message", { site: site.name });
   const href = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 
   return (
@@ -17,8 +18,8 @@ export function FloatingWhatsApp() {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Stuur ${site.name} een WhatsApp-bericht`}
-      title="Chat met ons via WhatsApp"
+      aria-label={t(lang, "whatsapp.label", { site: site.name })}
+      title={t(lang, "whatsapp.title")}
       className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 z-40 inline-flex min-h-14 items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-[#073B1D] shadow-lg shadow-black/30 transition-transform hover:scale-105 hover:bg-[#20c45e] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#25D366]"
     >
       <svg viewBox="0 0 32 32" aria-hidden="true" className="h-6 w-6 fill-current">

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { marqueeBikes, bikePhotos, listNieuws } from "@/lib/db";
+import { marqueeBikes, bikePhotos, listNieuws, resolveLocalized } from "@/lib/db";
+import { getPublicLang, t } from "@/lib/public-i18n";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
@@ -18,7 +19,8 @@ const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="w-6 h-6 text-volt" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
 
-export default function Home() {
+export default async function Home() {
+  const lang = await getPublicLang();
   const bikes = marqueeBikes().map((b) => ({
     ...b,
     thumb: bikePhotos(b.id)[0]?.path ?? null,
@@ -31,17 +33,17 @@ export default function Home() {
       <section className="relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
           // eslint-disable-next-line next/image/no-img-element -- media route streams from disk
-          <img src={heroUrl} alt="MotoSchurink — in- en verkoop van motorfietsen" className="block w-full h-auto" />
+          <img src={heroUrl} alt={t(lang, "home.heroAlt")} className="block w-full h-auto" />
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
         <div className="bg-gradient-to-b from-transparent via-ink/70 to-ink pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]">
           <div className="mx-auto max-w-6xl px-[clamp(0.75rem,3vw,2rem)] flex flex-wrap gap-[clamp(0.5rem,1.4vw,0.875rem)] justify-center md:justify-end animate-rise">
             <Link href="/motoren" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt hover:bg-volt-dim text-white glow-volt transition-colors">
-              Bekijk motoren
+              {t(lang, "home.ctaHero")}
             </Link>
             <Link href="/inkoop" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">
-              Verkoop je motor →
+              {t(lang, "home.ctaSell")} →
             </Link>
           </div>
         </div>
@@ -51,12 +53,12 @@ export default function Home() {
       {/* Featured inventory */}
       <section className="mt-8 md:mt-14">
         <div className="flex items-end justify-between mb-4">
-          <h2 className="font-display text-2xl font-bold">Recentelijk <span className="text-volt">verkocht</span> / verkrijgbaar</h2>
-          <Link href="/motoren" className="text-sm text-volt hover:underline whitespace-nowrap">Bekijk alle →</Link>
+          <h2 className="font-display text-2xl font-bold">{t(lang, "home.recentTitle")} <span className="text-volt">{t(lang, "home.recentAccent")}</span> {t(lang, "home.recentSub")}</h2>
+          <Link href="/motoren" className="text-sm text-volt hover:underline whitespace-nowrap">{t(lang, "home.viewAll")} →</Link>
         </div>
         {bikes.length === 0 ? (
-          <p className="text-body border border-edge rounded-xl p-8 text-center">Er zijn momenteel geen motoren te koop — kom soon terug of{" "}
-          <Link href="/inkoop" className="text-volt hover:underline">koop je motor bij ons in</Link>.</p>
+          <p className="text-body border border-edge rounded-xl p-8 text-center">{t(lang, "home.noBikes")}{" "}
+          <Link href="/inkoop" className="text-volt hover:underline">{t(lang, "home.sellIn")}</Link>.</p>
         ) : (
           <SaleMarquee bikes={bikes.map((b) => ({ ...b, thumb: b.thumb ? mediaUrl(thumbUrl(b.thumb)) : null }))} />
         )}
@@ -65,18 +67,18 @@ export default function Home() {
       {/* News — managed at /admin/nieuws */}
       {nieuws.length > 0 && (
         <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold mb-4">Nieuws</h2>
+          <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.newsTitle")}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {nieuws.map((p) => (
               <article key={p.id} className="rounded-xl border border-edge bg-panel overflow-hidden">
                 {p.image_path && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={mediaUrl(p.image_path)!} alt={p.title} className="w-full h-40 object-cover" />
+                  <img src={mediaUrl(p.image_path)!} alt={resolveLocalized(p.title, "nieuws", p.id, "title", lang)} className="w-full h-40 object-cover" />
                 )}
                 <div className="p-4">
-                  <div className="text-xs text-body/70 mb-1">{new Date(p.created_at * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}</div>
-                  <h3 className="font-display font-semibold text-white">{p.title}</h3>
-                  {p.body && <p className="mt-1 text-sm text-body line-clamp-3">{p.body}</p>}
+                  <div className="text-xs text-body/70 mb-1">{new Date(p.created_at * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "nl-NL", { day: "numeric", month: "long", year: "numeric" })}</div>
+                  <h3 className="font-display font-semibold text-white">{resolveLocalized(p.title, "nieuws", p.id, "title", lang)}</h3>
+                  {p.body && <p className="mt-1 text-sm text-body line-clamp-3">{resolveLocalized(p.body, "nieuws", p.id, "body", lang)}</p>}
                 </div>
               </article>
             ))}
@@ -87,9 +89,9 @@ export default function Home() {
       {/* Services strip */}
       <section className="mt-14 grid gap-4 md:grid-cols-3">
         {[
-          { href: "/motoren", title: "Verkoop", d: "Landelijke dekking, transparante prijzen, epoxy gecheckt op frames en suites." },
-          { href: "/inkoop", title: "Inkoop", d: "Betaal direct, wij regelen de papieren en het transport." },
-          { href: "/onderhoud", title: "Service", d: "APK-programma's, bandenservice, diagnostic en custom work in onze eigen workshop." },
+          { href: "/motoren", title: t(lang, "home.services.sale.title"), d: t(lang, "home.services.sale.body") },
+          { href: "/inkoop", title: t(lang, "home.services.buy.title"), d: t(lang, "home.services.buy.body") },
+          { href: "/onderhoud", title: t(lang, "home.services.service.title"), d: t(lang, "home.services.service.body") },
         ].map((s) => (
           <Link key={s.href} href={s.href} className="group rounded-xl border border-edge bg-panel p-6 hover:border-volt/50 transition-colors">
             <div className="w-10 h-10 rounded-lg bg-volt/15 border border-volt/30 flex items-center justify-center mb-4 text-volt font-display font-bold">→</div>

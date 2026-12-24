@@ -4,26 +4,28 @@ import type { Metadata } from "next";
 import { site, waLink } from "@/lib/site";
 import { getHours } from "@/lib/hours";
 import { AppointmentForm } from "@/components/AppointmentForm";
+import { getPublicLang, t } from "@/lib/public-i18n";
 
 export const dynamic = "force-dynamic"; // live opening hours, never a build-time snapshot
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const lang = await getPublicLang();
   const config = schedule();
   const hours = getHours(); // same source as /admin/uren (settings table via lib/hours)
   // computed per request — module-level constants would snapshot site.* at server start and ignore settings changes
   const addressDisplay = `${site.address.street}, ${site.address.zip} ${site.address.city} (${site.address.country})`;
   const CONTACT_CARDS = [
-    { label: "Telefoon", value: site.phone, href: `tel:${site.phone.replace(/\s/g, "")}` },
-    { label: "WhatsApp", value: "Stuur een appje", href: waLink("Contact via de website — graag callback.") },
-    { label: "E-mail", value: site.email, href: `mailto:${site.email}` },
-    { label: "Adres", value: addressDisplay, href: `https://maps.google.com/?q=${encodeURIComponent(addressDisplay)}` },
+    { label: t(lang, "contact.cardPhone"), value: site.phone, href: `tel:${site.phone.replace(/\s/g, "")}` },
+    { label: t(lang, "contact.cardWhatsapp"), value: t(lang, "contact.cardWhatsappValue"), href: waLink(t(lang, "contact.whatsappDefault")) },
+    { label: t(lang, "contact.cardEmail"), value: site.email, href: `mailto:${site.email}` },
+    { label: t(lang, "contact.cardAddress"), value: addressDisplay, href: `https://maps.google.com/?q=${encodeURIComponent(addressDisplay)}` },
   ];
   return (
     <section className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="font-display text-3xl md:text-4xl font-bold mb-2">Contact & <span className="text-volt">afspraak</span></h1>
+      <h1 className="font-display text-3xl md:text-4xl font-bold mb-2">{t(lang, "contact.titlePre")} <span className="text-volt">{t(lang, "contact.titleAccent")}</span></h1>
       <p className="text-body mb-8 max-w-2xl">
-        Stuur een appje, bel ons of mail — we reageren binnen 24 uur. Voor directere WhatsApp:{" "}
-        <a className="text-volt hover:underline whitespace-nowrap" href={waLink("Zij in contact via hun website.")}>{site.phone} →</a>
+        {t(lang, "contact.intro")}{" "}
+        <a className="text-volt hover:underline whitespace-nowrap" href={waLink(t(lang, "contact.whatsappDefault"))}>{site.phone} →</a>
       </p>
 
       <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
@@ -45,7 +47,7 @@ export default function ContactPage() {
 
         {/* Booking form */}
         <div className="rounded-xl border border-edge bg-panel/40 p-6">
-          <h2 className="font-display text-xl font-bold mb-4">Boek een afspraak</h2>
+          <h2 className="font-display text-xl font-bold mb-4">{t(lang, "contact.bookHeading")}</h2>
           <AppointmentForm types={config.types} {...bounds(config.days)} />
         </div>
       </div>

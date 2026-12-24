@@ -1,4 +1,5 @@
 "use server";
+import { getPublicLang, t } from "@/lib/public-i18n";
 
 import { schedule, slots } from "@/lib/scheduling";
 import { db } from "@/lib/db";
@@ -10,6 +11,7 @@ export interface ContactResult {
 }
 
 export async function getSlots(date: string, service: string) {
+  const lang = await getPublicLang();
   if (typeof date !== "string" || typeof service !== "string") return [];
   const config = schedule();
   const type = config.types.find((t) => t.name === service);
@@ -18,6 +20,7 @@ export async function getSlots(date: string, service: string) {
 export async function submitAppointment(
   formData: FormData,
 ): Promise<ContactResult> {
+  const lang = await getPublicLang();
   const name = String(formData.get("name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
@@ -29,15 +32,15 @@ export async function submitAppointment(
     .slice(0, 2000);
 
   if (name.length < 2 || name.length > 150)
-    return { error: "Vul een naam in." };
+    return { error: t(lang, "form.errors.name") };
   if (!/^[+\d][\d\s()-]{6,19}$/.test(phone))
-    return { error: "Vul een geldig telefoonnummer in." };
+    return { error: t(lang, "form.errors.phone") };
   if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email))
-    return { error: "Vul een geldig e-mailadres in." };
+    return { error: t(lang, "form.errors.email") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
-    return { error: "Kies een geldige datum." };
+    return { error: t(lang, "contact.dateInvalid") };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    return { error: "Kies een geldige tijd." };
+    return { error: t(lang, "contact.timeInvalid") };
 
   // Abuse controls (issue #9): honeypot, per-form rate limit, transactional retry detection.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
@@ -52,7 +55,7 @@ export async function submitAppointment(
       .transaction(() => {
         const config = schedule();
         const type = config.types.find((t) => t.name === service);
-        if (!type) return { error: "Deze service is niet meer beschikbaar." };
+        if (!type) return { error: t(lang, "contact.serviceUnavailable") };
         if (
           type.question &&
           (!answer ||
@@ -60,7 +63,7 @@ export async function submitAppointment(
             formData.get("question") !== type.question)
         )
           return {
-            error: "Controleer de verplichte informatie voor deze service.",
+            error: t(lang, "contact.requiredMissing"),
           };
         const notes =
           (type.question ? type.question + ": " + answer + "\n" : "") + message;
@@ -76,7 +79,7 @@ export async function submitAppointment(
           return { ok: true };
         if (!slots(date, type, config).includes(time))
           return {
-            error: "Dit tijdstip is niet beschikbaar. Kies een ander moment.",
+            error: t(lang, "contact.slotConflict"),
           };
         db.prepare(
           "INSERT INTO appointments(name,phone,email,preferred_date,service,notes,reserved_minutes,state) VALUES(?,?,?,?,?,?,?,'aangevraagd')",
@@ -85,6 +88,6 @@ export async function submitAppointment(
       })
       .immediate();
   } catch {
-    return { error: "Opslaan mislukt. Probeer het opnieuw." };
+    return { error: t(lang, "form.errors.generic") };
   }
 }

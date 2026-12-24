@@ -4,6 +4,7 @@ import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
+import { getPublicLang } from "@/lib/public-i18n";
 
 // Contact details and branding are edited live in admin, so the metadata must never be cached.
 export const dynamic = "force-dynamic";
@@ -24,7 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Issue #40: the html lang attribute follows the visitor's public-site locale.
+  const lang = await getPublicLang();
   // Owner-overridable palette (defaults live in globals.css). :root vars drive the whole theme.
   const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge"] as const).map((key, i) => {
     const cssVar = ["--volt", "--ink", "--panel", "--edge"][i];
@@ -32,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   }).filter(([, val]) => val);
   const themeStyle = overrides.length ? (Object.fromEntries(overrides) as React.CSSProperties) : undefined;
   return (
-    <html lang="nl">
+    <html lang={lang}>
       <body className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`} style={themeStyle}>
         {children}
       </body>

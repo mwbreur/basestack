@@ -20,6 +20,8 @@ export default function TermsAdminPage() {
           Opslaan
         </button>
       </form>
+      {/* Issue #42: static bilingual hint (hardcoded NL — no i18n module in admin) */}
+      <p className="text-xs text-body/60 mt-2">NL is de juridisch leidend text; EN vertaling is optioneel.</p>
     </div>
   );
 }
