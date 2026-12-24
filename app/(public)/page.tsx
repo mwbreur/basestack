@@ -8,6 +8,7 @@ import { getPublicLang, t } from "@/lib/public-i18n";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
+import { presentation } from "@/lib/presentation";
 
 export const dynamic = "force-dynamic"; // featured inventory must reflect admin edits immediately
 
@@ -31,6 +32,8 @@ export default async function Home() {
   // Issue #37: owner-managed homepage blocks (gallery/testimonials/FAQ/about/services).
   // Empty or fully-disabled kinds render nothing — no awkward gaps.
   const blocks = listPublicBlocks();
+  // Issue #36: owner-curated hero presentation; every field falls back to the pre-#36 default.
+  const present = presentation();
 
   return (
     <>
@@ -42,14 +45,28 @@ export default async function Home() {
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
-        <div className="bg-gradient-to-b from-transparent via-ink/70 to-ink pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]">
-          <div className="mx-auto max-w-6xl px-[clamp(0.75rem,3vw,2rem)] flex flex-wrap gap-[clamp(0.5rem,1.4vw,0.875rem)] justify-center md:justify-end animate-rise">
-            <Link href="/motoren" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt hover:bg-volt-dim text-white glow-volt transition-colors">
-              {t(lang, "home.ctaHero")}
-            </Link>
-            <Link href="/inkoop" className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">
-              {t(lang, "home.ctaSell")} →
-            </Link>
+        {/* Issue #36: the scrim is owner-configurable (none/subtle/strong). Padding stays on the
+            wrapper in every preset so swapping styles never shifts the layout. */}
+        <div className={`${present.heroOverlayClass ? "bg-gradient-to-b from-transparent" : ""} ${present.heroOverlayClass} pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]`}>
+          <div className="mx-auto max-w-6xl px-[clamp(0.75rem,3vw,2rem)]">
+            {/* Optional owner-written headline — renders only when set; empty = pre-#36 hero */}
+            {present.heroTitle ? (
+              <div className="mb-[clamp(0.5rem,1.4vw,1rem)] text-center">
+                <h2 className="font-display font-bold text-white [text-wrap:balance] text-[clamp(1.4rem,3.2vw,2.6rem)] drop-shadow-[0_2px_10px_rgba(11,11,13,0.7)]">{present.heroTitle}</h2>
+                {present.heroSubtitle ? (
+                  <p className="mt-1 text-frost/90 text-[clamp(0.85rem,1.6vw,1.1rem)] [text-wrap:pretty] drop-shadow-[0_1px_6px_rgba(11,11,13,0.8)]">{present.heroSubtitle}</p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-[clamp(0.5rem,1.4vw,0.875rem)] justify-center md:justify-end animate-rise">
+              {/* Issue #36: CTA labels/destinations overridable; hrefs validated in lib/presentation */}
+              <Link href={present.cta1.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt hover:bg-volt-dim text-white glow-volt transition-colors">
+                {present.cta1.label || t(lang, "home.ctaHero")}
+              </Link>
+              <Link href={present.cta2.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">
+                {present.cta2.label || t(lang, "home.ctaSell")} →
+              </Link>
+            </div>
           </div>
         </div>
       </section>

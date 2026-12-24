@@ -56,6 +56,30 @@ export async function saveAnnouncementAction(formData: FormData): Promise<void> 
   await actionRedirect("/admin/settings");
 }
 
+/** Issue #36: homepage header + hero presentation. Radios are validated against the allowed
+ * values; text inputs follow the empty-clears-override convention; CTA hrefs are sanitized
+ * through safeAnnouncementHref on write so junk never reaches the public anchors. */
+export async function savePresentationAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const style = String(formData.get("header_style") ?? "");
+  if (["solid", "transparent", "glass"].includes(style)) setSetting("header_style", style);
+  const overlay = String(formData.get("hero_overlay") ?? "");
+  if (["none", "subtle", "strong"].includes(overlay)) setSetting("hero_overlay", overlay);
+  // checkboxes: unchecked sends no field → explicit off, mirroring the announcement convention
+  setSetting("header_sticky", formData.get("header_sticky") === "on" ? "on" : "off");
+  setSetting("header_scroll_solid", formData.get("header_scroll_solid") === "on" ? "on" : "off");
+  const text = (key: string) => String(formData.get(key) ?? "").trim();
+  setSetting("hero_title", text("hero_title").slice(0, 140));
+  setSetting("hero_subtitle", text("hero_subtitle").slice(0, 220));
+  setSetting("hero_cta1_label", text("hero_cta1_label").slice(0, 60));
+  setSetting("hero_cta2_label", text("hero_cta2_label").slice(0, 60));
+  // invalid or empty → "" which lib/presentation reads as "use the default destination"
+  setSetting("hero_cta1_href", safeAnnouncementHref(String(formData.get("hero_cta1_href") ?? "")) ?? "");
+  setSetting("hero_cta2_href", safeAnnouncementHref(String(formData.get("hero_cta2_href") ?? "")) ?? "");
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
 export async function saveBrandingAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
   const name = String(formData.get("site_name") ?? "").trim();

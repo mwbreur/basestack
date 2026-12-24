@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
+import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
 import {
   saveAnnouncementAction,
@@ -13,6 +14,7 @@ import {
   uploadBannerAction,
   uploadFaviconAction,
   uploadLogoAction,
+  savePresentationAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
@@ -43,6 +45,8 @@ export default function WebsiteSettingsPage() {
   const announcementEnabled = getSetting("announcement_enabled") === "true";
   const announcementText = getSetting("announcement_text") ?? "";
   const announcementDest = getSetting("announcement_dest") ?? "";
+  // Issue #36: resolved header/hero presentation flags drive the form's current-state controls
+  const flags = presentationFlags();
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
 
@@ -138,6 +142,71 @@ export default function WebsiteSettingsPage() {
             <input name="announcement_dest" defaultValue={announcementDest} placeholder="/motoren of https://…" className={input} />
             <p className="text-xs text-body/60 mt-1">Alleen http(s)-URL's of relatieve paden — javascript:/data:-links worden geweigerd. Een geldige bestemming maakt het bericht zelf klikbaar.</p>
           </div>
+          <div>
+            <button className={btn}>Opslaan</button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── homepage presentation (issue #36) ── */}
+      <Card title="Homepage presentatie" hint="Bepaalt de headerbalk en de hero. Standaard = hoe de site er nu uitziet; een leeg tekstveld herstelt de standaardwaarde.">
+        <form action={savePresentationAction} className="space-y-4">
+          <fieldset>
+            <legend className={label}>Headerstijl</legend>
+            <div className="grid sm:grid-cols-3 gap-2 text-sm text-body">
+              {([["solid", "Solide (standaard)"], ["transparent", "Doorzichtig"], ["glass", "Glas (mat)"]] as const).map(([v, l]) => (
+                <label key={v} className="flex items-center gap-2 rounded-xl border border-edge px-3 py-2 cursor-pointer hover:border-volt/60">
+                  <input type="radio" name="header_style" value={v} defaultChecked={flags.style === v} className="accent-volt" /> {l}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="grid sm:grid-cols-2 gap-3 text-sm text-body">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="header_sticky" value="on" defaultChecked={flags.sticky} className="h-4 w-4 accent-volt" />
+              Header vastzetten tijdens scrollen
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer" title="Alleen relevant bij een doorzichtige of glazen header">
+              <input type="checkbox" name="header_scroll_solid" value="on" defaultChecked={flags.scrollSolid} className="h-4 w-4 accent-volt" />
+              Solider worden na scrollen (aanbevolen)
+            </label>
+          </div>
+          <fieldset>
+            <legend className={label}>Hero-overlay (scrim over de foto)</legend>
+            <div className="grid sm:grid-cols-3 gap-2 text-sm text-body">
+              {([["strong", "Sterk (standaard)"], ["subtle", "Subtiel"], ["none", "Geen"]] as const).map(([v, l]) => (
+                <label key={v} className="flex items-center gap-2 rounded-xl border border-edge px-3 py-2 cursor-pointer hover:border-volt/60">
+                  <input type="radio" name="hero_overlay" value={v} defaultChecked={flags.overlay === v} className="accent-volt" /> {l}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-body/60 mt-1">Een doorzichtige header forceseert altijd minimaal een subtiel scrim — nooit completely blind over een felle foto.</p>
+          </fieldset>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Herokop (optioneel)</label>
+              <input name="hero_title" defaultValue={getSetting("hero_title") ?? ""} placeholder="Leeg = de bestaande hero" className={input} />
+            </div>
+            <div>
+              <label className={label}>Hero-subtekst (optioneel)</label>
+              <input name="hero_subtitle" defaultValue={getSetting("hero_subtitle") ?? ""} placeholder="Leeg = geen extra regel" className={input} />
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Knop 1 — tekst (optioneel)</label>
+              <input name="hero_cta1_label" defaultValue={getSetting("hero_cta1_label") ?? ""} placeholder='Leeg = "Bekijk motoren"' className={input} />
+              <label className={`${label} mt-2`}>Knop 1 — bestemming</label>
+              <input name="hero_cta1_href" defaultValue={getSetting("hero_cta1_href") ?? ""} placeholder="/motoren of https://…" className={input} />
+            </div>
+            <div>
+              <label className={label}>Knop 2 — tekst (optioneel)</label>
+              <input name="hero_cta2_label" defaultValue={getSetting("hero_cta2_label") ?? ""} placeholder='Leeg = "Verkoop je motor"' className={input} />
+              <label className={`${label} mt-2`}>Knop 2 — bestemming</label>
+              <input name="hero_cta2_href" defaultValue={getSetting("hero_cta2_href") ?? ""} placeholder="/inkoop of https://…" className={input} />
+            </div>
+          </div>
+          <p className="text-xs text-body/60">Ongeldige of lege bestemmingen vallen terug op de standaard — javascript:/data:-links worden bij het opslaan geweigerd.</p>
           <div>
             <button className={btn}>Opslaan</button>
           </div>

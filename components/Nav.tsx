@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { t, type PublicLang } from "@/lib/public-i18n";
 import { LangSwitch } from "@/components/LangSwitch";
 
@@ -36,10 +37,36 @@ export function MobileTabBar({ lang }: { lang: PublicLang }) {
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc, lang, localeApi }: { phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string }) {
+export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass }: {
+  phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string;
+  /** Issue #36: server-resolved class set for the header (style + stickiness + contrast guard). */
+  headerClass?: string;
+  /** When provided, the header swaps to these classes after the visitor scrolls past ~half a
+   * viewport (client-only effect); undefined keeps the static server-rendered classes. */
+  scrollSolidClass?: string;
+}) {
   const pathname = usePathname();
+  // Issue #36: optional transparent → solid swap on scroll. State lives in React so a navigation
+  // re-render can't desync it; the swap is an instant class change (no animation), so users with
+  // prefers-reduced-motion get zero motion by construction.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!scrollSolidClass) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const threshold = Math.max(140, window.innerHeight * 0.6);
+        setScrolled(window.scrollY > threshold);
+      });
+    };
+    onScroll(); // reflect initial position (e.g. restored scroll on refresh)
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+  }, [scrollSolidClass]);
+  const headerClassName = scrolled && scrollSolidClass ? scrollSolidClass : headerClass ?? "sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge";
   return (
-    <header className="sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge">
+    <header className={headerClassName}>
       <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
         <Link href="/" aria-label={`${siteName} — home`} className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
