@@ -119,9 +119,9 @@ Everything an owner can configure lives in one key/value table (`settings`) insi
 - Everything in the tables above is re-read per request, so changing a value retroactively changes how **existing records are displayed** (bikes, contact blocks, hero, footer). Nothing is baked into rows at write time.
 - The one exception is invoicing: when an invoice is **issued**, its number, date, total and the full document JSON (line items, seller name/address, KvK, BTW, logo) are frozen into a snapshot in `invoice_documents`. Later changes to contact/branding/terms affect **drafts and newly issued invoices only** — an already-issued invoice keeps exactly what it was issued with (that is what scripts/test-invoice-snapshot.mjs guards). Rule of thumb: set your business details *before* issuing documents, not after.
 
-### Module toggles (issue #23 §4 — planned contract, not yet wired)
+### Module toggles (issue #23 §4 — wired)
 
-Optional features are intended to be switched off via a `modules_disabled` settings key holding a comma-separated list of module names, consumed by `isModuleDisabled()` in lib/modules.ts. **No consumer exists as of this commit** — today every route renders regardless. When it lands, disabling a module will only affect navigation and page visibility, never existing records or data.
+Optional features can be switched off via a `modules_disabled` settings key holding a comma-separated list of module names (`inkoop`, `nieuws`, `blocks`, `announcement`), consumed by `isModuleDisabled()` in lib/modules.ts. The public layout resolves the list per request and hides chrome entries for disabled modules (top nav, footer, mobile tab bar) — routes keep resolving, so disabling a module never breaks bookmarks, existing records or data. Toggling in **Settings → Modules** applies on the next page load; no restart or rebuild needed.
 
 
 ## Troubleshooting — exact symptom → exact fix
