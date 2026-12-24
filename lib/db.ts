@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS bikes (
   kenteken TEXT NOT NULL DEFAULT '',
   created_at INTEGER DEFAULT (strftime('%s','now'))
 );
+CREATE TABLE IF NOT EXISTS bike_purchase_prices (
+  bike_id INTEGER PRIMARY KEY REFERENCES bikes(id) ON DELETE CASCADE,
+  purchase_price_cents INTEGER NOT NULL CHECK(purchase_price_cents >= 0 AND purchase_price_cents <= 500000000)
+);
 CREATE TABLE IF NOT EXISTS bike_photos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
@@ -179,10 +183,26 @@ export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }>
   return Number(info.lastInsertRowid);
 };
 
+/** Internal stock cost: deliberately separate from public bike rows. */
+export const getBikePurchasePrice = (bikeId: number): number | null => {
+  const row = db.prepare("SELECT purchase_price_cents FROM bike_purchase_prices WHERE bike_id = ?").get(bikeId) as { purchase_price_cents: number } | undefined;
+  return row?.purchase_price_cents ?? null;
+};
+
+export const setBikePurchasePrice = (bikeId: number, cents: number | null): void => {
+  if (cents === null) {
+    db.prepare("DELETE FROM bike_purchase_prices WHERE bike_id = ?").run(bikeId);
+    return;
+  }
+  if (!Number.isSafeInteger(cents) || cents < 0 || cents > 500000000) throw new Error("Ongeldige aankoopprijs.");
+  db.prepare("INSERT INTO bike_purchase_prices (bike_id, purchase_price_cents) VALUES (?, ?) ON CONFLICT(bike_id) DO UPDATE SET purchase_price_cents = excluded.purchase_price_cents").run(bikeId, cents);
+};
+
 export const setBikeStatus = (id: number, status: BikeRow["status"]) =>
   db.prepare("UPDATE bikes SET status = ? WHERE id = ?").run(status, id);
 
 export const deleteBike = (id: number) => {
+  db.prepare("DELETE FROM bike_purchase_prices WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bike_photos WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bikes WHERE id = ?").run(id);
 };
