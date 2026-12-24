@@ -1205,3 +1205,119 @@ export function deleteHomepageBlock(id: number): void {
 export function setBlockEnabled(id: number, enabled: boolean): void {
   db.prepare("UPDATE homepage_blocks SET enabled=? WHERE id=?").run(enabled ? 1 : 0, id);
 }
+
+/* ── Issue #23 §2: reusable job templates ────────────────────────────────
+ * A template is a named bundle of service_job_items (parts reference the
+ * catalogue by id and re-resolve its current price at apply time; labor rows
+ * carry their own label/qty/price). Applying a template to a job copies the
+ * items into that job inside one transaction. */
+db.exec(`CREATE TABLE IF NOT EXISTS job_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  customer_description TEXT NOT NULL DEFAULT '',
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS job_template_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template_id INTEGER NOT NULL REFERENCES job_templates(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN ('part','labor')),
+  part_id INTEGER,
+  label TEXT,
+  qty INTEGER NOT NULL DEFAULT 1,
+  unit_price_cents INTEGER NOT NULL DEFAULT 0
+)`);
+
+export interface JobTemplateRow { id: number; name: string; customer_description: string }
+export interface TemplateItemInput { kind: string; part_id?: unknown; label?: unknown; qty?: unknown; unit_price_cents?: unknown }
+
+export const listJobTemplates = (): (JobTemplateRow & { item_count: number })[] =>
+  db.prepare(`SELECT t.id, t.name, t.customer_description,
+                      (SELECT COUNT(*) FROM job_template_items i WHERE i.template_id = t.id) AS item_count
+               FROM job_templates t ORDER BY t.name COLLATE NOCASE`).all() as any;
+
+export const listTemplateItems = (templateId: number): { id: number; kind: string; part_id: number | null; label: string | null; qty: number; unit_price_cents: number; part_name: string | null }[] =>
+  db.prepare(`SELECT i.id, i.kind, i.part_id, i.label, i.qty, i.unit_price_cents,
+                      p.name AS part_name
+               FROM job_template_items i
+               LEFT JOIN parts_catalog p ON p.id = i.part_id
+               WHERE i.template_id = ? ORDER BY i.id`).all(templateId) as any;
+
+/** Validate + insert one item into a template. Shared by createJobTemplate (bulk)
+ *  and addTemplateItem (single, used by the per-template admin forms). */
+function insertTemplateItem(templateId: number, item: TemplateItemInput): void {
+  if (item.kind === "part") {
+    const part_id = Number(item.part_id);
+    if (!Number.isFinite(part_id)) throw new Error("Ongeldig onderdeel");
+    const resolved = db.prepare("SELECT id FROM parts_catalog WHERE id = ?").get(part_id) as { id: number } | undefined;
+    if (!resolved) throw new Error("Onderdeel niet gevonden");
+    const qty = Math.max(1, Math.round(Number(item.qty ?? 1)) || 1);
+    db.prepare("INSERT INTO job_template_items (template_id, kind, part_id, qty, unit_price_cents) VALUES (?, 'part', ?, ?, 0)").run(templateId, part_id, qty);
+  } else if (item.kind === "labor") {
+    const label = String(item.label ?? "").trim();
+    if (!label) throw new Error("Arbeiidslabel ontbreekt");
+    const qty = Math.max(1, Math.round(Number(item.qty ?? 1)) || 1);
+    const unit_price_cents = Math.max(0, Math.round(Number(item.unit_price_cents ?? 0)) || 0);
+    db.prepare("INSERT INTO job_template_items (template_id, kind, part_id, label, qty, unit_price_cents) VALUES (?, 'labor', NULL, ?, ?, ?)")
+      .run(templateId, label.slice(0, 200), qty, unit_price_cents);
+  } else {
+    throw new Error(`Onbekend item-type: ${item.kind}`);
+  }
+}
+
+export const createJobTemplate = (name: string, customer_description: string, items: TemplateItemInput[]): number => {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Templatenaam is verplicht");
+  if (!Array.isArray(items)) throw new Error("Onderdelen ontbreken");
+  return db.transaction(() => {
+    const info = db.prepare("INSERT INTO job_templates (name, customer_description) VALUES (?,?)")
+      .run(trimmed.slice(0, 120), (customer_description ?? "").trim().slice(0, 4000));
+    const templateId = Number(info.lastInsertRowid);
+    for (const item of items) insertTemplateItem(templateId, item);
+    return templateId;
+  })();
+};
+
+export const addTemplateItem = (templateId: number, item: TemplateItemInput): number => {
+  let inserted = 0;
+  db.transaction(() => { insertTemplateItem(templateId, item); inserted++; }).immediate();
+  return inserted;
+};
+
+export const deleteTemplateItem = (templateId: number, itemId: number): boolean => {
+  const before = db.prepare("SELECT COUNT(*) AS n FROM job_template_items WHERE template_id = ? AND id = ?").get(templateId, itemId) as { n: number };
+  if (!before.n) return false;
+  db.prepare("DELETE FROM job_template_items WHERE id = ? AND template_id = ?").run(itemId, templateId);
+  return true;
+};
+
+export const deleteJobTemplate = (id: number): void => {
+  db.transaction(() => {
+    db.prepare("DELETE FROM job_template_items WHERE template_id = ?").run(id);
+    db.prepare("DELETE FROM job_templates WHERE id = ?").run(id);
+  }).immediate();
+};
+
+export const applyTemplateToJob = (jobId: number, templateId: number): number => {
+  const items = listTemplateItems(templateId);
+  if (!items.length) throw new Error("Template heeft geen onderdelen");
+  return db.transaction(() => {
+    let applied = 0;
+    for (const item of items) {
+      if (item.kind === "part") {
+        const row = item.part_id ? db.prepare("SELECT price_cents FROM parts_catalog WHERE id = ?").get(item.part_id) as { price_cents: number } | undefined : undefined;
+        if (!row) throw new Error("Onderdeel niet gevonden");
+        db.prepare("INSERT INTO service_job_items (job_id, kind, part_id, qty, unit_price_cents) VALUES (?, 'part', ?, ?, ?)")
+          .run(jobId, item.part_id, Math.max(1, Math.round(Number(item.qty ?? 1)) || 1), row.price_cents);
+        applied++;
+      } else {
+        const label = (item.label ?? "").trim() || "Labor";
+        const qty = Math.max(1, Math.round(Number(item.qty ?? 1)) || 1);
+        const unit_price_cents = Math.max(0, Math.round(Number(item.unit_price_cents ?? 0)) || 0);
+        db.prepare("INSERT INTO service_job_items (job_id, kind, part_id, label, qty, unit_price_cents) VALUES (?, 'labor', NULL, ?, ?, ?)")
+          .run(jobId, label.slice(0, 200), qty, unit_price_cents);
+        applied++;
+      }
+    }
+    return applied;
+  }).immediate();
+};

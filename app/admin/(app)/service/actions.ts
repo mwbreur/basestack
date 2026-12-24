@@ -8,6 +8,7 @@ import { requirePerm } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
+  applyTemplateToJob, listTemplateItems, listJobTemplates,
 } from "@/lib/db";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
@@ -19,18 +20,41 @@ const toCents = (v: FormDataEntryValue | null): number => {
 const jobPath = (jobId: number) => `/admin/service/${jobId}`;
 const revalidateJob = (jobId: number) => { revalidatePath(jobPath(jobId)); revalidatePath("/admin/service"); };
 
-/** Create a service job (repair/APK/work order). Customer name optional — empty means "nobody". */
+/** Create a service job (repair/APK/work order). Customer name optional — empty means "nobody".
+ *  Issue #23 §2: an optional template_id pre-fills the job with the template's items
+ *  (validated before the job row is created so a bad id can't leave a blank job behind). */
 export async function createServiceJobAction(formData: FormData): Promise<void> {
   await requirePerm("jobs");
   const bikeRaw = String(formData.get("bike_id") ?? "");
   const bikeId = bikeRaw !== "" && Number.isFinite(Number(bikeRaw)) ? Number(bikeRaw) : null;
   const customerName = String(formData.get("customer_name") ?? "").trim().slice(0, 120) || null;
   const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
+  const templateRaw = String(formData.get("template_id") ?? "");
+  let templateId: number | null = null;
+  if (templateRaw !== "") {
+    const parsed = Number(templateRaw);
+    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error("Ongeldig template-id");
+    templateId = Math.trunc(parsed);
+    const items = listTemplateItems(templateId);
+    if (items.length === 0) throw new Error("Template niet gevonden of geen onderdelen");
+  }
   const id = createServiceJob(bikeId, customerName, description);
+  if (templateId !== null) applyTemplateToJob(id, templateId); // copies template items into the job
   revalidatePath("/admin/service");
   // jump straight into the new job so parts/labor can be added immediately
   const { redirect } = await import("next/navigation");
   await actionRedirect(jobPath(id));
+}
+
+/** Issue #23 §2: apply a saved job template to an existing job (adds its items). */
+export async function applyTemplateToJobAction(formData: FormData): Promise<void> {
+  await requirePerm("jobs");
+  const jobId = Number(formData.get("job_id"));
+  const templateId = Number(formData.get("template_id"));
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
+  if (!Number.isFinite(templateId) || templateId <= 0) throw new Error("Ongeldig template-id");
+  applyTemplateToJob(Math.trunc(jobId), Math.trunc(templateId));
+  revalidatePath(jobPath(Math.trunc(jobId)));
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { db, listServiceJobs, listCatalog, listBikes } from "@/lib/db";
+import { db, listServiceJobs, listCatalog, listBikes, listJobTemplates } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EmptyState } from "@/components/ui";
 import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
@@ -35,6 +35,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
   const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents").pluck().all() as number[]));
   const catalog = listCatalog();
   const bikes = listBikes();
+  const templates = listJobTemplates(); // Issue #23 §2: optional template pre-fill on job creation
   const bikeName = (id: number | null) => {
     if (!id) return null;
     const b = bikes.find((x) => x.id === id);
@@ -68,6 +69,12 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
         </div>
         <textarea name="description" rows={2} placeholder="Wat moet er gebeuren? (reparatie, APK, onderhoud…)" maxLength={2000}
           className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
+        {templates.length > 0 && (
+          <select name="template_id" defaultValue="" className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
+            <option value="">— geen template (alleen omschrijving hierboven) —</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>Template: {t.name} ({t.item_count} {(t.item_count === 1 ? "item" : "items")})</option>)}
+          </select>
+        )}
         <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors">Object aanmaken →</button>
       </form>
 

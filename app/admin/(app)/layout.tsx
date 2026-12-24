@@ -18,6 +18,7 @@ const NAV: [string, string, Area | null][] = [
   ["/admin/afspraken", "nav.appointments", "appointments"],
   ["/admin/crm", "nav.crm", "customers"],
   ["/admin/service", "nav.service", "jobs"],
+  ["/admin/templates", "nav.templates", "settings"],
   ["/admin/nieuws", "nav.nieuws", "settings"],
   ["/admin/blokken", "nav.blokken", "settings"],
   ["/admin/voorwaarden", "nav.voorwaarden", "settings"],
