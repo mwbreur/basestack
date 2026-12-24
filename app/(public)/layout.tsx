@@ -1,4 +1,5 @@
 import { TopNav, MobileTabBar } from "@/components/Nav";
+import { AnnouncementStrip } from "@/components/AnnouncementStrip";
 import { Footer } from "@/components/Footer";
 import { CookieNotice } from "@/components/CookieNotice";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
@@ -18,6 +19,9 @@ export default async function PublicLayout({ children }: { children: React.React
   const lang = await getPublicLang();
   return (
     <>
+      {/* Issue #38B: owner-managed announcement — rendered above the nav in normal flow so it
+          pushes content down instead of overlaying the sticky header or the fixed mobile tab bar. */}
+      <AnnouncementStrip />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
       <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} />
       <main className="min-h-screen pb-safe">{children}</main>

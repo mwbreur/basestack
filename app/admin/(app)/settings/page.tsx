@@ -4,6 +4,7 @@ import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import {
+  saveAnnouncementAction,
   saveBrandingAction,
   saveColorsAction,
   saveContactAction,
@@ -39,6 +40,9 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 export default function WebsiteSettingsPage() {
   const logoRel = getSetting("brand_logo");
   const faviconRel = getSetting("brand_favicon");
+  const announcementEnabled = getSetting("announcement_enabled") === "true";
+  const announcementText = getSetting("announcement_text") ?? "";
+  const announcementDest = getSetting("announcement_dest") ?? "";
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
 
@@ -113,6 +117,28 @@ export default function WebsiteSettingsPage() {
             <input name="social_youtube" defaultValue={site.socials.youtube} placeholder="https://youtube.com/@…" className={input} />
           </div>
           <div className="sm:col-span-2">
+            <button className={btn}>Opslaan</button>
+          </div>
+        </form>
+      </Card>
+
+      {/* ── announcement strip (issue #38B) ── */}
+      <Card title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
+        <form action={saveAnnouncementAction} className="space-y-3">
+          <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+            <input type="checkbox" name="announcement_enabled" value="true" defaultChecked={announcementEnabled} className="h-4 w-4 accent-volt" />
+            Toon de aankondiging op de openbare site
+          </label>
+          <div>
+            <label className={label}>Berichttekst</label>
+            <input name="announcement_text" defaultValue={announcementText} placeholder="Bijv. kerstactie: 20% korting op alle helmen" className={input} />
+          </div>
+          <div>
+            <label className={label}>Bestemming (optioneel)</label>
+            <input name="announcement_dest" defaultValue={announcementDest} placeholder="/motoren of https://…" className={input} />
+            <p className="text-xs text-body/60 mt-1">Alleen http(s)-URL's of relatieve paden — javascript:/data:-links worden geweigerd. Een geldige bestemming maakt het bericht zelf klikbaar.</p>
+          </div>
+          <div>
             <button className={btn}>Opslaan</button>
           </div>
         </form>

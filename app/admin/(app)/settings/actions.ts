@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
+import { safeAnnouncementHref } from "@/lib/announcement";
 import { saveUploadedFile } from "@/lib/uploads";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
@@ -37,6 +38,20 @@ export async function saveSocialsAction(formData: FormData): Promise<void> {
   for (const key of ["social_instagram", "social_facebook", "social_youtube", "social_tiktok"]) {
     setIfPresent(formData, key);
   }
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
+/** Issue #38B: the announcement strip above the public site chrome (components/AnnouncementStrip.tsx). */
+export async function saveAnnouncementAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  // unchecked checkbox sends no field at all → deterministic "false" (no setIfPresent ambiguity)
+  const enabled = formData.get("announcement_enabled") === "true";
+  setSetting("announcement_enabled", enabled ? "true" : "false");
+  const text = String(formData.get("announcement_text") ?? "").trim();
+  setSetting("announcement_text", text); // empty input clears the override (same convention as the other keys)
+  const href = safeAnnouncementHref(String(formData.get("announcement_dest") ?? "")) ?? "";
+  setSetting("announcement_dest", href); // invalid/empty → no link on the strip
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
