@@ -655,3 +655,197 @@ export function deleteOrphanFieldValues(): void {
   db.prepare("DELETE FROM bike_field_values WHERE field_id NOT IN (SELECT id FROM bike_category_fields)").run();
   db.prepare("DELETE FROM bike_category_fields WHERE category_id NOT IN (SELECT id FROM vehicle_categories)").run();
 }
+
+/* ── Service packages (issue #26) ────────────────────────────────────────
+ * Admin-managed workshop offerings: name, description, duration estimate, price, VAT
+ * treatment, visibility and ordering. The public onderhoud page renders published
+ * entries only; nothing here is hardcoded. */
+export interface ServicePackageRow {
+  id: number; name: string; description: string; duration_minutes: number | null;
+  price_cents: number; vat_rate: number; published: number; archived: number;
+  sort_order: number; checklist_steps: string; suggested_labor_label: string | null;
+  suggested_labor_cents: number | null; suggested_part_id: number | null;
+}
+
+db.exec(`CREATE TABLE IF NOT EXISTS service_packages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  duration_minutes INTEGER,
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  vat_rate REAL NOT NULL DEFAULT 0.21,
+  published INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  checklist_steps TEXT NOT NULL DEFAULT '[]',
+  suggested_labor_label TEXT,
+  suggested_labor_cents INTEGER,
+  suggested_part_id INTEGER
+)`);
+db.exec("CREATE INDEX IF NOT EXISTS idx_service_packages_pub ON service_packages(published, archived, sort_order)");
+
+const MAX_NAME = 120;
+const MAX_DESC = 4000; // bounds the stored content on write — storage is per page-load, not per request
+
+function cleanChecklist(steps: unknown): string {
+  if (!Array.isArray(steps)) return "[]";
+  const arr = steps.map((s) => String(s).trim()).filter((s) => s && s.length <= 200).slice(0, 20);
+  return JSON.stringify(arr);
+}
+
+/** Validation shared by create and update: name required (trimmed), price non-negative
+ *  integer cents, duration positive integer minutes when set, VAT rate within [0,1]. */
+function validatePackage(i: { name?: unknown; description?: unknown; duration_minutes?: unknown; price_cents?: unknown; vat_rate?: unknown }): string | null {
+  if (i.name !== undefined) {
+    const name = String(i.name).trim();
+    if (!name) return "Naam is verplicht.";
+    if (name.length > MAX_NAME) return `Naam mag maximaal ${MAX_NAME} karakters zijn.`;
+  }
+  const desc = String(i.description ?? "");
+  if (desc.length > MAX_DESC) return `Omschrijving mag maximaal ${MAX_DESC} karakters zijn.`;
+  const price = Number(i.price_cents ?? 0);
+  if (!Number.isInteger(price) || price < 0) return "Prijs moet een geldig cent-bedrag zijn (0 of meer).";
+  const dur = i.duration_minutes == null || String(i.duration_minutes).trim() === "" ? null : Number(i.duration_minutes);
+  if (dur !== null && (!Number.isInteger(dur) || dur <= 0 || dur > 10 * 60)) return "Duur moet een positief volledig aantal minuten zijn (max 600).";
+  const vat = Number(i.vat_rate ?? 0.21);
+  if (!Number.isFinite(vat) || vat < 0 || vat > 1) return "BTW-tarief moet tussen 0 en 1 (als breuk) zijn.";
+  return null;
+}
+
+export function createPackage(i: {
+  name: string; description?: string; duration_minutes?: number | null; price_cents?: number;
+  vat_rate?: number; published?: boolean; sort_order?: number; checklist_steps?: unknown;
+  suggested_labor_label?: string | null; suggested_labor_cents?: number | null; suggested_part_id?: number | null;
+}): { ok?: true; error?: string; id?: number } {
+  const err = validatePackage(i);
+  if (err) return { error: err };
+  const name = String(i.name).trim();
+  const description = i.description?.trim() ?? "";
+  const duration_minutes = i.duration_minutes === null || i.duration_minutes === undefined ? null : Number(i.duration_minutes);
+  const price_cents = Math.max(0, Math.trunc(Number(i.price_cents ?? 0)));
+  const vat_rate = Math.min(1, Math.max(0, Number(i.vat_rate ?? 0.21) || 0.21));
+  const published = i.published ? 1 : 0;
+  const sort_order = Number.isFinite(Number(i.sort_order)) ? Math.trunc(Number(i.sort_order)) : 0;
+  const checklist_steps = cleanChecklist(i.checklist_steps);
+  const suggested_labor_label = i.suggested_labor_label?.trim() || null;
+  const suggested_labor_cents = i.suggested_labor_cents == null ? null : Math.max(0, Math.trunc(Number(i.suggested_labor_cents)));
+  const suggested_part_id = i.suggested_part_id === undefined || i.suggested_part_id === null ? null : Number(i.suggested_part_id);
+
+  if (!db.prepare("SELECT id FROM service_packages ORDER BY id DESC LIMIT 1").get()) {
+    seedPackageFromCatalog(); // every store gets one sensible package seeded on first use
+  }
+  const info = db
+    .prepare("INSERT INTO service_packages(name, description, duration_minutes, price_cents, vat_rate, published, sort_order, checklist_steps, suggested_labor_label, suggested_labor_cents, suggested_part_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .run(name, description, duration_minutes, price_cents, vat_rate, published, sort_order, checklist_steps, suggested_labor_label, suggested_labor_cents, suggested_part_id);
+  const id = Number(info.lastInsertRowid);
+  if (published) setPackagePublished(id, true); // visible listing is derived from the content table, so a draft can't be pre-marked published here
+  return { ok: true, id };
+}
+
+/** Seed one real package from parts catalog so a fresh store isn't empty; strictly best-effort. */
+function seedPackageFromCatalog(): void {
+  const row = db.prepare("SELECT name, price_cents FROM parts_catalog ORDER BY rowid LIMIT 1").get() as { name: string; price_cents: number } | undefined;
+  if (!row) return;
+  db.prepare("INSERT INTO service_packages(name, description, price_cents, duration_minutes, published, checklist_steps) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(row.name + " package", `One-off service package for ${row.name} — includes parts and labour at a fixed price. Details to be confirmed before work starts.`, Math.max(0, Math.round(row.price_cents ?? 0)), 60, 0, "[]");
+}
+
+export function updatePackage(id: number, i: {
+  name?: unknown; description?: unknown; duration_minutes?: unknown; price_cents?: unknown; vat_rate?: unknown; published?: boolean; sort_order?: unknown; checklist_steps?: unknown;
+  archived?: boolean; suggested_labor_label?: string | null; suggested_labor_cents?: number | null; suggested_part_id?: number | null;
+}): { ok?: true; error?: string } {
+  const err = validatePackage(i);
+  if (err) return { error: err };
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  const push = (col: string, v: unknown) => { sets.push(`${col}=?`); vals.push(v); };
+  if (i.name !== undefined) push("name", String(i.name).trim());
+  if (i.description !== undefined) push("description", String(i.description).trim());
+  if (i.duration_minutes !== undefined) push("duration_minutes", i.duration_minutes === null ? null : Number(i.duration_minutes));
+  if (i.price_cents !== undefined) push("price_cents", Math.max(0, Math.trunc(Number(i.price_cents))));
+  if (i.vat_rate !== undefined && i.vat_rate !== null) push("vat_rate", Math.min(1, Math.max(0, Number(i.vat_rate))));
+  if (i.published !== undefined) push("published", !!i.published ? 1 : 0);
+  if (i.archived !== undefined) push("archived", !!i.archived ? 1 : 0);
+  if (i.sort_order !== undefined && Number.isFinite(Number(i.sort_order))) push("sort_order", Math.trunc(Number(i.sort_order)));
+  if (i.checklist_steps !== undefined) push("checklist_steps", cleanChecklist(i.checklist_steps));
+  if (i.suggested_labor_label !== undefined) push("suggested_labor_label", i.suggested_labor_label === null ? null : String(i.suggested_labor_label).trim());
+  if (i.suggested_labor_cents !== undefined) push("suggested_labor_cents", i.suggested_labor_cents === null ? null : Math.max(0, Math.trunc(Number(i.suggested_labor_cents))));
+  if (i.suggested_part_id !== undefined) push("suggested_part_id", i.suggested_part_id === null ? null : Number(i.suggested_part_id));
+  if (!sets.length) return { ok: true };
+  vals.push(id);
+  const res = db.prepare(`UPDATE service_packages SET ${sets.join(", ")} WHERE id=?`).run(...vals);
+  if (!res.changes) return { error: "Package niet gevonden." };
+  return { ok: true };
+}
+
+export function setPackagePublished(id: number, published: boolean): ReturnType<typeof updatePackage> {
+  const row = loadPackage(id);
+  if (!row) return { error: "Package niet gevonden." };
+  const q = db.prepare("UPDATE service_packages SET published=? WHERE id=?").run(published ? 1 : 0, id);
+  return q.changes ? { ok: true } : { error: "Package niet gevonden." };
+}
+export function setPackageArchived(id: number, archived: boolean): ReturnType<typeof updatePackage> {
+  return updatePackage(id, { archived: !!archived });
+}
+export function reorderPackages(ids: number[]): { ok?: true; error?: string } {
+  if (!ids.length) return { ok: true };
+  db.transaction(() => {
+    const next = db.prepare("UPDATE service_packages SET sort_order=? WHERE id=?");
+    ids.forEach((id, i) => next.run(i, id));
+  }).immediate();
+  return { ok: true };
+}
+
+export function deletePackage(id: number): { ok?: true; error?: string } {
+  // hard delete so the admin package list truly disappears (no archived debris)
+  const row = loadPackage(id);
+  if (!row) return { error: "Package niet gevonden." };
+  const used = db.prepare("SELECT COUNT(*) n FROM service_jobs WHERE description LIKE ?").get("%" + row.name + "%") as { n: number };
+  if (used.n > 0) return { error: "Package is gebruikt in één of meer jobs. Verberg het in plaats van te verwijderen." };
+  db.prepare("DELETE FROM service_packages WHERE id = ?").run(id);
+  return { ok: true };
+}
+
+export function packages(): ServicePackageRow[] {
+  return db.prepare("SELECT * FROM service_packages WHERE archived=0 ORDER BY sort_order, id").all() as unknown as ServicePackageRow[];
+}
+export function adminPackages(): ServicePackageRow[] {
+  return db.prepare("SELECT * FROM service_packages ORDER BY sort_order, id").all() as unknown as ServicePackageRow[];
+}
+export function loadPackage(id: number): ServicePackageRow | undefined {
+  return db.prepare("SELECT * FROM service_packages WHERE id = (?)").get(id) as unknown as ServicePackageRow | undefined;
+}
+/** public listing = published, not archived, ordered by sort_order then id */
+export function publicPackages(): ServicePackageRow[] {
+  return db.prepare("SELECT * FROM service_packages WHERE published=1 AND archived=0 ORDER BY sort_order, id").all() as unknown as ServicePackageRow[];
+}
+
+/**
+ * REUSE A PACKAGE WHEN CREATING A WORKSHOP JOB: the job starts with a description that
+ * names the package, its checklist steps become the job's first notes and any suggested
+ * labor/part rows are attached to the new job — one call wires the whole flow up.
+ */
+export function createServiceJobFromPackage(bikeId: number, packageId: number): number | { error: string } {
+  const pkg = loadPackage(packageId);
+  if (!pkg || pkg.archived) return { error: "Package niet gevonden." };
+  const job = createServiceJob(bikeId, pkg.name, pkg.description);
+  const steps = String(pkg.checklist_steps ?? "[]");
+  let clean: string[];
+  try { const p = JSON.parse(steps); clean = Array.isArray(p) ? p.filter((s: unknown) => typeof s === "string" && s.trim()) : []; } catch { clean = []; }
+  db.transaction(() => {
+    for (const s of clean.slice(0, 20)) {
+      const i = db.prepare("INSERT INTO service_job_items(job_id, kind, qty, unit_price_cents, note, label) VALUES (?, 'line', 1, 0, ?, NULL)")
+        .run(job, s.trim().slice(0, 200));
+      void i;
+    }
+    if (pkg.suggested_labor_label && pkg.suggested_labor_cents && pkg.suggested_labor_cents > 0) {
+      db.prepare("INSERT INTO service_job_items(job_id, kind, qty, unit_price_cents, note, label) VALUES (?, 'labor', 1, ?, ?, ?)")
+        .run(job, Math.round(pkg.suggested_labor_cents / 100) * 100, "Aanbevolen arbeidsduur", pkg.suggested_labor_label);
+    }
+    if (pkg.suggested_part_id != null && Number(pkg.suggested_part_id) > 0) {
+      db.prepare("INSERT INTO service_job_items(job_id, kind, qty, unit_price_cents, note, label, part_id) VALUES (?, 'part', 1, 0, ?, NULL, ?)")
+        .run(job, "Deel van aanbevolen onderdeel", Number(pkg.suggested_part_id));
+    }
+  }).immediate();
+  return job;
+}

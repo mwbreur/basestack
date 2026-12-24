@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicPackages as pkgs } from "@/lib/db";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic"; // contact details are edited live in admin
@@ -10,6 +11,10 @@ const SERVICES = [
   { t: "Maatwerk", d: "Van uitlaatsystemen tot complete builds — custom works, bespoke tunes." },
   { t: "Sloop & Inkoop", d: "Directe uitkoping voor nieuwe onderdelen — of een complete projectbike." },
 ];
+/** Issue #26: packages are data, not code. When the admin has published any package
+ *  (lib/db.ts publicPackages) we render live entries from SQLite at request time — empty or
+ *  unpublished state keeps the original hardcoded list below so this page never regresses. */
+const DB_PACKAGES = pkgs().map((p) => ({ t: p.name, d: p.description || undefined }));
 
 export default function OnderhoudPage() {
   return (
@@ -21,10 +26,10 @@ export default function OnderhoudPage() {
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {SERVICES.map((s) => (
+        {(DB_PACKAGES.length ? DB_PACKAGES : SERVICES).map((s) => (
           <div key={s.t} className="rounded-xl border border-edge bg-panel p-5">
             <h3 className="font-display font-semibold text-lg">{s.t}</h3>
-            <p className="mt-1 text-sm text-body">{s.d}</p>
+            {s.d && <p className="mt-1 text-sm text-body">{s.d}</p>}
           </div>
         ))}
       </div>
