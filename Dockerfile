@@ -3,6 +3,9 @@
 FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 
+# Build tools for native addons (e.g. better-sqlite3 when no prebuilt binary matches)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+
 # BASE_PATH is baked into the Next.js build output; pass --build-arg BASE_PATH=/shop for sub-path mounts.
 ARG BASE_PATH=""
 ENV BASE_PATH=${BASE_PATH}
