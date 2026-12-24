@@ -3,11 +3,11 @@ import {resolveVatRate, resolveDefaultPaymentTerms} from "@/lib/invoice-defaults
 import { fmtAmount } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes, listJobTemplates } from "@/lib/db";
+import { getServiceJob, listJobItems, listCatalog, jobTotalCents, listBikes, listJobTemplates, listJobStatuses, listStatusTransitions } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { PopupLink } from "@/components/PopupLink";
 import { absPath } from "@/lib/absPath";
-import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction, applyTemplateToJobAction } from "../actions";
+import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction, applyTemplateToJobAction, setJobStatusAction } from "../actions";
 import { site } from "@/lib/site";
 
 export const metadata = { title: "Service object — admin" };
@@ -27,6 +27,14 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
   const items = listJobItems(jobId);
   const catalog = listCatalog();
   const templates = listJobTemplates(); // Issue #23 §2: reusable job templates
+  // Issue #23 §4: configurable workflow status — the card only renders when at least one
+  // status is configured; offers exactly the transitions the admin configured (or all
+  // others when none are defined for the current status).
+  const statuses = listJobStatuses();
+  const currentStatusId = job.status ?? null;
+  const currentStatusName = statuses.find((s) => s.id === currentStatusId)?.name ?? null;
+  const edges = currentStatusId !== null ? listStatusTransitions(currentStatusId) : [];
+  const allowedTransitions = statuses.filter((s) => s.id !== currentStatusId && (edges.length === 0 || edges.includes(s.id)));
   const {invoice,issued,version,legacy}=readInvoice(jobId)
   const credit=issued?readInvoice(jobId,true).invoice:null
   const posting=(await searchParams).posting
@@ -117,6 +125,32 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">Toepassen</button>
           </div>
         </form>
+      )}
+
+      {/* Issue #23 §4: workflow status card — rendered only when statuses are configured */}
+      {statuses.length > 0 && (
+        <div className="rounded-xl border border-edge bg-panel p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="text-xs font-semibold text-white uppercase tracking-wide">Werkstatus</div>
+            {currentStatusName ? (
+              <div className="text-xs text-body/70">Huidige status: <span className="text-white font-semibold">{currentStatusName}</span></div>
+            ) : (
+              <div className="text-xs text-body/60">Nog geen status — job wordt niet van status voorzien (standgedrag).</div>
+            )}
+          </div>
+          {allowedTransitions.length > 0 ? (
+            <form action={setJobStatusAction} className="flex gap-2">
+              <input type="hidden" name="job_id" value={jobId} />
+              <select name="status_id" required className="flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
+                <option value="">— kies nieuwe status —</option>
+                {allowedTransitions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">Toepassen</button>
+            </form>
+          ) : (
+            <div className="text-xs text-body/60">Geen andere statussen geconfigureerd om naar over te zetten — maak eerst een extra status onder Statussen.</div>
+          )}
+        </div>
       )}
 
       {/* factuur module — alle wettelijk verplichte velden bewerkbaar */}

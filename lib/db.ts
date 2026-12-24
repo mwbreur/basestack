@@ -605,7 +605,7 @@ export const updateCatalogItem = (id: number, name: string, priceCents: number):
   db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ? WHERE id = ?").run(name.slice(0, 120), Math.max(0, Math.round(priceCents)), id);
 };
 
-export interface ServiceJobRow { id: number; bike_id: number | null; customer_name: string | null; description: string; created_at: number }
+export interface ServiceJobRow { id: number; bike_id: number | null; customer_name: string | null; description: string; created_at: number; status?: number | null }
 export const listServiceJobs = (): (ServiceJobRow & { total_cents: number })[] =>
   db.prepare(`SELECT j.*, COALESCE((SELECT SUM(qty*unit_price_cents) FROM service_job_items WHERE job_id = j.id), 0) AS total_cents
               FROM service_jobs j ORDER BY j.created_at DESC, j.id DESC`).all() as (ServiceJobRow & { total_cents: number })[];
@@ -1319,5 +1319,99 @@ export const applyTemplateToJob = (jobId: number, templateId: number): number =>
       }
     }
     return applied;
+  }).immediate();
+};
+
+/* ── Issue #23 §4: configurable job workflow statuses + transition edges ────────────────
+   Enforcement follows configuration granularity ("enforce only what is configured"):
+     - no statuses defined  → jobs are not status-tracked (default; the UI hides the control)
+     - a status has no outgoing edges defined → moves from it are allowed (never block work)
+     - edges defined for X   → only those transitions are allowed out of X
+   Initial assignment (NULL → any existing status) is always allowed. Deleting a status
+   un-tracks jobs holding it (their status becomes NULL); transitions referencing the
+   deleted id disappear with it. */
+
+db.exec(`CREATE TABLE IF NOT EXISTS job_statuses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  position INTEGER NOT NULL DEFAULT 0
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS job_status_transitions (
+  from_status_id INTEGER NOT NULL REFERENCES job_statuses(id) ON DELETE CASCADE,
+  to_status_id INTEGER NOT NULL REFERENCES job_statuses(id) ON DELETE CASCADE,
+  PRIMARY KEY (from_status_id, to_status_id)
+)`);
+// service_jobs.status is INTEGER-typed and nullable — addColumnIfMissing is TEXT-only.
+{
+  const cols = (db.prepare("PRAGMA table_info(service_jobs)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("status")) db.exec("ALTER TABLE service_jobs ADD COLUMN status INTEGER REFERENCES job_statuses(id)");
+}
+
+export const listJobStatuses = (): { id: number; name: string; position: number }[] =>
+  db.prepare("SELECT id, name, position FROM job_statuses ORDER BY position, id").all() as any;
+
+export const createJobStatus = (name: string, position?: number): number => {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) throw new Error("Statusnaam is verplicht.");
+  return db.transaction(() => {
+    const row = db.prepare("SELECT MAX(position) AS m FROM job_statuses").get() as { m: number | null };
+    const given = Number(position);
+    const pos = Number.isFinite(given) ? Math.trunc(given) : (Number(row?.m ?? -1) + 1);
+    const info = db.prepare("INSERT INTO job_statuses (name, position) VALUES (?, ?)").run(trimmed, pos);
+    return Number(info.lastInsertRowid);
+  })();
+};
+
+export const deleteJobStatus = (id: number): void => {
+  db.transaction(() => {
+    const jobs = db.prepare("SELECT id FROM service_jobs WHERE status = ?").all(id) as { id: number }[];
+    for (const j of jobs) db.prepare("UPDATE service_jobs SET status = NULL WHERE id = ?").run(j.id);
+    db.prepare("DELETE FROM job_status_transitions WHERE from_status_id = ? OR to_status_id = ?").run(id, id);
+    db.prepare("DELETE FROM job_statuses WHERE id = ?").run(id);
+  })();
+};
+
+export const listStatusTransitions = (fromId: number): number[] =>
+  (db.prepare("SELECT to_status_id FROM job_status_transitions WHERE from_status_id = ? ORDER BY to_status_id").all(fromId) as { to_status_id: number }[]).map((r) => Number(r.to_status_id));
+
+/** Replace the outgoing-edge set of one status. Invalid (non-existent / non-integer) target ids
+ *  are rejected before anything is written; an empty list means "no edges" = unconfigured
+ *  (= moves from this status are not blocked). */
+export const replaceStatusTransitions = (fromId: number, toIds: number[]): void => {
+  const cleaned = Array.from(new Set(toIds.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n !== fromId)));
+  if (cleaned.length > 0) {
+    const existing = db.prepare(`SELECT id FROM job_statuses WHERE id IN (${cleaned.join(",")})`).all() as { id: number }[];
+    const have = new Set(existing.map((r) => Number(r.id)));
+    if (have.size !== cleaned.length) throw new Error("Ongeldige status-transition-id's");
+  }
+  db.transaction(() => {
+    db.prepare("DELETE FROM job_status_transitions WHERE from_status_id = ?").run(fromId);
+    for (const toId of cleaned) db.prepare("INSERT OR IGNORE INTO job_status_transitions (from_status_id, to_status_id) VALUES (?, ?)").run(fromId, toId);
+  })();
+};
+
+/** Move a job's status. Enforcement follows configuration granularity (see block header):
+ *  NULL→any is always allowed; from a status with no outgoing edges everything is allowed;
+ *  from a status WITH outgoing edges only those edges are allowed. Unknown name = rejected. */
+export const setJobStatus = (jobId: number, statusName: string): void => {
+  db.transaction(() => {
+    const job = db.prepare("SELECT status FROM service_jobs WHERE id = ?").get(jobId) as { status: number | null } | undefined;
+    if (!job) throw new Error("Job niet gevonden");
+    const currentId = job.status ?? null;
+    const target = db.prepare("SELECT id, name FROM job_statuses WHERE name = ?").get(String(statusName ?? "").trim()) as { id: number; name: string } | undefined;
+    if (!target) throw new Error(`Status "${statusName}" is niet geconfigureerd — maak deze eerst onder Statusen`);
+    const targetId = Number(target.id);
+    if (currentId === targetId) return; // already in that status
+    if (currentId !== null) {
+      const edges = db.prepare("SELECT to_status_id FROM job_status_transitions WHERE from_status_id = ?").all(currentId) as { to_status_id: number }[];
+      if (edges.length > 0) {
+        const allowed = new Set(edges.map((e) => Number(e.to_status_id)));
+        if (!allowed.has(targetId)) {
+          const from = db.prepare("SELECT name FROM job_statuses WHERE id = ?").get(currentId) as { name: string } | undefined;
+          throw new Error(`Geen overgang van "${from?.name ?? "?"}" naar "${target.name}" — configureer die eerst onder Statusen`);
+        }
+      }
+    }
+    db.prepare("UPDATE service_jobs SET status = ? WHERE id = ?").run(targetId, jobId);
   }).immediate();
 };

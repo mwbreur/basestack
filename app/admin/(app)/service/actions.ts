@@ -8,7 +8,7 @@ import { requirePerm } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
-  applyTemplateToJob, listTemplateItems, listJobTemplates,
+  applyTemplateToJob, listTemplateItems, listJobTemplates, setJobStatus, listJobStatuses,
 } from "@/lib/db";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
@@ -55,6 +55,22 @@ export async function applyTemplateToJobAction(formData: FormData): Promise<void
   if (!Number.isFinite(templateId) || templateId <= 0) throw new Error("Ongeldig template-id");
   applyTemplateToJob(Math.trunc(jobId), Math.trunc(templateId));
   revalidatePath(jobPath(Math.trunc(jobId)));
+}
+
+/** Issue #23 §4: move a job to another configured workflow status. Enforcement lives in
+ *  setJobStatus (lib/db.ts): a status blocks moves only when its admin defined outgoing
+ *  transitions; the card on the job page only offers the allowed targets. */
+export async function setJobStatusAction(formData: FormData): Promise<void> {
+  await requirePerm("jobs");
+  const jobId = Number(formData.get("job_id"));
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
+  const statusId = Number(formData.get("status_id"));
+  if (!Number.isFinite(statusId) || statusId <= 0) throw new Error("Ongeldige status-id");
+  const target = listJobStatuses().find((s) => s.id === Math.trunc(statusId));
+  if (!target) throw new Error("Status niet geconfigureerd — maak deze eerst onder Statusen");
+  setJobStatus(Math.trunc(jobId), target.name);
+  revalidatePath(jobPath(Math.trunc(jobId)));
+  revalidatePath("/admin/service");
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {
