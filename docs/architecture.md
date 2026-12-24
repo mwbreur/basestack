@@ -6,7 +6,7 @@ BaseStack runs as a **single Node.js process** with **one SQLite database file**
 
 | Layer | Choice |
 |---|---|
-| Framework | **Next.js 15** (App Router, Server Components, Server Actions) + **React 19** + **TypeScript 5.7** |
+| Framework | **Next.js 16** (App Router, Server Components, Server Actions) + **React 19** + **TypeScript 5.9** |
 | Server | Custom **`server.mjs`** enforcing trusted-proxy socket peer validation (`lib/client-address.mjs`) |
 | Database | **SQLite** via `better-sqlite3` (WAL mode) at `data/motoschurink.db` |
 | Styling | **Tailwind CSS v4** with 4 runtime CSS custom properties (`volt`, `ink`, `panel`, `edge`) |
