@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".roles-test-"));
-const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
+const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "test-only-seed-password" };
 let server;
 try {
   // Symlink the built app + deps so `next start` resolves inside the disposable install.
@@ -75,7 +75,7 @@ try {
     return { headers: { cookie: cookie.split(";")[0] } };
   }
 
-  const owner = await loginAs("eigenaar", "demo1234");
+  const owner = await loginAs("eigenaar", env.BASESTACK_SEED_PASSWORD);
   const admin = await loginAs("admin1", "demo1234");
   const mechanic = await loginAs("monteur", "demo1234");
   const sales = await loginAs("commercial", "demo1234");
