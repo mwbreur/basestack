@@ -42,17 +42,26 @@ let failures = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) failures++; };
 
 /**
- * Candidate action ids for a page: hex-looking strings in its compiled server chunk,
- * exactly like scripts/test-passkey-challenges.mjs does for the login action. These forms
- * are JS-only (no $ACTION_ID_ hidden inputs in SSR HTML), so the compiled chunk is the
- * discovery source; every candidate is then verified BY EFFECT before it counts.
+ * Candidate action ids for a page. These forms are JS-only (no $ACTION_ID_ hidden
+ * inputs in SSR HTML), so ids come from the build output, not the served HTML:
+ * - Next ≤15 (webpack): hex strings in the compiled route chunk .next/server/<routeKey>.js
+ * - Next 16+ (Turbopack): the per-route registry .next/server/<routeKey>/server-reference-manifest.json,
+ *   whose "node" keys ARE the action ids (values carry exportedName + source filename).
+ * Every candidate is still verified BY EFFECT before it counts.
  */
 function candidateIds(routeKey) {
   const ids = new Set();
+  // Next 16+ / Turbopack: authoritative registry; routeKey maps to a directory because
+  // its "/" separators are literal path segments. Absent on older builds → fallback below.
   try {
-    const src = fs.readFileSync(path.join(process.cwd(), ".next", "server", routeKey + ".js"), "utf8");
+    const reg = JSON.parse(fs.readFileSync(path.join(".next", "server", routeKey, "server-reference-manifest.json"), "utf8"));
+    for (const id of Object.keys(reg.node ?? {})) ids.add(id);
+  } catch { /* absent under webpack-era builds — covered below */ }
+  // webpack-era layout (Next ≤15): one compiled file per route at .next/server/<routeKey>.js
+  try {
+    const src = fs.readFileSync(path.join(".next", "server", routeKey + ".js"), "utf8");
     for (const m of src.matchAll(/[a-f0-9]{32,64}/g)) ids.add(m[0]);
-  } catch { /* chunk missing — stale build? */ }
+  } catch { /* absent — nothing to probe */ }
   return [...ids];
 }
 

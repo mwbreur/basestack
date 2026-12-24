@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Release" src="https://img.shields.io/badge/release-v0.0.2-8b5cf6?style=for-the-badge" />
-  <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
@@ -112,8 +112,8 @@ Prebuilt images publish to **`ghcr.io/mwbreur/basestack`** on `main` and `v*` ta
 ```mermaid
 flowchart LR
     Visitor["Public Visitor / Admin Browser"] --> Proxy["Reverse Proxy (optional BASE_PATH)"]
-    Proxy --> Server["server.mjs + Next.js 15 App Router"]
-    Server --> MW["middleware.ts (upload cap, basePath self-heal)"]
+    Proxy --> Server["server.mjs + Next.js 16 App Router"]
+    Server --> MW["proxy.ts (upload cap, basePath self-heal)"]
     MW --> Public["Public Routes (/, /motoren, /inkoop, /contact)"]
     MW --> Admin["Admin Routes (/admin/* + requireAdmin)"]
     Public --> Abuse["lib/abuse.ts (HMAC per-client + circuit breaker)"]
@@ -129,7 +129,7 @@ flowchart LR
 
 | Layer | Technology |
 |---|---|
-| Framework | **Next.js 15** (App Router, Server Components, Server Actions) + **React 19** + **TypeScript 5.7** |
+| Framework | **Next.js 16** (App Router, Server Components, Server Actions) + **React 19** + **TypeScript 5.7** |
 | Database | **SQLite** via `better-sqlite3` (WAL mode) — single file at `data/motoschurink.db` |
 | Styling | **Tailwind CSS v4** — mobile-first dark theme with runtime CSS custom properties |
 | Media | **sharp** (validated MIME type + dimensions, resized into `uploads/`, served via `/api/media/...`) |

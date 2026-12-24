@@ -13,6 +13,7 @@ Changes landed on `main` after [`v0.0.2`](https://github.com/mwbreur/basestack/r
 
 ### Changed
 - **Unified invoice ledger & fresh schema repair** *(3e03484)* — consolidated issuance and credit-note handling in `lib/invoice-ledger.mjs`, repaired fresh database schema creation, imported pre-existing frozen `issued_snapshot` rows into `invoice_documents`, and updated `README.md`, `DEPLOY.md`, and `scripts/test-invoice-snapshot.mjs`.
+- **Next.js 15 → 16 migration** *(issue #60)* — bumped to `next@^16.0.0` (Turbopack is now the default bundler). Process + caveats documented in issue #60: config key `middlewareClientMaxBodySize` → `experimental.proxyClientMaxBodySize`; `middleware.ts` → `proxy.ts` with the exported function renamed to `proxy` (Next 16 enforces the export name); action-id discovery in `scripts/test-form-throttle.mjs` and `scripts/test-passkey-challenges.mjs` re-pointed at Turbopack's chunk layout (`.next/server/chunks/ssr/*_actions_mjs_*.js`) with the webpack-era paths kept as fallback. TypeScript 7.x deliberately NOT adopted yet: it drops the `transpileModule` JS API the test hook relies on — decision + trigger conditions in issue #60.
 
 ---
 

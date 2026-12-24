@@ -24,7 +24,7 @@ function decodePayload(token: string): { sub?: string; exp?: number } | null {
   }
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // Self-heal doubled basePath (stale browser caches of old redirects, bad
   // bookmarks): a request carrying the mount prefix twice arrives here with

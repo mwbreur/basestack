@@ -17,7 +17,7 @@ BaseStack runs as a **single Node.js process** with **one SQLite database file**
 
 1. Optional reverse proxy forwards requests (root or `BASE_PATH` sub-path) to `server.mjs`.
 2. `server.mjs` validates the socket peer against `BASESTACK_TRUSTED_PROXY` before honoring forwarded client IP headers.
-3. `middleware.ts` enforces the `50mb` upload body cap and self-heals doubled `BASE_PATH` prefix requests (`307`).
+3. `proxy.ts` (formerly `middleware.ts`) enforces the `50mb` upload body cap and self-heals doubled `BASE_PATH` prefix requests (`307`).
 4. Public routes (`/`, `/motoren`, `/inkoop`, `/onderhoud`, `/contact`, `/over`, `/privacy`, `/voorwaarden`) run shared abuse controls (`lib/abuse.ts`).
 5. Admin routes (`/admin/*`) enforce session auth via `requireAdmin()` inside every mutating server action (defense-in-depth).
 

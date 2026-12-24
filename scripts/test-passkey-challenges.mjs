@@ -34,9 +34,19 @@ const challengeRows = (u) => db.prepare("SELECT kind, user_id, expires_at FROM p
 // ---- 0. sanity: the action ids must be discoverable from the current build
 const chunkFiles = [];
 {
-  const dir = path.join(".next", "static", "chunks", "app", "admin", "(auth)", "login");
-  if (!fs.existsSync(dir)) { console.error("FAIL: no built login chunks — run `npm run build` first"); process.exit(1); }
-  for (const f of fs.readdirSync(dir)) if (/^page-.*\.js$/.test(f)) chunkFiles.push(path.join(dir, f));
+  // Next 16 / Turbopack: the login page's server actions compile into
+  // .next/server/chunks/ssr/<mangled>_actions_mjs_<hash>.js (route "/" → "_" on disk).
+  const ssrDir = path.join(".next", "server", "chunks", "ssr");
+  try {
+    for (const f of fs.readdirSync(ssrDir))
+      if (f.includes("app_admin_(auth)_login_page_actions") && f.endsWith(".js")) chunkFiles.push(path.join(ssrDir, f));
+  } catch { /* dir missing — fall through to the webpack-era layout */ }
+  if (!chunkFiles.length) {
+    // webpack-era layout (Next ≤15): compiled client chunks per route
+    const dir = path.join(".next", "static", "chunks", "app", "admin", "(auth)", "login");
+    if (fs.existsSync(dir))
+      for (const f of fs.readdirSync(dir)) if (/^page-.*\.js$/.test(f)) chunkFiles.push(path.join(dir, f));
+  }
 }
 if (!chunkFiles.length) { console.error("FAIL: no login page chunk found — run `npm run build` first"); process.exit(1); }
 
