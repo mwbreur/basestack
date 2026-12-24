@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { getTermsText } from "@/lib/terms";
 import { getPublicLang, t } from "@/lib/public-i18n";
+import { pageSeo } from "@/lib/seo";
 
-export async function metadata(): Promise<Metadata> {
+export async function generateMetadata() {
   const lang = await getPublicLang();
-  return { title: t(lang, "terms.metadata.title") };
+  return pageSeo({ title: t(lang, "terms.metadata.title"), path: "/voorwaarden" });
 }
 export const dynamic = "force-dynamic"; // always render the current stored text, never a build-time snapshot
 

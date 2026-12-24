@@ -54,3 +54,8 @@ export default function OnderhoudPage() {
     </section>
   );
 }
+/* Issue #38A: per-route SEO metadata (canonical + OG/Twitter) via lib/seo. */
+import { pageSeo } from "@/lib/seo";
+export async function generateMetadata() {
+  return pageSeo({ title: "Onderhoud & Reparatie — MotoSchurink", path: "/onderhoud" });
+}

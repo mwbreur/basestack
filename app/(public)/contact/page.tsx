@@ -54,3 +54,9 @@ export default async function ContactPage() {
     </section>
   );
 }
+/* Issue #38A: per-route SEO metadata (canonical + OG/Twitter) via lib/seo. */
+import { pageSeo } from "@/lib/seo";
+export async function generateMetadata() {
+  const lang = await getPublicLang();
+  return pageSeo({ title: `${t(lang, "contact.titlePre")} ${t(lang, "contact.titleAccent")}`, path: "/contact" });
+}

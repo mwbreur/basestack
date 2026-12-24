@@ -1,8 +1,9 @@
 import { getPublicLang, t } from "@/lib/public-i18n";
+import { pageSeo } from "@/lib/seo";
 import type { Metadata } from "next";
-export async function metadata(): Promise<Metadata> {
+export async function generateMetadata() {
   const lang = await getPublicLang();
-  return { title: t(lang, "over.metadata.title") };
+  return pageSeo({ title: t(lang, "over.metadata.title"), path: "/over" });
 }
 
 /* Placeholder photography blocks — replace with real .webp files in /public or uploads/ later. */

@@ -80,5 +80,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const lang = await getPublicLang();
   const { slug } = await params;
   const bike = listBikes().find((b) => b.slug === slug);
-  return { title: bike ? `${bike.make} ${bike.model} — MotoSchurink` : t(lang, "detail.metaFallback") };
+  return pageSeo({ title: bike ? `${bike.make} ${bike.model} — MotoSchurink` : t(lang, "detail.metaFallback"), path: `/motoren/${slug}` });
 }
+import { pageSeo } from "@/lib/seo";

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { getPublicLang, t } from "@/lib/public-i18n";
+import { pageSeo } from "@/lib/seo";
 
-export async function metadata(): Promise<Metadata> {
+export async function generateMetadata() {
   const lang = await getPublicLang();
-  return { title: t(lang, "privacy.metadata.title") };
+  return pageSeo({ title: t(lang, "privacy.metadata.title"), path: "/privacy" });
 }
 
 /** Placeholder copy — replace before launch with final legal text. */

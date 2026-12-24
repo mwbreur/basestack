@@ -1,9 +1,10 @@
 import { InkoopForm } from "@/components/InkoopForm";
 import { getPublicLang, t } from "@/lib/public-i18n";
+import { pageSeo } from "@/lib/seo";
 
 export async function generateMetadata() {
   const lang = await getPublicLang();
-  return { title: t(lang, "inkoop.metaTitle") };
+  return pageSeo({ title: t(lang, "inkoop.metaTitle"), path: "/inkoop" });
 }
 
 export default async function InkoopPage() {

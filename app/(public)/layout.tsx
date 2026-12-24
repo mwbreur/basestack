@@ -1,5 +1,6 @@
 import { TopNav, MobileTabBar } from "@/components/Nav";
 import { AnnouncementStrip } from "@/components/AnnouncementStrip";
+import { LocalBusinessJsonLd } from "@/components/LocalBusinessJsonLd";
 import { Footer } from "@/components/Footer";
 import { CookieNotice } from "@/components/CookieNotice";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
@@ -30,6 +31,8 @@ export default async function PublicLayout({ children }: { children: React.React
       <MobileTabBar lang={lang} />
       <CookieNotice lang={lang} />
       <FloatingWhatsApp lang={lang} />
+      {/* Issue #38A: schema.org LocalBusiness identity on every public URL */}
+      <LocalBusinessJsonLd />
     </>
   );
 }
