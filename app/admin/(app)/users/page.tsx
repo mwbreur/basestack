@@ -17,7 +17,7 @@ export default async function UsersPage() {
   const owned = users.filter((u) => u.role === "owner");
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">Gebruikers</h1>
       <p className="text-sm text-body">
         Staff accounts and roles. Changes apply immediately — a role change takes effect on the next request

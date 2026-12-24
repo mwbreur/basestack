@@ -17,7 +17,7 @@ export default async function TemplatesPage() {
   const catalog = listCatalog();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">Jobtemplates</h1>
       <p className="text-sm text-body">
         Herbruikbare bundlediensten: onderdelen verwijzen naar de catalogue (de prijs wordt op het moment

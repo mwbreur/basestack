@@ -16,7 +16,7 @@ export default async function JobFieldDefsPage() {
   const defs = listJobFieldDefs();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-xl font-semibold text-white">Jobvelden</h1>
       <p className="text-sm text-body/70">
         Optionele velden die op elk service object getoond worden (instellingen zijn database-gedreven, geen code-wijzigingen nodig).

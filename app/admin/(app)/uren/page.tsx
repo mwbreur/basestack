@@ -9,7 +9,7 @@ const DAY_KEYS = ["ma", "di", "wo", "do", "vr", "za", "zo"] as const;
 export default function UrenPage() {
   const raw = getHoursRaw();
   return (
-    <div className="max-w-xl">
+    <div>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-1">Openingstijden</h1>
       <p className="text-body text-sm mb-6">Per dag in te vullen — vul &quot;gesloten&quot; in voor een vrije dag of feestdag. Wijzigingen zijn direct live.</p>
       <form action={saveHours} className="space-y-3">

@@ -10,7 +10,7 @@ const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", 
 export default function NieuwsAdminPage() {
   const posts = listNieuws();
   return (
-    <div className="max-w-3xl">
+    <div>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-1">Nieuws</h1>
       <p className="text-body text-sm mb-6">Berichten op de homepage — tekst en optioneel een foto.</p>
 
