@@ -52,7 +52,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
       <form method="GET" className="flex flex-wrap gap-3 items-end">
         <input name="q" defaultValue={q} placeholder="Zoek klant / omschrijving…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
         <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
-        {filterActive && <a href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</a>}
+        {filterActive && <Link href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} objecten</p>}
 
@@ -108,9 +108,9 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
       )}
       {totalPages > 1 && (
         <nav className="flex items-center gap-3 text-sm" aria-label="Paginatie">
-          {page > 1 ? <a href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</a> : null}
+          {page > 1 ? <Link href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</Link> : null}
           <span className="text-body">Pagina {page} / {totalPages}</span>
-          {page < totalPages ? <a href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</a> : null}
+          {page < totalPages ? <Link href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</Link> : null}
         </nav>
       )}
 
