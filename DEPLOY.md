@@ -21,7 +21,7 @@ If you've never used SSH before: open Terminal (Mac) / Command Prompt→`ssh` (W
 Run these **on the server**, in order:
 
 **1.1 — get Node.js on the server (supported LTS: v22, v24 or v26).** The current better-sqlite3 dependency requires Node.js 22 or newer. Check first: `node --version`
-- If it prints v20.x, v22.x or v24.x → skip to 1.2.
+- If it prints v22.x, v24.x or v26.x → skip to 1.2.
 - Debian/Ubuntu with admin rights (installs Node 22 LTS):
   ```
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
@@ -177,7 +177,7 @@ sudo certbot --nginx -d your-domain.tld    # installs the certificate + auto-ren
    tar czf ~/basestack-backup-$(date +%F).tgz data uploads .env.local
    ```
    Copy that file off the server regularly (scp to your laptop, or a sync tool). If the disk dies this is everything. **Do this before real traffic.**
-4. Test that a recovery works: on a second folder/machine, untar the backup + **`npm install` + `npm run build` + `npm start`** — the site comes back exactly as it was.
+4. Test that a recovery works: on a second folder/machine, untar the backup + **`npm ci` + `npm run build` + `npm start`** — the site comes back exactly as it was.
 5. **Write down somewhere** (a paper handover doc): the domain name, the GitHub token, the SSH key path, the recovery e-mail — these are the only things that make this guide work without you.
 
 ## Updating later
