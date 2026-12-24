@@ -20,7 +20,7 @@ If you've never used SSH before: open Terminal (Mac) / Command Prompt→`ssh` (W
 
 Run these **on the server**, in order:
 
-**1.1 — get Node.js on the server (v20–v24 LTS only; not v25/v26 — no prebuilt better-sqlite3 binaries yet).** Check first: `node --version`
+**1.1 — get Node.js on the server (supported LTS: v22, v24 or v26).** The current better-sqlite3 dependency requires Node.js 22 or newer. Check first: `node --version`
 - If it prints v20.x, v22.x or v24.x → skip to 1.2.
 - Debian/Ubuntu with admin rights (installs Node 22 LTS):
   ```
@@ -51,7 +51,7 @@ WEBAUTHN_RP_ID=your-domain.tld
 
 **1.4 — install, seed, set your own password:**
 ```
-npm install                # ±3-5 min, wait for the prompt
+npm ci                     # reproducible install from package-lock.json; wait for the prompt
 npm run seed               # creates owner account 'eigenaar' + demo content (safe to re-run)
 node scripts/setpassword.mjs eigenaar 'choose-a-real-password'
 ```
@@ -183,7 +183,7 @@ sudo certbot --nginx -d your-domain.tld    # installs the certificate + auto-ren
 ## Updating later
 
 ```
-cd ~/basestack && git pull && npm install && npm run build && sudo systemctl restart basestack
+cd ~/basestack && git pull && npm ci && npm run build && sudo systemctl restart basestack
 ```
 (If a step fails, check the systemd journal from Part 2B before asking for help: `journalctl -u basestack -n 50`.)
 
@@ -220,7 +220,7 @@ docker compose pull && docker compose up -d
 | Password doesn't work at `/admin/login` | Re-run `node scripts/setpassword.mjs eigenaar 'new-password'` — it takes effect immediately. |
 | Site is down after updates | Normally just run `npm run build` and restart. If a crash happened: check logs, restore from backup, ask mwbreur. |
 | App runs behind a sub-path but links/redirects break | `BASE_PATH` and `NEXT_PUBLIC_ORIGIN` must each include the full sub-path (`/yoursite`, not `/`). Then **rebuild** (`npm run build`) — the built app prefixes everything with these at runtime. |
-| `better-sqlite3` fails with "Could not locate the bindings file" / native addon error | Node version mismatch: prebuilt binaries exist only for ABIs shipped with LTS lines (Node v22/v24 verified working; Node v26/ABI 147 had no prebuilt for better-sqlite3@11). Fix: install Node ≤24 LTS, or rebuild from source (`npm rebuild better-sqlite3` — needs a C++ toolchain: Visual Studio + MSBuild on Windows, build-essential + python3 on Linux). Upgrading to better-sqlite3@13+ restores prebuild coverage but still requires the toolchain if no prebuilt matches your Node ABI. |
+| `better-sqlite3` fails with "Could not locate the bindings file" / native addon error | Check that Node.js 22 or newer is installed. better-sqlite3 13.2.0 requires Node.js >=22 and provides platform-specific native binaries; if no prebuilt matches your OS/CPU/libc/Node ABI, rebuild from source with a C++ toolchain (Visual Studio + MSBuild on Windows, build-essential + python3 on Linux): `npm rebuild better-sqlite3`. |
 | Something in the guide is wrong or unclear | That's mine to fix — report it (mwbreur), issues get closed within a day. |
 | Under server resource limits | A **4 GB RAM/VPS** comfortable; the minimum line is 1 CPU / 1 GB / 20 GB disk. Never share the server with other sites. |
 
