@@ -47,6 +47,8 @@ jobs:
         # Regression scripts expect the seeded demo owner ('eigenaar') and demo
         # records to exist; a fresh CI checkout has no data/ directory. The seed
         # is idempotent, so this is also safe to re-run locally.
+        env:
+          BASESTACK_SEED_PASSWORD: ci-only-seed-password
         run: npm run seed
 
       - name: Regression tests (effect-verified, against a live server)
