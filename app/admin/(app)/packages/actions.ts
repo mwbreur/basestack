@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { createPackage, updatePackage, setPackagePublished, setPackageArchived, deletePackage, reorderPackages } from "@/lib/db";
 
 export type PackageActionResult = { ok?: true; error?: string };
@@ -11,7 +11,7 @@ export type PackageActionResult = { ok?: true; error?: string };
  *  state (published flag) so a draft can never masquerade as live. */
 
 export async function createPackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const price_cents = Number(formData.get("price_cents") ?? 0);
@@ -34,7 +34,7 @@ export async function createPackageAction(formData: FormData): Promise<void> {
 }
 
 export async function updatePackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const raw = Number(formData.get("id"));
   if (!Number.isInteger(raw) || raw <= 0) throw new Error("Ongeldige id.");
   const patch: Record<string, unknown> = {};
@@ -61,7 +61,7 @@ export async function updatePackageAction(formData: FormData): Promise<void> {
 }
 
 export async function setPackagePublishedAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id) || id <= 0) throw new Error("Ongeldige id.");
   const next = !formData.has("current"); // toggle from the current state
@@ -72,7 +72,7 @@ export async function setPackagePublishedAction(formData: FormData): Promise<voi
 }
 
 export async function archivePackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id) || id <= 0) throw new Error("Ongeldige id.");
   const res = setPackageArchived(id, true);
@@ -82,7 +82,7 @@ export async function archivePackageAction(formData: FormData): Promise<void> {
 }
 
 export async function deletePackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id) || id <= 0) throw new Error("Ongeldige id.");
   const res = deletePackage(id);
@@ -92,7 +92,7 @@ export async function deletePackageAction(formData: FormData): Promise<void> {
 }
 
 export async function reorderPackagesAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("settings");
   const order = String(formData.get("order") ?? "");
   const ids = Array.from(new Set(order.split(",").map((n) => Number(n)).filter(Number.isInteger)));
   if (!ids.length) throw new Error("Geen volgorde opgegeven.");

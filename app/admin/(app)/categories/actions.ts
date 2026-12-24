@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import {
   createCategory, setCategoryArchived, deleteCategory, renameCategory,
   upsertFieldDefinition, setFieldActive, archiveField, deleteFieldDefinition,
@@ -14,7 +14,7 @@ export type CategoryActionResult = { ok?: true; error?: string };
  *  deleting requires the row to be unused). */
 
 export async function createCategoryAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   const label = String(formData.get("label") ?? "").trim();
   const sortOrder = Number(formData.get("sort_order") ?? 0);
@@ -25,7 +25,7 @@ export async function createCategoryAction(formData: FormData): Promise<void> {
 }
 
 export async function setCategoryArchivedAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const archived = formData.get("archived") === "1";
   const res = setCategoryArchived(id, !archived);
@@ -35,7 +35,7 @@ export async function setCategoryArchivedAction(formData: FormData): Promise<voi
 }
 
 export async function deleteCategoryAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const res = deleteCategory(id);
   if (!res.ok) throw new Error(res.error);
@@ -44,7 +44,7 @@ export async function deleteCategoryAction(formData: FormData): Promise<void> {
 }
 
 export async function setCategorySortAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const sortOrder = Number(formData.get("sort_order"));
   if (!Number.isFinite(id) || !Number.isFinite(sortOrder)) throw new Error("Ongeldige sorteer-waarde.");
@@ -56,7 +56,7 @@ export async function setCategorySortAction(formData: FormData): Promise<void> {
 /* ── Field definitions per category ─────────────────────────────────────── */
 
 export async function upsertFieldDefinitionAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const categoryId = Number(formData.get("category_id"));
   const key = String(formData.get("field_key") ?? "").trim();
   const label = String(formData.get("label") ?? "").trim();
@@ -72,7 +72,7 @@ export async function upsertFieldDefinitionAction(formData: FormData): Promise<v
 }
 
 export async function setFieldActiveAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const active = formData.get("active") === "1";
   const res = setFieldActive(id, active);
@@ -81,7 +81,7 @@ export async function setFieldActiveAction(formData: FormData): Promise<void> {
 }
 
 export async function archiveFieldAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const res = archiveField(id); // removes nothing; stored historical values are preserved
   if (!res.ok) throw new Error(res.error);
@@ -89,7 +89,7 @@ export async function archiveFieldAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteFieldDefinitionAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const res = deleteFieldDefinition(id); // blocked while the field still has stored values
   if (!res.ok) throw new Error(res.error);

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { setInkoopStatus, updateInkoopContact, addRequestPhoto, db } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
 
@@ -13,7 +13,7 @@ const VALID: Record<string, "nieuw" | "beoordeeld" | "geaccepteerd" | "afgekeurd
 
 /** Change the status of an inkoop request from the inbox list. */
 export async function setInkoopStatusAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("customers");
   const id = Number(formData.get("id"));
   const status = String(formData.get("status") ?? "");
   if (!Number.isFinite(id) || !(status in VALID)) return { error: "Ongeldige invoer." };
@@ -30,7 +30,7 @@ export async function setInkoopStatusAction(formData: FormData) {
 
 /** Delete an inkoop request + its photos. */
 export async function deleteInkoopAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("customers");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
 
@@ -47,7 +47,7 @@ export async function deleteInkoopAction(formData: FormData) {
 
 /** Correct the seller's phone/email on an inkoop request (readable + editable from the inbox). */
 export async function updateInkoopContactAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("customers");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
   const phone = String(formData.get("phone") ?? "").trim().slice(0, 40);
@@ -63,7 +63,7 @@ export async function updateInkoopContactAction(formData: FormData) {
 
 /** Attach extra photos to a request — e.g. when the seller was asked for more/clearer pictures. */
 export async function addRequestPhotosAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("customers");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);

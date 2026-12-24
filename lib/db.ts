@@ -64,6 +64,46 @@ CREATE INDEX IF NOT EXISTS idx_bikes_status ON bikes(status);
 CREATE INDEX IF NOT EXISTS idx_photos_bike ON bike_photos(bike_id, position);
 `);
 
+/* Issue #30: legacy installs shipped users.role CHECK ('owner','admin') only.
+ * Rebuild the table once so staff roles (mechanic/sales) fit the constraint.
+ * Guarded on the stored schema text, so fresh installs (already extended) and
+ * repeated boots are no-ops. */
+{
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string } | undefined;
+  if (row && !row.sql.includes("mechanic")) {
+    db.exec(`CREATE TABLE users_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('owner','admin','mechanic','sales')),
+  scrypt_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  passkey_cred TEXT,
+  passkey_counter INTEGER DEFAULT 0,
+  failed INTEGER DEFAULT 0,
+  locked_until INTEGER DEFAULT 0,
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+);
+INSERT INTO users_new SELECT * FROM users;
+DROP TABLE users;
+ALTER TABLE users_new RENAME TO users;`);
+  }
+}
+
+/* Issue #30: audit trail for sensitive actions (user & role changes). */
+db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT,
+  created_at INTEGER DEFAULT (strftime('%s','now'))
+)`);
+export const logAudit = (actor: string, action: string, target?: string, detail?: string): void => {
+  db.prepare("INSERT INTO audit_log (actor, action, target, detail) VALUES (?,?,?,?)").run(actor, action, target ?? null, detail ?? null);
+};
+export const listAudit = (limit = 100) =>
+  db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?").all(limit) as { id:number; actor:string; action:string; target:string|null; detail:string|null; created_at:number }[];
+
 /* ── typed helpers ─────────────────────────────────────────────────────── */
 
 export interface BikeRow {
@@ -183,16 +223,55 @@ export interface AppointmentRow { service:string|null; state:string|null; reserv
 export const listAppointments = (): AppointmentRow[] =>
   db.prepare("SELECT * FROM appointments ORDER BY created_at DESC").all() as AppointmentRow[];
 
+import type { Role } from "./permissions";
 /* users */
 export const getUser = (username: string) =>
   db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
-    | { id: number; username: string; role: "owner" | "admin"; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number }
+    | { id: number; username: string; role: Role; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number; admin_lang?: string | null }
     | undefined;
-export const createUser = (u: { username: string; role: "owner" | "admin"; password: string; passkey?: string }) => {
+export const listUsers = () =>
+  db.prepare("SELECT username, role, created_at FROM users ORDER BY id").all() as { username: string; role: string; created_at: number }[];
+export const createUser = (u: { username: string; role: Role; password: string; passkey?: string }) => {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(u.password, salt, 64).toString("hex");
   db.prepare("INSERT INTO users (username, role, scrypt_hash, salt, passkey_cred) VALUES (?,?,?,?,?)")
     .run(u.username, u.role, hash, salt, u.passkey ?? null);
+};
+/** Change a staff role. Refuses to demote the last remaining owner (lock-out guard). */
+export const setUserRole = (username: string, role: Role, actor: string): { ok: true } | { ok: false; error: string } => {
+  const u = getUser(username);
+  if (!u) return { ok: false, error: "geen gebruiker" };
+  // Ownership is single and seeded — a role change may never create or move the owner.
+  if (role === "owner") return { ok: false, error: "eigenaarschap kan niet worden toegewezen via een rolwijziging" };
+  if (u.role === "owner") {
+    const owners = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner'").get() as { n: number };
+    if (owners.n <= 1) return { ok: false, error: "dit is de laatste eigenaar —cannot demote" };
+  }
+  db.prepare("UPDATE users SET role = ? WHERE username = ?").run(role, username);
+  logAudit(actor, "user.role", username, `${u.role} → ${role}`);
+  return { ok: true };
+};
+/** Delete a staff account. Refuses to delete the last remaining owner. */
+export const deleteUsersAccount = (username: string, actor: string): { ok: true } | { ok: false; error: string } => {
+  const u = getUser(username);
+  if (!u) return { ok: false, error: "geen gebruiker" };
+  if (u.role === "owner") {
+    const owners = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner'").get() as { n: number };
+    if (owners.n <= 1) return { ok: false, error: "cannot delete the last owner" };
+  }
+  db.prepare("DELETE FROM users WHERE username = ?").run(username);
+  db.prepare("DELETE FROM passkey_challenges WHERE user_id = ?").run(username);
+  logAudit(actor, "user.delete", username);
+  return { ok: true };
+};
+/** Per-administrator back-office language preference (issue #41). Values
+ *  outside the known set are stored as-is but read back as the Dutch default. */
+export const getAdminLang = (username: string): "nl" | "en" =>
+  getUser(username)?.admin_lang === "en" ? "en" : "nl";
+export const setAdminLang = (username: string, lang: string): { ok: boolean } => {
+  if (!getUser(username)) return { ok: false };
+  db.prepare("UPDATE users SET admin_lang = ? WHERE username = ?").run(lang === "en" ? "en" : "nl", username);
+  return { ok: true };
 };
 
 /* newsletter */
@@ -244,6 +323,7 @@ db.transaction(() => {
   for (const column of ["service", "reserved_minutes", "state", "confirmation_sent", "reminder_sent"]) {
     addColumnIfMissing("appointments", column);
   }
+  addColumnIfMissing("users", "admin_lang"); // issue #41: per-admin UI language (Dutch default)
 }).immediate();
 db.exec("CREATE INDEX IF NOT EXISTS idx_appointment_time ON appointments(preferred_date)");
 

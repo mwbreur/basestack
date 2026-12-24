@@ -1,7 +1,7 @@
 import { Settings, Week } from "./Planner";
 import { states } from "@/lib/scheduling";
 import { changeStatus } from "./actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAreaPage } from "@/lib/auth";
 import type { Metadata } from "next";
 import { listAppointments } from "@/lib/db";
 import { deleteAppointmentAction } from "./actions";
@@ -15,7 +15,7 @@ export default async function AppointmentsPage({
 }: {
   searchParams: Promise<{ result?: string; week?: string }>;
 }) {
-  await requireAdmin();
+  await requireAreaPage("appointments");
   const query = await searchParams;
   const appts = listAppointments();
   return (

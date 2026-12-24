@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 
 /** Delete an appointment row. */
 export async function deleteAppointmentAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("appointments");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
   db.prepare("DELETE FROM appointments WHERE id = ?").run(id);
@@ -17,7 +17,7 @@ import { absPath } from "@/lib/absPath";
 import { setSetting } from "@/lib/db";
 import { states, parseSchedule } from "@/lib/scheduling";
 export async function saveSchedule(data: FormData) {
-  await requireAdmin();
+  await requirePerm("appointments");
   const settings = parseSchedule(data);
   if (settings) {
     setSetting("schedule", JSON.stringify(settings));
@@ -27,7 +27,7 @@ export async function saveSchedule(data: FormData) {
   redirect(absPath("/admin/afspraken?result=" + (settings ? "ok" : "invalid")));
 }
 export async function changeStatus(data: FormData) {
-  await requireAdmin();
+  await requirePerm("appointments");
   const state = String(data.get("state"));
   if (!states.includes(state)) return;
   // Cancellation releases capacity and is terminal.

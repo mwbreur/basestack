@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { redirect } from "next/navigation";
 import { db, getUser } from "./db";
+import { hasPerm, type Area } from "./permissions";
 
 /**
  * Auth: stateless signed-cookie sessions (jose, HS256) + optional WebAuthn passkeys.
@@ -132,6 +134,30 @@ export async function requireAdmin() {
   const u = await currentUser();
   if (!u) throw new Error("UNAUTHORIZED");
   return u;
+}
+
+/* ── Issue #30: role-based authorization (deny-by-default) ────────────────
+ * The session cookie carries a role claim, but enforcement never trusts it:
+ * every guard re-reads the user's role from SQLite on each call, so revoked
+ * or changed permissions take effect immediately and deleted accounts lose
+ * access at once (a stale cookie for a removed user finds no row ⇒ denied). */
+
+/** Mutation guard: throws UNAUTHORIZED (no session) or FORBIDDEN (role lacks the area). */
+export async function requirePerm(area: Area): Promise<{ username: string; role: string }> {
+  const u = await currentUser();
+  if (!u) throw new Error("UNAUTHORIZED");
+  const role = getUser(u.username)?.role; // live DB read — never the JWT claim
+  if (!hasPerm(role, area)) throw new Error("FORBIDDEN:" + area);
+  return { username: u.username, role: role as string };
+}
+
+/** Page guard: same check, but redirects to the dashboard instead of throwing (server components). */
+export async function requireAreaPage(area: Area): Promise<{ username: string; role: string }> {
+  const u = await currentUser();
+  if (!u) redirect("/admin/login");
+  const role = getUser(u.username)?.role;
+  if (!hasPerm(role, area)) redirect("/admin");
+  return { username: u.username, role: role as string };
 }
 
 /* ── password login with lockout + rate limit ───────────────────────────── */

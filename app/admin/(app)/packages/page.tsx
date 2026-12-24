@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { adminPackages, listCatalog, listBikes } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAreaPage } from "@/lib/auth";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { createPackageAction, updatePackageAction, setPackagePublishedAction, archivePackageAction, deletePackageAction, reorderPackagesAction } from "./actions";
 
@@ -14,7 +14,7 @@ const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
 /** Issue #26: service package editor. Everything here is data (service_packages table) —
  *  nothing hardcoded; the public onderhoud page renders published entries at request time. */
 export default async function PackagesPage() {
-  await requireAdmin(); // defense-in-depth: refuses to render even if middleware config drifts
+  await requireAreaPage("settings"); // defense-in-depth: refuses to render even if middleware config drifts
   const rows = adminPackages(); // includes archived so operators can restore them
   const catalog = listCatalog();
   const bikes = listBikes().map((b) => ({ id: b.id, label: `${b.make} ${b.model} (${b.year})` }));

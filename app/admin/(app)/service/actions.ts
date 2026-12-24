@@ -3,7 +3,7 @@
 import { post } from "@/lib/invoices";
 import { revalidatePath } from "next/cache";
 import { actionRedirect } from "@/lib/actionRedirect";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
@@ -20,7 +20,7 @@ const revalidateJob = (jobId: number) => { revalidatePath(jobPath(jobId)); reval
 
 /** Create a service job (repair/APK/work order). Customer name optional — empty means "nobody". */
 export async function createServiceJobAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("jobs");
   const bikeRaw = String(formData.get("bike_id") ?? "");
   const bikeId = bikeRaw !== "" && Number.isFinite(Number(bikeRaw)) ? Number(bikeRaw) : null;
   const customerName = String(formData.get("customer_name") ?? "").trim().slice(0, 120) || null;
@@ -33,7 +33,7 @@ export async function createServiceJobAction(formData: FormData): Promise<void> 
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("jobs");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
   deleteServiceJob(id);
@@ -42,7 +42,7 @@ export async function deleteServiceJobAction(formData: FormData): Promise<void> 
 
 /** Add a catalog part (with quantity) to a job. */
 export async function addPartItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("jobs");
   const jobId = Number(formData.get("job_id"));
   const partId = Number(formData.get("part_id"));
   const qty = Math.max(1, Math.round(Number(formData.get("qty") ?? 1)) || 1);
@@ -53,7 +53,7 @@ export async function addPartItemAction(formData: FormData): Promise<void> {
 
 /** Add a labor line (description + cost in euros). */
 export async function addLaborItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("jobs");
   const jobId = Number(formData.get("job_id"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 200);
   if (!Number.isFinite(jobId) || !label) return;
@@ -62,7 +62,7 @@ export async function addLaborItemAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteJobItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("jobs");
   const itemId = Number(formData.get("item_id"));
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(itemId) || !Number.isFinite(jobId)) return;
@@ -71,7 +71,7 @@ export async function deleteJobItemAction(formData: FormData): Promise<void> {
 }
 
 export async function postInvoiceAction(data:FormData){
- await requireAdmin()
+ await requirePerm("invoices")
  const jobId=Number(data.get("job_id"))
  const id=Number(data.get("invoice_id"))
  const kind=data.get("kind")
@@ -82,7 +82,7 @@ export async function postInvoiceAction(data:FormData){
 }
 
 export async function saveInvoiceAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("invoices");
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
   const text = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max) || null;
@@ -108,7 +108,7 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteInvoiceAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("invoices");
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
   deleteInvoice(jobId);
@@ -117,7 +117,7 @@ export async function deleteInvoiceAction(formData: FormData): Promise<void> {
 
 /* ── Parts catalog management ── */
 export async function addCatalogItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("inventory");
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   if (!name) return;
   addCatalogItem(name, toCents(formData.get("price")));
@@ -125,7 +125,7 @@ export async function addCatalogItemAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteCatalogItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("inventory");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
   deleteCatalogItem(id);
@@ -133,7 +133,7 @@ export async function deleteCatalogItemAction(formData: FormData): Promise<void>
 }
 
 export async function updateCatalogItemAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requirePerm("inventory");
   const id = Number(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   if (!Number.isFinite(id) || !name) return;

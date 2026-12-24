@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireAreaPage } from "@/lib/auth";
 import { ENQUIRY_STATUSES, listEnquiries } from "@/lib/db";
 import { convertEnquiryAction, setEnquiryOwnerAction, setEnquiryStatusAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
@@ -12,7 +12,7 @@ const fmt = (s: number) => new Date(s * 1000).toLocaleDateString("nl-NL");
  * filtering is server-driven via searchParams so the page stays a server component.
  */
 export default async function CrmPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireAdmin();
+  await requireAreaPage("customers");
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const status = (query.status ?? "").trim();

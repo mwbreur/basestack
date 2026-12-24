@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
 import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, db } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 
@@ -11,7 +11,7 @@ export type ActionResult = { ok?: boolean; error?: string };
 
 /** Create or update a bike (create when no id is present). Price in EURO cents internally. */
 export async function saveBikeAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
 
   const id = Number(formData.get("id") || 0) || undefined;
   // Issue #27: category is part of the bike record — the editor submits a hidden
@@ -80,7 +80,7 @@ export async function saveBikeAction(formData: FormData) {
 
 /** Quick status switch from the inventory list. */
 export async function setBikeStatusAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const status = String(formData.get("status")) as "available" | "reserved" | "sold";
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
@@ -98,7 +98,7 @@ export async function setBikeStatusAction(formData: FormData) {
 
 /** Inline price edit from the inventory list (euros input, decimal comma accepted). */
 export async function setPriceAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   const raw = String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
   const euros = Number(raw);
@@ -117,7 +117,7 @@ export async function setPriceAction(formData: FormData) {
 
 /** Delete a bike (cascades photos). */
 export async function deleteBikeAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
 
@@ -133,7 +133,7 @@ export async function deleteBikeAction(formData: FormData) {
 
 /** Multi-photo upload for one bike (max 6 per call). */
 export async function addBikePhotoAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const bikeId = Number(formData.get("bikeId"));
   if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
 
@@ -157,7 +157,7 @@ export async function addBikePhotoAction(formData: FormData) {
 
 /** Remove a photo (row + file on disk when possible). */
 export async function removeBikePhotoAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const bikeId = Number(formData.get("bikeId"));
   const photoId = Number(formData.get("photoId"));
   if (!Number.isFinite(bikeId) || !Number.isFinite(photoId)) return { error: "Ongeldige id's." };
@@ -178,7 +178,7 @@ export async function removeBikePhotoAction(formData: FormData) {
 
 /** Persist reordered photo ids (client drag/reorder). order = JSON array of photoIds. */
 export async function reorderBikePhotosAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const bikeId = Number(formData.get("bikeId"));
   const rawOrder = String(formData.get("order") ?? "");
   if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
@@ -203,7 +203,7 @@ export async function reorderBikePhotosAction(formData: FormData) {
 
 /** Toggle 'verbergen' — a hidden bike disappears from the public marquee and /motoren listing. */
 export async function toggleBikeHiddenAction(formData: FormData) {
-  await requireAdmin();
+  await requirePerm("vehicles");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
   try {
