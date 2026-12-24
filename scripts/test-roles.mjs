@@ -37,6 +37,7 @@ try {
     seededOwner.scrypt_hash,
     "seed must never create the published demo password",
   );
+  seedDb.close();
 
   // ── unit level: the permission matrix and account guards ──────────────────
   const out = execFileSync(
