@@ -286,6 +286,147 @@ export const updateNieuwsPost = (id: number, title: string, body: string, imageP
   db.prepare("UPDATE nieuws SET title = ?, body = ?, image_path = ? WHERE id = ?").run(title.slice(0, 200), body.slice(0, 5000), imagePath, id);
 };
 
+/* ── Issue #28: unified enquiry pipeline (CRM overlay) ─────────────────────
+   inkoop_requests en afspraak-aanvragen zijn al de operationele rows; deze laag
+   legt er pipeline-status (nieuw → gecontacteerd → wachtend_op_klant →
+   geconverteerd/afgesloten), eigenaar-toewijzing en idempotente conversie
+   overheen zonder bestaande submissions aan te tasten (LEFT JOIN overlay,
+   DEFAULT 'nieuw'). Elke过gang schrijft automatisch een entry_note, dus de
+   activity history verschijnt direct in de bestaande CRM-UI (/admin/inkoop,
+   /admin/afspraken). */
+db.exec(`CREATE TABLE IF NOT EXISTS enquiry_overlay (
+  entity TEXT NOT NULL CHECK(entity IN ('inkoop','afspraak')),
+  entity_id INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'nieuw' CHECK(status IN ('nieuw','gecontacteerd','wachtend_op_klant','geconverteerd','afgesloten')),
+  owner_username TEXT,
+  converted_to TEXT,
+  converted_id INTEGER,
+  updated_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+  UNIQUE(entity, entity_id)
+)`);
+
+export type EnquiryEntity = "inkoop" | "afspraak";
+export const ENQUIRY_STATUSES = ["nieuw", "gecontacteerd", "wachtend_op_klant", "geconverteerd", "afgesloten"] as const;
+export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+
+export interface Enquiry {
+  source: EnquiryEntity; id: number; name: string; phone: string; email: string;
+  topic: string; received_at: number; status: EnquiryStatus;
+  owner_username: string | null; converted_to: string | null; converted_id: number | null;
+}
+
+const OVERLAY_DEFAULTS = { status: "nieuw" as EnquiryStatus, owner_username: null as string | null, converted_to: null as string | null, converted_id: null as number | null };
+
+function getEnquiryOverlay(entity: EnquiryEntity, entityId: number): { status: EnquiryStatus; owner_username: string | null; converted_to: string | null; converted_id: number | null } {
+  const row = db.prepare("SELECT status, owner_username, converted_to, converted_id FROM enquiry_overlay WHERE entity=? AND entity_id=?").get(entity, entityId) as
+    { status: string; owner_username: string | null; converted_to: string | null; converted_id: number | null } | undefined;
+  return row ? { status: row.status as EnquiryStatus, owner_username: row.owner_username, converted_to: row.converted_to, converted_id: row.converted_id } : { ...OVERLAY_DEFAULTS };
+}
+
+function upsertOverlay(entity: EnquiryEntity, entityId: number, patch: { status?: EnquiryStatus; owner_username?: string | null; converted_to?: string | null; converted_id?: number | null }): void {
+  const current = getEnquiryOverlay(entity, entityId);
+  const next = { ...current, ...patch };
+  db.prepare(`INSERT INTO enquiry_overlay (entity, entity_id, status, owner_username, converted_to, converted_id, updated_at)
+    VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT(entity, entity_id) DO UPDATE SET status=excluded.status, owner_username=excluded.owner_username,
+      converted_to=excluded.converted_to, converted_id=excluded.converted_id, updated_at=excluded.updated_at`)
+    .run(entity, entityId, next.status, next.owner_username, next.converted_to, next.converted_id, Math.floor(Date.now() / 1000));
+}
+
+/** Alle aanvragen (inkoop + afspraak) in één pipeline-lijst, optionaal gefilterd opzoekterm/status. */
+export function listEnquiries(filter?: { q?: string; status?: string }): Enquiry[] {
+  const where: string[] = [];
+  const args: Record<string, string> = {};
+  if (filter?.q) {
+    const like = `%${filter.q.toLowerCase()}%`;
+    args.q = like;
+    where.push("(LOWER(name) LIKE @q OR LOWER(phone) LIKE @q OR LOWER(email) LIKE @q OR LOWER(COALESCE(topic,'')) LIKE @q OR LOWER(COALESCE(owner_username,'')) LIKE @q)");
+  }
+  if (filter?.status && (ENQUIRY_STATUSES as readonly string[]).includes(filter.status)) {
+    args.status = filter.status;
+    where.push("status = @status");
+  }
+  const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  return db.prepare(`
+    SELECT * FROM (
+      SELECT 'inkoop' AS source, i.id AS id, i.name AS name, i.phone AS phone, i.email AS email, i.kenteken AS topic, i.created_at AS received_at,
+             COALESCE(o.status,'nieuw') AS status, o.owner_username AS owner_username, o.converted_to AS converted_to, o.converted_id AS converted_id
+      FROM inkoop_requests i
+      LEFT JOIN enquiry_overlay o ON o.entity='inkoop' AND o.entity_id=i.id
+      UNION ALL
+      SELECT 'afspraak' AS source, a.id AS id, a.name AS name, a.phone AS phone, a.email AS email,
+             COALESCE(a.service, a.preferred_date, '') AS topic, a.created_at AS received_at,
+             COALESCE(o.status,'nieuw') AS status, o.owner_username AS owner_username, o.converted_to AS converted_to, o.converted_id AS converted_id
+      FROM appointments a
+      LEFT JOIN enquiry_overlay o ON o.entity='afspraak' AND o.entity_id=a.id
+    ) combined ${w}
+    ORDER BY received_at DESC, id DESC
+  `).all(args) as Enquiry[];
+}
+
+/** Pipeline-status van één aanvraag (met default 'nieuw' als er nog geen overlay-row is). */
+export function getEnquiryStatus(entity: EnquiryEntity, entityId: number): { status: EnquiryStatus; owner_username: string | null; converted_to: string | null; converted_id: number | null } {
+  return getEnquiryOverlay(entity, entityId);
+}
+
+/** Transition met validatie + automatische activity-note (voor zover actor opgegeven). */
+export function setEnquiryStatus(entity: EnquiryEntity, entityId: number, status: string, actor?: string | null): { ok: true; status: EnquiryStatus; old: EnquiryStatus } | { ok: false; error: string } {
+  if (!ENQUIRY_STATUSES.includes(status as EnquiryStatus)) return { ok: false as const, error: `status is ongeldig (expected ${ENQUIRY_STATUSES.join(", ")})` };
+  const before = getEnquiryOverlay(entity, entityId);
+  if (before.status === status) return { ok: true as const, status: status as EnquiryStatus, old: status as EnquiryStatus };
+  upsertOverlay(entity, entityId, { status: status as EnquiryStatus });
+  if (actor !== undefined) {
+    const note = before.status === "nieuw" ? `Status: ${status}` : `Status: ${before.status} → ${status}`;
+    addEntryNote(entity, entityId, `${note}${actor ? ` door ${actor}` : ""}`);
+  }
+  return { ok: true as const, status: status as EnquiryStatus, old: before.status };
+}
+
+/** Eigenaar-toewijzing (null = vrijgeven); actor note alleen bij echte wijziging. */
+export function setEnquiryOwner(entity: EnquiryEntity, entityId: number, ownerUsername: string | null, actor?: string | null): { ok: true; owner: string | null } | { ok: false; error: string } {
+  if (ownerUsername !== null) {
+    const user = db.prepare("SELECT username FROM users WHERE username = ?").get(ownerUsername) as { username: string } | undefined;
+    if (!user) return { ok: false as const, error: "geen gebruiker gevonden" };
+  }
+  const before = getEnquiryOverlay(entity, entityId);
+  if ((before.owner_username ?? null) === (ownerUsername ?? null)) return { ok: true as const, owner: ownerUsername ?? null };
+  upsertOverlay(entity, entityId, { owner_username: ownerUsername });
+  if (actor !== undefined) {
+    const note = ownerUsername ? `Eigenaar: ${before.owner_username ?? "—"} → ${ownerUsername}` : `Eigenaar vrijgegeven (was ${before.owner_username ?? "—"})`;
+    addEntryNote(entity, entityId, `${note}${actor ? ` door ${actor}` : ""}`);
+  }
+  return { ok: true as const, owner: ownerUsername };
+}
+
+/**
+   Idempotente conversie van een inkoop-aanvraag naar een afspraak. Turning the
+   caller's remark into "customer already has an appointment" is a read, not a write:
+   reverse lookups on name/email phone happen outside the request context, so the
+   conversion records its target on the overlay for the UI to announce "reeds geconverteerd".
+ */
+export function convertEnquiryToAppointment(entity: EnquiryEntity, entityId: number, actor?: string | null): { ok: true; id: number; repeated: boolean } | { ok: false; error: string } {
+  if (entity !== "inkoop") return { ok: false as const, error: "conversie alleen voor inkoop-aanvragen" };
+  const row = db.prepare("SELECT id, name, phone, email FROM inkoop_requests WHERE id = ?").get(entityId) as { id: number; name: string; phone: string; email: string } | undefined;
+  if (!row) return { ok: false as const, error: "aanvraag niet gevonden" };
+  const existing = getEnquiryOverlay(entity, entityId);
+  if (existing.converted_to === "afspraak" && existing.converted_id) {
+    return { ok: true as const, id: Number(existing.converted_id), repeated: true };
+  }
+  const now = Math.floor(Date.now() / 1000);
+  let appointmentId: number;
+  if (existing.converted_to === null || existing.converted_id === null) {
+    const res = db.prepare("INSERT INTO appointments (name, phone, email, notes, created_at) VALUES (?,?,?,?,?)")
+      .run(row.name, row.phone, row.email, `afcraag #${entityId} geconverteerd`, now);
+    appointmentId = Number(res.lastInsertRowid);
+  } else {
+    appointmentId = Number(existing.converted_id);
+  }
+  upsertOverlay(entity, entityId, { status: "geconverteerd", converted_to: "afspraak", converted_id: appointmentId });
+  if (actor !== undefined) addEntryNote(entity, entityId, `Conversie: inkoop#${entityId} → afspraak#${appointmentId}${actor ? ` door ${actor}` : ""}`);
+  return { ok: true as const, id: appointmentId, repeated: false };
+}
+
+
 /* ── Service & billing module ───────────────────────────────────────────────
    parts_catalog: choose-from list of bike parts (spokes, lights, tires, …).
    service_jobs + service_job_items: repair/APK/work orders per bike; every line

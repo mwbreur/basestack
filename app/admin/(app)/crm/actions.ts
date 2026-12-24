@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addEntryNote, deleteEntryNote, setCustomerInfo, updateEntryNote } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { addEntryNote, convertEnquiryToAppointment, deleteEntryNote, setCustomerInfo, setEnquiryOwner, setEnquiryStatus, updateEntryNote } from "@/lib/db";
+import { currentUser, requireAdmin } from "@/lib/auth";
 
 type Entity = "inkoop" | "afspraak";
 
@@ -48,4 +48,52 @@ export async function updateEntryNoteAction(formData: FormData): Promise<void> {
   if (!Number.isFinite(id) || !note) return;
   updateEntryNote(id, note);
   revalidatePath(entity === "inkoop" ? "/admin/inkoop" : "/admin/afspraken");
+}
+
+/* ── Issue #28: unified enquiry pipeline statuses + ownership + conversion ── */
+
+function parseEnquiryId(formData: FormData): { entity: Entity; id: number } | null {
+  const entity = (formData.get("entity") === "afspraak" ? "afspraak" : "inkoop") as Entity;
+  const id = Number(formData.get("id"));
+  return Number.isFinite(id) ? { entity, id } : null;
+}
+
+/** Set pipeline status on one enquiry; invalid values are rejected server-side. */
+export async function setEnquiryStatusAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const parsed = parseEnquiryId(formData);
+  if (!parsed) return;
+  const status = String(formData.get("status") ?? "");
+  const user = await currentUser();
+  setEnquiryStatus(parsed.entity, parsed.id, status, user?.username ?? null);
+  revalidatePath(parsed.entity === "inkoop" ? "/admin/inkoop" : "/admin/afspraken");
+  revalidatePath("/admin/crm");
+}
+
+/** Assign or clear the owner of an enquiry (owner = follow-up responsibility). */
+export async function setEnquiryOwnerAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const parsed = parseEnquiryId(formData);
+  if (!parsed) return;
+  const owner = String(formData.get("owner") ?? "").trim();
+  const user = await currentUser();
+  const actor = user?.username ?? null;
+  const result = setEnquiryOwner(parsed.entity, parsed.id, owner || null, actor);
+  if (!result.ok) return;
+  revalidatePath("/admin/crm");
+}
+
+/** Convert an inkoop enquiry into a concrete afspraak without re-entering contact data. */
+export async function convertEnquiryAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const parsed = parseEnquiryId(formData);
+  if (!parsed || parsed.entity !== "inkoop") return;
+  const user = await currentUser();
+  const actor = user?.username ?? null;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 2000);
+  const result = convertEnquiryToAppointment(parsed.entity, parsed.id, actor);
+  if (!result.ok) return;
+  revalidatePath("/admin/inkoop");
+  revalidatePath("/admin/afspraken");
+  revalidatePath("/admin/crm");
 }

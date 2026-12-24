@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           ["/admin/categories", "Categorieën"],
           ["/admin/inkoop", "Inkoop inbox"],
           ["/admin/afspraken", "Afspraken"],
+          ["/admin/crm", "CRM"],
           ["/admin/service", "Service"],
           ["/admin/nieuws", "Nieuws"],
           ["/admin/voorwaarden", "Voorwaarden"],
@@ -50,8 +51,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </header>
         {/* mobile nav pills */}
         <nav className="md:hidden flex gap-1 overflow-x-auto px-2 py-2 border-b border-edge text-sm">
-          { [["/admin", "Home"], ["/admin/bikes", "Motoren"],
-          ["/admin/categories", "Categorieën"], ["/admin/inkoop", "Inkoop"], ["/admin/afspraken", "Afspraken"], ["/admin/service", "Service"], ["/admin/nieuws", "Nieuws"], ["/admin/voorwaarden", "Voorwaarden"], ["/admin/uren", "Uren"], ["/admin/settings", "Website"]].map(([href, label]) => (
+          {          [["/admin", "Home"], ["/admin/bikes", "Motoren"],
+          ["/admin/categories", "Categorieën"], ["/admin/inkoop", "Inkoop"], ["/admin/afspraken", "Afspraken"], ["/admin/crm", "CRM"], ["/admin/service", "Service"], ["/admin/nieuws", "Nieuws"], ["/admin/voorwaarden", "Voorwaarden"], ["/admin/uren", "Uren"], ["/admin/settings", "Website"]].map(([href, label]) => (
             <Link key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{label}</Link>
           ))}
         </nav>
