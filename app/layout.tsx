@@ -5,6 +5,7 @@ import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
+import ChunkRecovery from "@/components/ChunkRecovery";
 
 // Contact details and branding are edited live in admin, so the metadata must never be cached.
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang}>
       <body className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`} style={themeStyle}>
+        <ChunkRecovery />
         {children}
       </body>
     </html>
