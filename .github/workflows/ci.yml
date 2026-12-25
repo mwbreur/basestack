@@ -73,4 +73,4 @@ jobs:
         # Rebuilds the repo from a pristine export of main into a fresh directory,
         # restores the /tmp copy's data dir, and proves the fresh clone serves live
         # pages (contact form, admin auth, dashboard) with zero local artifacts.
-        run: bash scripts/test-rebuild-atomic.sh
+        run: node scripts/test-rebuild-atomic.mjs
