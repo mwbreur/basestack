@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { actionRedirect } from "@/lib/actionRedirect";
-import { checkRateLimit, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
+import { checkRateLimit, rateOk, verifyPassword, createSession, beginPasskeyLogin, verifyPasskeyLogin, destroySession, getUserRoleSafe } from "@/lib/auth";
 
 export interface LoginResult { error?: string }
 
@@ -28,12 +28,19 @@ export async function loginAction(formData: FormData): Promise<void> {
 export async function passkeyOptions(username: string): Promise<unknown | null> {
   const u = username.trim().toLowerCase();
   if (!u) return null;
+  // Issue #81: challenge issuance is a SQLite write + WebAuthn option generation per call,
+  // so it's soft-throttled per account exactly like password login (same 8-per-15-min budget).
+  // Without this, an unauthenticated caller could mint unlimited challenges for random names.
+  if (!rateOk("pkc:" + u)) return null;
   return await beginPasskeyLogin(u);
 }
 
 /** Step 2: verifies the credential and starts the session. Returns "ok" or "error". */
 export async function passkeyLogin(username: string, credentialID: string, credentialJSON: string): Promise<"ok" | "error"> {
   const u = username.trim().toLowerCase();
+  // Issue #81: verification runs signature checks + counter writes; bound it per account so a
+  // caller cannot hammer expensive crypto or race the consume-once challenge store.
+  if (!rateOk("pkv:" + u)) return "error";
   try {
     /* full assertion (id/rawId/response...) — v13 verifies signature against the stored credential */
     const cred = JSON.parse(credentialJSON) as Record<string, unknown>;

@@ -22,7 +22,7 @@ try {
   execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
 
   const Database = (await import("better-sqlite3")).default;
-  db = new Database(path.join(cwd, "data", "motoschurink.db"));
+  db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   const setRow = (key, value) =>
     db.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, value);
 

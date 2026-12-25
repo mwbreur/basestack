@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { submitInkoop } from "@/app/(public)/inkoop/actions";
+import { inputCls } from "@/lib/ui"; // issue #69: single source of primitives
 
 const MAX_PHOTOS = 6;
 
@@ -22,7 +23,7 @@ function PlateField({ value, onChange, error }: { value: string; onChange: (v: s
           if (caps.length > 4) formatted += "-" + caps.slice(4);
           onChange(formatted);
         }}
-        className={`w-full rounded-xl bg-panel border px-4 py-3 text-white placeholder:text-body/50 outline-none ${error ? "border-red-500/70" : "border-edge focus:border-volt"}`} />
+        className={inputCls + (error ? " !border-red-500/70" : "")} />
       {error && <p className="mt-1 text-xs text-red-300">{error}</p>}
     </div>
   );
@@ -33,7 +34,7 @@ function Field({ label, name, value, onChange, error, ...rest }: { label: string
     <div>
       <label className="block text-sm text-body mb-1.5">{label}</label>
       <input name={name} value={value} onChange={(e) => onChange(e.target.value)} {...rest}
-        className={`w-full rounded-xl bg-panel border px-4 py-3 text-white placeholder:text-body/50 outline-none ${error ? "border-red-500/70" : "border-edge focus:border-volt"}`} />
+        className={inputCls + (error ? " !border-red-500/70" : "")} />
       {error && <p className="mt-1 text-xs text-red-300">{error}</p>}
     </div>
   );
@@ -118,7 +119,7 @@ export function InkoopForm() {
         <label className="block text-sm text-body mb-1.5">Conditie van de motor</label>
         <textarea name="notes" rows={3} value={values.notes} onChange={(e) => setValue("notes")(e.target.value)}
           placeholder="Schade, wijzigingen, historiecijfers, verhaaltjes…"
-          className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white placeholder:text-body/50 focus:border-volt outline-none" />
+          className={inputCls} />
       </div>
 
       {/* photo slots */}
@@ -139,7 +140,7 @@ export function InkoopForm() {
       )}
 
       <button type="submit" disabled={busy}
-        className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors disabled:opacity-50">
+        className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors disabled:opacity-50">
         {busy ? "Versturen…" : "Versturen →"}
       </button>
     </form>

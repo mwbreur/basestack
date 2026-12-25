@@ -1,4 +1,5 @@
 import { migrateLedger, importIssuedInvoices } from "./invoice-ledger.mjs";
+import { migrate } from "./migrate";
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -8,7 +9,9 @@ import path from "node:path";
 const dataDir = path.join(process.cwd(), "data");
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-export const db = new Database(path.join(dataDir, "motoschurink.db"));
+// Issue #68: regression runs point BASESTACK_DB_FILE at a throwaway database so tests never
+// touch the operator's live data/motoschurink.db (no leaked rows, no shared throttle state).
+export const db = new Database(process.env.BASESTACK_DB_FILE ?? path.join(dataDir, "motoschurink.db"));
 db.pragma("journal_mode = WAL");
 
 db.exec(`
@@ -68,30 +71,9 @@ CREATE INDEX IF NOT EXISTS idx_bikes_status ON bikes(status);
 CREATE INDEX IF NOT EXISTS idx_photos_bike ON bike_photos(bike_id, position);
 `);
 
-/* Issue #30: legacy installs shipped users.role CHECK ('owner','admin') only.
- * Rebuild the table once so staff roles (mechanic/sales) fit the constraint.
- * Guarded on the stored schema text, so fresh installs (already extended) and
- * repeated boots are no-ops. */
-{
-  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string } | undefined;
-  if (row && !row.sql.includes("mechanic")) {
-    db.exec(`CREATE TABLE users_new (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT UNIQUE NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('owner','admin','mechanic','sales')),
-  scrypt_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  passkey_cred TEXT,
-  passkey_counter INTEGER DEFAULT 0,
-  failed INTEGER DEFAULT 0,
-  locked_until INTEGER DEFAULT 0,
-  created_at INTEGER DEFAULT (strftime('%s','now'))
-);
-INSERT INTO users_new SELECT * FROM users;
-DROP TABLE users;
-ALTER TABLE users_new RENAME TO users;`);
-  }
-}
+/* Issue #30/#76: the legacy users.role CHECK widening used to be an ad-hoc,
+ * non-atomic db.exec here. It now lives in lib/migrate.ts (registry version 1,
+ * transactional + verified) and is applied by migrate(db) below. */
 
 /* Issue #30: audit trail for sensitive actions (user & role changes). */
 db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
@@ -632,6 +614,12 @@ db.transaction(() => {
   // Only permanent document numbers are unique. Drafts may propose the same number.
   db.exec("DROP INDEX IF EXISTS ux_invoices_nonempty_number");
 }).immediate();
+
+/* Issue #66: versioned schema migrations. Runs once per installation at boot:
+ * pending registry versions apply in order, each inside its own transaction, and
+ * PRAGMA user_version records the result. Legacy one-off blocks above stay as they
+ * are (idempotent, guarded); new additive changes go into lib/migrate.ts instead. */
+migrate(db);
 export const deleteServiceJob = (id: number): void => db.transaction(() => {
   if (db.prepare("SELECT 1 FROM invoice_documents WHERE job_id=?").get(id)) return;
   db.prepare("DELETE FROM service_job_items WHERE job_id = ?").run(id);

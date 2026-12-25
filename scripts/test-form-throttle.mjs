@@ -28,7 +28,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const BASE = process.env.BASE ?? "http://localhost:3001/unsloth/basestack";
 const MARK = "ABUSE-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-const db = new Database(path.join(process.cwd(), "data", "motoschurink.db"));
+const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(process.cwd(), "data", "motoschurink.db")));
 
 const like = `%${MARK.toLowerCase()}%`;
 const counts = {

@@ -1,4 +1,5 @@
 import { BLOCK_KINDS, listAllBlocks } from "@/lib/db";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { mediaUrl } from "@/lib/urls";
 import { addBlockAction, editBlockAction, removeBlockAction, toggleBlockAction } from "./actions";
 import { Badge, EmptyState } from "@/components/ui";
@@ -15,7 +16,8 @@ const KIND_LABEL: Record<string, string> = {
 
 import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
-export default function BlokkenAdminPage() {
+export default async function BlokkenAdminPage() {
+  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const blocks = listAllBlocks();
   return (
     <div>
@@ -51,7 +53,7 @@ export default function BlokkenAdminPage() {
           📷 Foto uploaden (gallery/blok, optioneel) — tap om te kiezen
           <input type="file" name="photo" accept="image/*" className="hidden" />
         </label>
-        <button type="submit" className="px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">Plaatsen →</button>
+        <button type="submit" className="px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">Plaatsen →</button>
       </form>
 
       {/* existing blocks */}

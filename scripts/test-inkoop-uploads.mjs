@@ -29,7 +29,7 @@ const MARK = "INKOOP-TEST-" + Math.random().toString(36).slice(2, 8); // per-run
 // otherwise collide as "exact retries" of each other within the dedup window.
 const emailFor = (marker) => `${marker.toLowerCase().replace(/[^a-z0-9]+/g, "-")}@probe.invalid`;
 
-const db = new Database(path.join(process.cwd(), "data", "motoschurink.db"));
+const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(process.cwd(), "data", "motoschurink.db")));
 const inkoopCount = () => db.prepare("SELECT COUNT(*) c, COALESCE(MAX(id),0) m FROM inkoop_requests").get();
 
 // The synthetic photo payload for case B: a real, tiny JPEG so sharp() accepts it.

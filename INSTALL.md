@@ -125,6 +125,31 @@ Everything an owner can configure lives in one key/value table (`settings`) insi
 Optional features can be switched off via a `modules_disabled` settings key holding a comma-separated list of module names (`inkoop`, `nieuws`, `blocks`, `announcement`), consumed by `isModuleDisabled()` in lib/modules.ts. The public layout resolves the list per request and hides chrome entries for disabled modules (top nav, footer, mobile tab bar) — routes keep resolving, so disabling a module never breaks bookmarks, existing records or data. Toggling in **Settings → Modules** applies on the next page load; no restart or rebuild needed.
 
 
+## Upgrading a live install (issue #66 — one documented, reversible step)
+
+The app applies pending schema migrations automatically at boot (`lib/migrate.ts`, versioned via
+`PRAGMA user_version`). Before you pull new code on a machine with real data, take a snapshot:
+
+```bash
+npm run backup:snapshot   # copies data/motoschurink.db to .backup-<UTC>-before-migration next to it
+```
+
+Then update the code and restart the site. If anything looks wrong afterwards — or you simply want
+back — one command puts the database exactly where the snapshot found it:
+
+```bash
+npm run backup:restore    # verifies the snapshot first, swaps it in, re-verifies; deletes it only after a successful boot-check
+```
+
+Both commands refuse to touch anything if their preconditions aren't met (no snapshot → restore
+exits 1 without changing files). `npm test` runs the full acceptance cycle end-to-end
+(scripts/test-restore.sh): fresh install → seed → snapshot → rewind schema → re-apply migrations →
+restore, asserting row counts and a live boot after every phase. CI runs it on every push (see
+.github/workflows/ci.yml). To prove the whole rebuild path — pristine export of main → fresh
+checkout → restore of your data dir → zero local artifacts left behind — run
+`bash scripts/test-rebuild-atomic.sh`.
+
+
 ## Troubleshooting — exact symptom → exact fix
 
 | What you see | What it means / what to do |

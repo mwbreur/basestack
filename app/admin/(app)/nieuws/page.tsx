@@ -1,4 +1,5 @@
 import { listNieuws, getTranslation, hasTranslation } from "@/lib/db";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { mediaUrl } from "@/lib/urls";
 import { addNieuwsPost, editNieuwsPost, removeNieuwsPost } from "./actions";
 import { EmptyState } from "@/components/ui";
@@ -7,7 +8,8 @@ export const dynamic = "force-dynamic"; // posts must appear immediately after a
 
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 
-export default function NieuwsAdminPage() {
+export default async function NieuwsAdminPage() {
+  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const posts = listNieuws();
   return (
     <div>
@@ -29,7 +31,7 @@ export default function NieuwsAdminPage() {
           📷 Foto toevoegen (optioneel) — tap om te kiezen
           <input type="file" name="photo" accept="image/*" className="hidden" />
         </label>
-        <button type="submit" className="px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">Plaatsen →</button>
+        <button type="submit" className="px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">Plaatsen →</button>
       </form>
 
       {/* existing posts */}

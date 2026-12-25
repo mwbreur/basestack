@@ -39,7 +39,7 @@ export default function OnderhoudPage() {
           <div className="font-display font-bold text-lg">Boek een afspraak?</div>
           <p className="text-sm text-body">Stuur een bericht via WhatsApp — we plannen binnen 24 uur.</p>
         </div>
-        <Link href="/contact" className="px-5 py-3 rounded-lg bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
+        <Link href="/contact" className="px-5 py-3 rounded-lg bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
           Contact opnemen
         </Link>
       </div>

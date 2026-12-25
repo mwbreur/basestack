@@ -29,7 +29,7 @@ try {
 
   // ── seed bilingual fixtures directly (same insert pattern as test-adminlang) ──
   const Database = (await import("better-sqlite3")).default;
-  db = new Database(path.join(cwd, "data", "motoschurink.db"));
+  db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   const nid = Number(db.prepare("INSERT INTO nieuws (title, body) VALUES (?, ?)")
     .run("Plaats nieuwe motor in Enschede", "Onze winkel heeft een nieuwe motor binnen.").lastInsertRowid);
   const bike = db.prepare("SELECT id, slug FROM bikes ORDER BY id LIMIT 1").get();

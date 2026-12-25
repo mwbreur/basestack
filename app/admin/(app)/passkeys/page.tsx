@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { getUser } from "@/lib/db";
+import { absPath } from "@/lib/absPath"; // Issue #77: basePath-aware redirect target
 import { PasskeyEnroll } from "@/components/PasskeyEnroll";
 
 export const metadata: Metadata = { title: "Passkey — admin" };
 
 export default async function PasskeysPage() {
   const user = await currentUser();
-  const hasPasskey = !!user && !!getUser(user.username)?.passkey_cred;
+  // Issue #77: passkey management is strictly own-account — an authenticated, still-existing
+  // account only. Deletion already revokes sessions (#90); the existence re-check is
+  // defense-in-depth so a stale cookie can never render enrollment for a removed user.
+  if (!user || !getUser(user.username)) redirect(absPath("/admin/login"));
+  const hasPasskey = !!getUser(user.username)?.passkey_cred;
 
   return (
     <div className="mx-auto max-w-lg space-y-6">

@@ -59,7 +59,7 @@ export default async function PackagesPage() {
             </select></label>
         </div>
         <div className="flex justify-end">
-          <button className="rounded-xl bg-volt px-5 py-2 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">Pakket aanmaken</button>
+          <button className="rounded-xl bg-volt-action px-5 py-2 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">Pakket aanmaken</button>
         </div>
       </form>
 
@@ -138,7 +138,7 @@ export default async function PackagesPage() {
                   </div>
                   <div className="flex justify-end gap-2">
                     <Link href="/admin/packages" className="rounded-lg border border-edge px-3 py-1.5 text-xs text-body hover:text-white transition-colors">Annuleren</Link>
-                    <button className="rounded-lg bg-volt px-4 py-1.5 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">Opslaan</button>
+                    <button className="rounded-lg bg-volt-action px-4 py-1.5 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">Opslaan</button>
                   </div>
                 </form>
               </details>

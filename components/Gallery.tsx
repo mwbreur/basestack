@@ -42,7 +42,7 @@ export function Gallery({ slides }: { slides: string[] }) {
           <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
             {slides.map((_, i) => (
               <button key={i} aria-label={`Ga naar foto ${i + 1}`} onClick={() => go(i)}
-                className={`h-1.5 rounded-full transition-all ${i === idx ? "w-6 bg-volt" : "w-1.5 bg-white/30"}`} />
+                className={`h-1.5 rounded-full transition-all ${i === idx ? "w-6 bg-volt-action" : "w-1.5 bg-white/30"}`} />
             ))}
           </div>
         </>

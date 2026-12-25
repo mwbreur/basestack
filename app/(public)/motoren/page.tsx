@@ -11,7 +11,7 @@ const SORTS = ["price_asc", "price_desc", "year_desc", "year_asc", "mileage_desc
 
 /** Shared chip styling so the category and sort bars read as one control family (issue #24 §5). */
 const chip = (on: boolean) =>
-  `px-3.5 py-2 rounded-lg text-sm border transition-colors ${on ? "bg-volt text-white border-volt" : "bg-panel text-body border-edge hover:text-white"}`;
+  `px-3.5 py-2 rounded-lg text-sm border transition-colors ${on ? "bg-volt-action text-white border-volt" : "bg-panel text-body border-edge hover:text-white"}`;
 
 export default async function MotorenPage({ searchParams }: { searchParams: Promise<{ sort?: string; cat?: string }> }) {
   const lang = await getPublicLang();

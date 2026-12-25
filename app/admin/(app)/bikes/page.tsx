@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import type { Metadata } from "next";
 import { listBikes, bikePhotos, hasTranslation } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
@@ -21,6 +22,7 @@ function statusCls(current: string, s: "available" | "reserved" | "sold"): strin
 export const metadata: Metadata = { title: "Motoren — admin" };
 
 export default async function AdminBikesPage({ searchParams }: { searchParams: Promise<{ deleted?: string; q?: string; page?: string }> }) {
+  await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const query = await searchParams;
   const deleted = query.deleted;
   const q = (query.q ?? "").trim();
@@ -50,7 +52,7 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl md:text-3xl font-bold">Voorraad — {all.length} motor(en)</h1>
         <Link href="/admin/bikes/new"
-          className="px-4 py-2.5 rounded-xl bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors glow-volt">
+          className="px-4 py-2.5 rounded-xl bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors glow-volt">
           + Artikel toevoegen
         </Link>
       </header>
@@ -60,7 +62,7 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
       {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
       <form method="GET" className="flex flex-wrap gap-3 items-end">
         <input name="q" defaultValue={q} placeholder="Zoek merk / model / jaar…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
-        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">Filter</button>
         {filterActive && <Link href="/admin/bikes" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} motoren</p>}

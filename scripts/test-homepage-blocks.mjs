@@ -22,7 +22,7 @@ try {
   execFileSync(process.execPath, ["--import", path.join(root, "scripts/ts-register.mjs"), path.join(root, "lib/db.ts")], { cwd, env });
 
   const Database = (await import("better-sqlite3")).default;
-  db = new Database(path.join(cwd, "data", "motoschurink.db"));
+  db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   const insertBlock = (kind, title, body, extra = {}) =>
     db.prepare("INSERT INTO homepage_blocks (kind,title,body,image_path,link,author,rating,sort,enabled,featured,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(kind, title, body, extra.image ?? null, extra.link ?? "", extra.author ?? "", extra.rating ?? null, extra.sort ?? 0, extra.enabled ?? 1, extra.featured ?? 0, Math.floor(Date.now() / 1000));

@@ -92,7 +92,7 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
           </a>
         </nav>
         <div className="flex items-center gap-2 md:ml-0 ml-auto">
-          <Link href="/motoren" className="md:hidden px-3 py-2 text-sm rounded-lg bg-volt text-white glow-volt font-semibold">
+          <Link href="/motoren" className="md:hidden px-3 py-2 text-sm rounded-lg bg-volt-action text-white glow-volt font-semibold">
             {t(lang, "nav.mobileCta")}
           </Link>
           {/* Issue #40: visitor language switcher — reachable on desktop and mobile navigation */}

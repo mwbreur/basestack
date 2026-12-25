@@ -31,7 +31,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="">— Alle statuses —</option>
           {ENQUIRY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">Filter</button>
         {(q || status) && <Link href="/admin/crm" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
 
@@ -80,7 +80,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   <select name="status" defaultValue={e.status} className="text-sm border border-edge rounded-lg px-2 py-1.5 bg-ink">
                     {ENQUIRY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
-                  <button className="text-xs px-3 py-1.5 rounded-lg bg-volt text-white font-semibold">Wijzig status</button>
+                  <button className="text-xs px-3 py-1.5 rounded-lg bg-volt-action text-white font-semibold">Wijzig status</button>
                 </form>
                 <form action={setEnquiryOwnerAction} className="flex gap-2 items-center">
                   <input type="hidden" name="entity" value={e.source} />

@@ -12,6 +12,10 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".roles-test-"));
+// Issue #68: pin DB access to this script's disposable install. The runner exports
+// BASESTACK_DB_FILE for the shared regression DB; scripts that build their own install
+// (mkdtemp + symlinked deps) override it so every child process resolves the same file.
+process.env.BASESTACK_DB_FILE = path.join(cwd, "data", "motoschurink.db");
 const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "test-only-seed-password" };
 let server;
 try {
@@ -24,7 +28,7 @@ try {
   // Seed idempotent demo data (owner user + demo enquiries).
   execFileSync(process.execPath, [path.join(cwd, "scripts/seed.mjs")], { cwd, env });
   const SeedDatabase = (await import("better-sqlite3")).default;
-  const seedDb = new SeedDatabase(path.join(cwd, "data", "motoschurink.db"));
+  const seedDb = new SeedDatabase((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   const seededOwner = seedDb.prepare("SELECT scrypt_hash, salt FROM users WHERE username = 'eigenaar'").get();
   assert.ok(seededOwner, "seed must create the owner account");
   assert.equal(
@@ -59,7 +63,7 @@ try {
   ].join("\n");
   const staffScriptPath = path.join(cwd, "scripts/staff-seed.mjs");
   fs.writeFileSync(staffScriptPath, staffScript);
-  const staffOut = execFileSync(process.execPath, [staffScriptPath, path.join(cwd, "data", "motoschurink.db")], { cwd, env, encoding: "utf8" });
+  const staffOut = execFileSync(process.execPath, [staffScriptPath, (process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db"))], { cwd, env, encoding: "utf8" });
   assert.match(staffOut, /STAFF-SEEDED/, staffOut);
 
   // ── HTTP level: per-role page gates + revocation speed ────────────────────
@@ -135,20 +139,66 @@ try {
   const salesService = await fetch(base + "/admin/service", { headers: sales.headers });
   assert.ok([200, 302, 303, 307].includes(salesService.status), `sales should land somewhere /admin/service (got ${salesService.status})`);
 
+  // ── Issue #77: route × role enforcement matrix. Every protected URL is requested
+  // DIRECTLY as each role (nav hiding is not the guard): denied roles must be
+  // redirected before any data read; allowed roles must render.
+  const MATRIX = {
+    owner: "*",
+    admin: ["customers", "vehicles", "inventory", "appointments", "jobs", "invoices", "settings"],
+    mechanic: ["vehicles", "inventory", "jobs", "appointments"],
+    sales: ["customers", "appointments", "invoices", "vehicles"],
+  };
+  const may = (role, area) => area === null || MATRIX[role] === "*" || MATRIX[role].includes(area);
+  const ROUTES = [
+    ["/admin/bikes", "vehicles"],
+    ["/admin/bikes/new", "vehicles"],
+    ["/admin/categories", "vehicles"],
+    ["/admin/inkoop", "customers"],
+    ["/admin/service", "jobs"],
+    ["/admin/nieuws", "settings"],
+    ["/admin/blokken", "settings"],
+    ["/admin/voorwaarden", "settings"],
+    ["/admin/uren", "settings"],
+    ["/admin/settings", "settings"],
+    ["/admin/setup", "settings"], // completed-installations redirect here too; denial is the strict part
+    ["/admin/passkeys", null],    // own-account page: any authenticated, existing account
+  ];
+  const MatrixDb = (await import("better-sqlite3")).default;
+  const mDb = new MatrixDb((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
+  const bikeRow = mDb.prepare("SELECT id FROM bikes LIMIT 1").get();
+  mDb.close();
+  if (bikeRow) ROUTES.push([`/admin/bikes/${bikeRow.id}/edit`, "vehicles"]);
+  for (const [role, creds] of [["owner", owner], ["admin", admin], ["mechanic", mechanic], ["sales", sales]]) {
+    for (const [url, area] of ROUTES) {
+      const r = await fetch(base + url, { headers: creds.headers, redirect: "manual" });
+      if (may(role, area)) {
+        assert.ok(r.status < 400, `${role} should reach ${url} (got ${r.status})`);
+      } else {
+        assert.ok([302, 303, 307].includes(r.status), `${role} should be redirected off ${url} (got ${r.status})`);
+        assert.match(String(r.headers.get("location") ?? ""), /^\/admin\/?$/, `denied ${url} must redirect to the dashboard`);
+      }
+    }
+  }
+  // Anonymous requests hit the login gate, never page data (defense in depth for every route).
+  for (const [url] of ROUTES) {
+    const a = await fetch(base + url, { redirect: "manual" });
+    assert.match(String(a.headers.get("location") ?? ""), /login/, `anonymous ${url} must redirect to login`);
+  }
+
   // ── revocation speed: changes take effect on the very next request ────────
   // stage holds a live session while we strip its 'sales' area down to mechanic.
   assert.equal((await fetch(base + "/admin/crm", { headers: stage.headers })).status, 200, "stage CRM before revocation");
   const DatabaseCtor = (await import("better-sqlite3")).default;
-  new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("UPDATE users SET role='mechanic' WHERE username='stage'").run();
+  new DatabaseCtor((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db"))).prepare("UPDATE users SET role='mechanic' WHERE username='stage'").run();
   const crmAfters = await fetch(base + "/admin/crm", { headers: stage.headers, redirect: "manual" });
   assert.ok([302, 303, 307].includes(crmAfters.status), `stage should be bounced off CRM after demotion (got ${crmAfters.status})`);
 
   // …and back up again proves the matrix reads live, not cached per-session.
-  new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("UPDATE users SET role='sales' WHERE username='stage'").run();
+  new DatabaseCtor((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db"))).prepare("UPDATE users SET role='sales' WHERE username='stage'").run();
   assert.equal((await fetch(base + "/admin/crm", { headers: stage.headers })).status, 200, "stage CRM after re-promotion");
 
   // Deleting an account must revoke its still-valid signed session immediately.
-  new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("DELETE FROM users WHERE username='stage'").run();
+  new DatabaseCtor((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db"))).prepare("DELETE FROM users WHERE username='stage'").run();
   // Canonical URL: Next 308-redirects "/admin/" -> "/admin" at the router level,
   // before the (app) layout's auth check runs, so manual-mode assertions must
   // request the canonical form or they observe the normalization redirect.

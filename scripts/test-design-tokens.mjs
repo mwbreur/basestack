@@ -76,10 +76,26 @@ function ratio(a, b) {
 }
 const ink = token("ink"), panel = token("panel"), volt = token("volt"), body = token("body");
 assert.ok(ratio(body, ink) >= 4.5, `body text on ink ≥ 4.5 (got ${ratio(body, ink).toFixed(2)})`);
-assert.ok(ratio("#ffffff", volt) >= 4.0, `white on volt buttons ≥ 4.0 (got ${ratio("#ffffff", volt).toFixed(2)})`);
+// Issue #70: normal-size text needs the full WCAG AA ratio (4.5), and solid
+// action buttons must use the dedicated --color-volt-action token, not the
+// accent — a palette that only reaches 4.0 here fails this check by design.
+const voltAction = token("volt-action");
+assert.ok(ratio("#ffffff", voltAction) >= 4.5, `white on volt-action buttons ≥ 4.5 (got ${ratio("#ffffff", voltAction).toFixed(2)})`);
+assert.ok(ratio("#ffffff", volt) < 4.5, `volt accent itself stays below the AA text bar (accent-only role)`);
 assert.ok(ratio(volt, ink) >= 3.0, `volt accent on ink ≥ 3.0 (got ${ratio(volt, ink).toFixed(2)})`);
 assert.ok(ratio(body, panel) >= 4.5, `body text on panel ≥ 4.5 (got ${ratio(body, panel).toFixed(2)})`);
-ok("WCAG contrast: body-on-ink, white-on-volt, volt-on-ink, body-on-panel all pass");
+ok("WCAG contrast: body-on-ink, white-on-volt-action, volt-on-ink, body-on-panel all pass");
+
+// ── 4b. Solid-button drift guard (issue #70): no page/component may go back to
+// a solid bg-volt button — the AA-safe action token is the only path. Legacy
+// translucent variants (bg-volt/15 badges etc.) are unaffected by this rule.
+const btnDrift = [];
+for (const f of walk(path.join(root, "app")).concat(walk(path.join(root, "components")))) {
+  const src = fs.readFileSync(f, "utf8");
+  if (/bg-volt(?![-/a-z])/.test(src.replace(/bg-volt-action/g, ""))) btnDrift.push(path.relative(root, f));
+}
+assert.deepEqual(btnDrift, [], "no solid bg-volt buttons remain (use bg-volt-action)");
+ok("solid-button drift guard: every solid button uses bg-volt-action");
 
 // ── 5. Component primitives exist and are the single source (issue #24 §1) ──
 const uiComp = fs.readFileSync(path.join(root, "components", "ui.tsx"), "utf8");
@@ -100,16 +116,10 @@ ok("components/ui.tsx exports all six primitives");
 // fails if a pending file stops containing one, so the list can only shrink —
 // progress is enforced, not optional. Remove a file from this list in the same
 // change that migrates it to @/lib/ui / @/components/ui imports.
-const PENDING = [
-  "app/admin/(app)/settings/page.tsx",       // local Card variant (bg-panel/40)
-  "app/admin/(app)/setup/page.tsx",          // first-run wizard, pre-migration literals
-  "app/admin/(app)/users/page.tsx",          // table wrapper literal
-  "app/admin/(app)/voorwaarden/page.tsx",    // public terms page, pre-migration
-  "components/AppointmentForm.tsx",          // public booking form, pre-migration
-  "components/InkoopForm.tsx",               // purchase form, pre-migration (×3 inputs)
-  "components/LoginForm.tsx",                // login card + inputs (bg-panel/60 variant)
-  "components/PasskeyEnroll.tsx",            // passkey enroll card, pre-migration
-];
+// Issue #69: migration complete — the list is empty and stays empty. A new
+// entry re-allows exactly one legacy escape; removing a file from this list
+// is mandatory in the same change that migrates it (monotonic shrink).
+const PENDING = [];
 const ESCAPE = /w-full rounded-xl bg-panel|rounded-2xl border border-edge|const (input|label|btn|field|fileBtn)\s*=\s*["`]/;
 for (const rel of PENDING) {
   const src = fs.readFileSync(path.join(root, rel), "utf8");

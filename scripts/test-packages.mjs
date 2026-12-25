@@ -30,7 +30,7 @@ try {
   assert.match(out, /ALL GOOD/, out);
 
   // ── HTTP level: permission gates + rendered visibility ────────────────────
-  const db = new Database(path.join(cwd, "data/motoschurink.db"), { fileMustExist: true });
+  const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data/motoschurink.db")), { fileMustExist: true });
   // one draft package (must stay invisible) and one published package (must render)
   db.prepare("INSERT INTO service_packages(name, description, price_cents, duration_minutes, vat_rate, published, archived, sort_order, checklist_steps) VALUES ('Draftpakket','',0,NULL,0.21,0,0,0,'[]')").run();
   db.prepare("INSERT INTO service_packages(name, description, price_cents, duration_minutes, vat_rate, published, archived, sort_order, checklist_steps) VALUES ('Publiekspakket','live',5000,60,0.21,1,0,1,'[]')").run();

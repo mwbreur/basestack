@@ -21,7 +21,7 @@ const BASE = process.env.BASE ?? "http://localhost:3001/unsloth/basestack";
 const USER = process.env.TEST_USER ?? "eigenaar"; // seeded demo owner (scripts/seed.mjs)
 const N = Number(process.argv[2] ?? 5); // strike count to test; >=5 exercises the lockout
 
-const db = new Database(path.join(process.cwd(), "data", "motoschurink.db"));
+const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(process.cwd(), "data", "motoschurink.db")));
 const readState = () => db.prepare("SELECT failed, locked_until FROM users WHERE username = ?").get(USER);
 
 // 1. Discover the server-action id from the rendered login page (no-JS progressive enhancement).

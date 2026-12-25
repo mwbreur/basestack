@@ -97,7 +97,7 @@ export function BikePhotoLightbox({ photos, label }: { photos: LightboxPhoto[]; 
                 {photos.map((p, i) => (
                   <button key={p.id} type="button" aria-label={`Ga naar foto ${i + 1}`}
                     onClick={() => setActive(i)}
-                    className={`h-1.5 rounded-full transition-all ${i === active ? "w-7 bg-volt" : "w-2 bg-white/30 hover:bg-white/60"}`} />
+                    className={`h-1.5 rounded-full transition-all ${i === active ? "w-7 bg-volt-action" : "w-2 bg-white/30 hover:bg-white/60"}`} />
                 ))}
               </div>
             )}

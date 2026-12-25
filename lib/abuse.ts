@@ -106,17 +106,40 @@ export async function throttle(scope: string, maxPerWindow: number, windowMs: nu
  * Content-fingerprint dedup. Returns false when an identical submission
  * (same scope + same normalized field values) arrived within the last
  * windowMs — callers should then answer as if it succeeded, without writing.
+ *
+ * Issue #64 hardening: the fingerprint is a keyed, domain-separated HMAC-SHA-256
+ * under the installation secret (an exposed database alone no longer lets an
+ * attacker confirm guesses of low-entropy fields such emails/names), the field
+ * set is canonicalised as stable JSON over sorted key/value pairs (no delimiter
+ * ambiguity), and the prune + insert runs as ONE immediate transaction with an
+ * insert-on-conflict changes() check, so two processes submitting identical
+ * content cannot race past the primary key.
  */
 export function isDuplicate(scope: string, fields: Record<string, string>, windowMs: number): boolean {
   const t = now();
-  const normalised = Object.keys(fields).sort().map((k) => `${k}=${fields[k].trim().toLowerCase()}`).join("&");
-  const fp = crypto.createHash("sha256").update(scope + "\x00" + normalised).digest("hex");
-  // prune stale rows for this scope so the PK doesn't grow without bound
-  db.prepare("DELETE FROM form_fingerprints WHERE scope = ? AND created_at < ?").run(scope, t - Math.ceil(windowMs / 1000) - 1);
-  const existing = db.prepare("SELECT 1 FROM form_fingerprints WHERE scope = ? AND fp = ?").get(scope, fp);
-  if (existing) return true;
-  db.prepare("INSERT INTO form_fingerprints (scope, fp, created_at) VALUES (?, ?, ?)").run(scope, fp, t);
-  return false;
+  // Canonicalisation: stable JSON over sorted key/value pairs is unambiguous — the old
+ // delimiter-joined format could let field values containing the delimiter collide.
+  const canonical = JSON.stringify(
+    Object.fromEntries(
+      Object.entries(fields)
+        .map(([k, v]) => [k, String(v).trim().toLowerCase()] as const)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    ),
+  );
+  // Domain separation: a versioned purpose prefix keeps this digest distinct from the
+  // per-client quota key derived from the same secret (other scopes in this module).
+  const fp = crypto
+    .createHmac("sha256", serverSecret())
+    .update("form-fingerprint:v1\x00" + scope + "\x00" + canonical)
+    .digest("hex");
+  // Atomic: prune stale rows, then INSERT OR IGNORE inside ONE immediate transaction.
+  // changes()===0 means the row already existed within the window → duplicate. The
+  // insert-on-conflict form also removes the check-then-insert race between processes.
+  const inserted = db.transaction(() => {
+    db.prepare("DELETE FROM form_fingerprints WHERE scope = ? AND created_at < ?").run(scope, t - Math.ceil(windowMs / 1000) - 1);
+    return db.prepare("INSERT OR IGNORE INTO form_fingerprints (scope, fp, created_at) VALUES (?, ?, ?)").run(scope, fp, t).changes;
+  }).immediate();
+  return inserted === 0;
 }
 
 /** Honeypot check: silently true when a human-shaped bot filled the hidden field. */

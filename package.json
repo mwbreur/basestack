@@ -8,7 +8,9 @@
     "start": "node server.mjs",
     "seed": "node scripts/seed.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run build && node scripts/run-regressions.mjs"
+    "test": "npm run typecheck && npm run build && node scripts/run-regressions.mjs && bash scripts/test-restore.sh",
+    "backup:snapshot": "node scripts/backup-restore.mjs snapshot data/motoschurink.db",
+    "backup:restore": "node scripts/backup-restore.mjs restore data/motoschurink.db"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",

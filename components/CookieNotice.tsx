@@ -26,7 +26,7 @@ export function CookieNotice({ lang }: { lang: PublicLang }) {
         <Link href="/privacy" className="text-xs text-volt hover:underline">{t(lang, "cookie.privacy")}</Link>
         <button type="button"
           onClick={() => { try { localStorage.setItem(KEY, "1"); } catch {} setShow(false); }}
-          className="px-4 py-2 rounded-lg bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors">
+          className="px-4 py-2 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors">
           {t(lang, "cookie.accept")}
         </button>
       </div>

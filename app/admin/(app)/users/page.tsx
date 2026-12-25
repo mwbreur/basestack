@@ -40,13 +40,13 @@ export default async function UsersPage() {
             {ROLES.filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
-        <button className="rounded-xl bg-volt px-4 py-2 text-sm font-semibold text-ink">Add account</button>
+        <button className="rounded-xl bg-volt-action px-4 py-2 text-sm font-semibold text-ink">Add account</button>
       </form>
 
       {owned.length === 0 && <p className="text-sm text-red-300">Missing owner — run npm run seed (or set OWNER_USERNAME/PASSWORD env before first start).</p>}
 
       {/* Existing accounts */}
-      <div className="rounded-2xl border border-edge overflow-x-auto">
+      <div className={"overflow-x-auto " + cardCls}>
         <table className="w-full text-sm">
           <thead className="bg-panel text-left text-xs text-body">
             <tr>

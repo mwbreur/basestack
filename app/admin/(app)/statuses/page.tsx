@@ -31,7 +31,7 @@ export default async function StatusesPage() {
         <div className="flex flex-wrap gap-2">
           <input name="name" required placeholder="Naam (bijv. Onderweg)" className={`${inputCls} max-w-xs`} />
           <input type="number" name="position" placeholder="Volgorde (leeg = achteraan)" className={`${inputCls} w-48`} />
-          <button type="submit" className="rounded-lg bg-volt px-4 py-2 text-sm font-semibold text-black hover:opacity-90">
+          <button type="submit" className="rounded-lg bg-volt-action px-4 py-2 text-sm font-semibold text-black hover:opacity-90">
             Aanmaken
           </button>
         </div>
@@ -77,7 +77,7 @@ export default async function StatusesPage() {
                 ))}
               </div>
               <div className="flex justify-end">
-                <button type="submit" className="rounded-lg bg-volt px-3 py-1.5 text-xs font-semibold text-black hover:opacity-90">
+                <button type="submit" className="rounded-lg bg-volt-action px-3 py-1.5 text-xs font-semibold text-black hover:opacity-90">
                   Overgangen opslaan
                 </button>
               </div>

@@ -17,7 +17,7 @@ if (!username || !password) {
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 fs.mkdirSync(path.join(root, "data"), { recursive: true });
-const db = new Database(path.join(root, "data", "motoschurink.db"));
+const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(root, "data", "motoschurink.db")));
 db.pragma("journal_mode = WAL");
 
 const row = db.prepare("SELECT id FROM users WHERE username = ?").get(username);

@@ -1,4 +1,5 @@
 import {readInvoice} from "@/lib/invoices";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import {resolveVatRate, resolveDefaultPaymentTerms} from "@/lib/invoice-defaults";
 import { fmtAmount } from "@/lib/format";
 import Link from "next/link";
@@ -18,6 +19,7 @@ const todayISO = () => new Date().toLocaleDateString("en-CA");
 const inp = "w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none";
 
 export default async function ServiceJobPage({ params,searchParams }: {searchParams:Promise<{posting?:string}>, params: Promise<{ id: string }> }) {
+  await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const { id } = await params;
   const jobId = Number(id);
   if (!Number.isFinite(jobId)) notFound();
@@ -209,7 +211,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
  <input type="hidden" name="invoice_id" value={invoice.id}/>
  <input type="hidden" name="kind" value={issued?"credit":"invoice"}/>
  <input type="hidden" name="version" value={version}/>
- <button className="rounded-lg bg-volt px-3 py-2 text-xs font-bold">{issued?"Volledig crediteren":"Opgeslagen concept uitgeven"}</button>
+ <button className="rounded-lg bg-volt-action px-3 py-2 text-xs font-bold">{issued?"Volledig crediteren":"Opgeslagen concept uitgeven"}</button>
  </ConfirmForm>}
  {credit&&<PopupLink href={absPath(`/admin/service/${jobId}/factuur?credit=1`)} className="underline">Creditfactuur {credit.invoice_number} · {fmtAmount(credit.gross_cents)}</PopupLink>}
 
@@ -269,7 +271,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">Referentie / inkoopnummer</span>
               <input name="reference" defaultValue={invoice?.reference ?? ""} placeholder="optioneel — als de klant daarom vraagt" maxLength={120} className={inp} /></label>
           </div>
-          <button type="submit" className="px-5 py-2 rounded-lg bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors w-fit">
+          <button type="submit" className="px-5 py-2 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors w-fit">
             Concept opslaan
           </button>
         </form>}

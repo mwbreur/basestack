@@ -33,6 +33,11 @@ import path from "node:path";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".migration-test-"));
+// Issue #68: this script simulates a legacy install inside its own disposable dir. The runner
+// exports BASESTACK_DB_FILE for the shared regression DB; pin it here (before the env snapshot
+// below) so every child process — including the lib/db.ts imports that run the migration —
+// resolves the SAME disposable file instead of the shared one.
+process.env.BASESTACK_DB_FILE = path.join(cwd, "data", "motoschurink.db");
 const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
 let checks = 0;
 const ok = (name) => { checks++; console.log(`  ok ${name}`); };
@@ -61,6 +66,9 @@ try {
   // ── 1. simulate an old installation: pre-migration schema + seeded rows ──────────
   fs.mkdirSync(path.join(cwd, "data"), { recursive: true });
   const Database = (await import("better-sqlite3")).default;
+  // Issue #68: this script simulates a legacy install inside its own mkdtemp'd disposable
+  // dir, so it must NOT follow the runner's BASESTACK_DB_FILE (that one is the shared
+  // regression DB for scripts that expect pre-seeded content).
   const dbPath = path.join(cwd, "data", "motoschurink.db");
   const old = new Database(dbPath);
   // users exactly as legacy installs shipped them — staff roles don't fit the CHECK yet.

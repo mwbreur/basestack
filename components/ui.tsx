@@ -18,7 +18,7 @@ import { cardCls } from "@/lib/ui";
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-volt text-white hover:bg-volt-dim glow-volt",
+  primary: "bg-volt-action text-white hover:bg-volt-dim glow-volt",
   secondary: "border border-edge bg-panel text-white hover:border-volt/60",
   danger: "border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
   ghost: "text-body hover:text-white hover:bg-panel",

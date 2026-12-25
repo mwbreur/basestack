@@ -41,6 +41,9 @@ jobs:
       - name: Dependency audit (all dependencies)
         run: npm audit --audit-level=high
 
+      - name: Dead-dependency guard (issue #74)
+        run: node scripts/check-unused-deps.mjs
+
       - name: Type-check
         run: npx tsc --noEmit
 
@@ -60,3 +63,14 @@ jobs:
         # port, waits for it to answer, runs every scripts/test-*.mjs in turn
         # and fails if any of them exits non-zero. Same command as `npm test`.
         run: node scripts/run-regressions.mjs
+
+      - name: Backup/restore acceptance (issue #66)
+        # Fresh-install → snapshot → upgrade → restore cycle against a disposable
+        # /tmp copy; also proves the app boots from the restored database.
+        run: bash scripts/test-restore.sh
+
+      - name: Rebuild-from-backup acceptance (issue #66)
+        # Rebuilds the repo from a pristine export of main into a fresh directory,
+        # restores the /tmp copy's data dir, and proves the fresh clone serves live
+        # pages (contact form, admin auth, dashboard) with zero local artifacts.
+        run: bash scripts/test-rebuild-atomic.sh

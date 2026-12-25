@@ -61,7 +61,7 @@ export default async function Home() {
             ) : null}
             <div className="flex flex-wrap gap-[clamp(0.5rem,1.4vw,0.875rem)] justify-center md:justify-end animate-rise">
               {/* Issue #36: CTA labels/destinations overridable; hrefs validated in lib/presentation */}
-              <Link href={present.cta1.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt hover:bg-volt-dim text-white glow-volt transition-colors">
+              <Link href={present.cta1.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt-action hover:bg-volt-dim text-white glow-volt transition-colors">
                 {present.cta1.label || t(lang, "home.ctaHero")}
               </Link>
               <Link href={present.cta2.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">

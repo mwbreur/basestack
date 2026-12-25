@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { db, listCategories, allCategoryFields } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import {
@@ -14,6 +15,7 @@ import { inputCls, cardCls, labelCls } from "@/lib/ui"; // Issue #24 §1: design
  *  Everything is data (vehicle_categories / bike_category_fields), nothing here is hardcoded —
  *  the public inventory and the bike editor read these tables at request time. */
 export default async function CategoriesPage() {
+  await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const categories = listCategories({ includeArchived: true });
   return (
     <div className="space-y-6">
@@ -32,7 +34,7 @@ export default async function CategoriesPage() {
           <input required name="label" placeholder="bijv. Klassieke motor" className={inputCls} /></div>
         <div className="w-24"><span className={labelCls}>Sort</span>
           <input name="sort_order" type="number" defaultValue={0} className={inputCls} /></div>
-        <button className="rounded-xl bg-volt px-4 py-2 text-sm font-semibold text-black hover:brightness-110">Category aanmaken</button>
+        <button className="rounded-xl bg-volt-action px-4 py-2 text-sm font-semibold text-black hover:brightness-110">Category aanmaken</button>
       </form>
 
       {categories.length === 0 && <p className="text-sm text-body">Nog geen categorieën — maak hieronder de eerste aan.</p>}
@@ -117,7 +119,7 @@ export default async function CategoriesPage() {
                   </div>
                   <div className="flex justify-end gap-2">
                     <input type="hidden" name="category_id" value={cat.id} />
-                    <button className="rounded-lg bg-volt px-3 py-1.5 text-xs font-semibold text-black hover:brightness-110">Veld toevoegen</button>
+                    <button className="rounded-lg bg-volt-action px-3 py-1.5 text-xs font-semibold text-black hover:brightness-110">Veld toevoegen</button>
                   </div>
                 </form>
               </details>

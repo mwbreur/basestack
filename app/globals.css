@@ -6,6 +6,7 @@
   --color-panel: #16161a;      /* anthracite cards               */
   --color-edge: #27272e;       /* 1px card borders               */
   --color-volt: #8b5cf6;       /* electric purple accent          */
+  --color-volt-action: #7c3aed;/* WCAG AA action-button bg (issue #70): white text = 5.7:1, vs 4.2 for volt */
   --color-volt-dim: #6d4bd0;
   --color-body: #a1a1aa;       /* cool light gray body text       */
   --color-card: #16161a;        /* anthracite card surface (issue #24 §1 KNOWN GAP fix) */

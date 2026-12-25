@@ -41,7 +41,7 @@ export default async function JobFieldDefsPage() {
             <input type="checkbox" name="required" />
             Verplicht
           </label>
-          <button type="submit" className="rounded-lg bg-volt px-4 py-2 text-sm font-semibold text-black hover:opacity-90">
+          <button type="submit" className="rounded-lg bg-volt-action px-4 py-2 text-sm font-semibold text-black hover:opacity-90">
             Aanmaken
           </button>
         </div>

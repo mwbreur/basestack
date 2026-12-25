@@ -10,7 +10,7 @@
  * Usage:  node scripts/run-regressions.mjs   (same as `npm test` minus typecheck/build)
  * CI (.github/workflows/ci.yml) runs exactly this after type-check + build.
  */
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -20,6 +20,14 @@ import Database from "better-sqlite3";
 // Script-relative root: the suite works no matter which folder it is invoked from
 // (test scripts are spawned below with cwd: ROOT, so they inherit this resolution).
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// Issue #68: every regression run gets its own throwaway database. Scripts (and the server)
+// resolve their DB through BASESTACK_DB_FILE, so test writes never touch the operator's live
+// data/motoschurink.db and no throttle/fingerprint state leaks between runs or into production.
+const REG_DB = path.join(ROOT, "data", "regression-test.db");
+for (const f of [REG_DB, REG_DB + "-wal", REG_DB + "-shm"]) { try { fs.unlinkSync(f); } catch {} }
+fs.mkdirSync(path.dirname(REG_DB), { recursive: true });
+process.env.BASESTACK_DB_FILE = REG_DB;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -72,7 +80,7 @@ if (scripts.length === 0) {
 // first submission come back throttled. Every script therefore starts from
 // a clean slate (throttle windows and dedupe fingerprints are cleared).
 function resetAbuseState() {
-  const dbPath = path.join(ROOT, "data", "motoschurink.db");
+  const dbPath = (process.env.BASESTACK_DB_FILE ?? path.join(ROOT, "data", "motoschurink.db"));
   if (!fs.existsSync(dbPath)) return;
   try {
     const db = new Database(dbPath);
@@ -86,6 +94,12 @@ if (!(await waitReady())) {
   server.kill("SIGTERM");
   process.exit(1);
 }
+
+// Issue #68 fixture: the throwaway DB starts empty, so scripts that expect the demo owner
+// (eigenaar) get one deterministic seed run here. The test-only password is exported for every
+// child; scripts that build their own disposable install override it explicitly.
+process.env.BASESTACK_SEED_PASSWORD = "demo1234";
+execFileSync(process.execPath, [path.join(ROOT, "scripts", "seed.mjs")], { cwd: ROOT, env: process.env, stdio: "ignore" });
 
 let failed = 0;
 for (const name of scripts) {

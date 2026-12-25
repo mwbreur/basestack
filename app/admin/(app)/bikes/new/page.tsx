@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { activeCategories, allCategoryFields } from "@/lib/db";
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { saveBikeAction } from "../actions";
@@ -10,7 +11,8 @@ export const metadata: Metadata = { title: "Nieuwe motor — admin" };
 
 import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
-export default function NewBikePage() {
+export default async function NewBikePage() {
+  await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="font-display text-2xl font-bold">Nieuwe motor</h1>

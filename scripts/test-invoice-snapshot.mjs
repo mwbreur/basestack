@@ -31,7 +31,7 @@ try {
       { cwd, env },
     );
   init();
-  db = new Database(path.join(cwd, "data/motoschurink.db"), {
+  db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data/motoschurink.db")), {
     fileMustExist: true,
   });
   const columns = db.pragma("table_info(invoices)").map((c) => c.name);

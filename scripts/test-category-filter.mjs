@@ -26,7 +26,7 @@ try {
   // Deterministic inventory: assign the first two seeded bikes to two known categories.
   const Database = (await import("better-sqlite3")).default;
   // The package's data file is named after the package (motoschurink.db), like every other test.
-  const db = new Database(path.join(cwd, "data", "motoschurink.db"));
+  const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   const ids = db.prepare("SELECT id, model FROM bikes ORDER BY id LIMIT 2").all();
   assert.equal(ids.length, 2, "seeder must provide at least two bikes");
   const [bikeA, bikeB] = ids; // A -> motorcycle (existing default), B -> custom (created here)
@@ -78,7 +78,7 @@ try {
   assert.ok(bogus.includes(bikeA.model) && bogus.includes(bikeB.model), "unknown ?cat= falls back to the full list");
 
   // Archived categories drop out of the chip bar; their slug still fails open.
-  const db2 = new Database(path.join(cwd, "data", "motoschurink.db"));
+  const db2 = new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")));
   db2.prepare("UPDATE vehicle_categories SET archived=1 WHERE slug='custom'").run();
   db2.close();
   const archivedView = await get("/motoren");

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import type { Metadata } from "next";
 import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation, getBikePurchasePrice } from "@/lib/db";
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Motor bewerken — admin" };
 import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 
 export default async function EditBikePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const { id } = await params;
   const bikeId = Number(id);
   const bike = Number.isFinite(bikeId) ? listBikes().find((b) => b.id === bikeId) : undefined;

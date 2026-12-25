@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { db, listServiceJobs, listCatalog, listBikes, listJobTemplates } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EmptyState } from "@/components/ui";
@@ -10,6 +11,7 @@ export const metadata = { title: "Service — admin" };
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
 export default async function ServicePage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const rawPage = Number.parseInt(query.page ?? "1", 10);
@@ -51,7 +53,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
       {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
       <form method="GET" className="flex flex-wrap gap-3 items-end">
         <input name="q" defaultValue={q} placeholder="Zoek klant / omschrijving…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
-        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">Filter</button>
         {filterActive && <Link href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} objecten</p>}
@@ -75,7 +77,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
             {templates.map((t) => <option key={t.id} value={t.id}>Template: {t.name} ({t.item_count} {(t.item_count === 1 ? "item" : "items")})</option>)}
           </select>
         )}
-        <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt hover:bg-volt-dim text-white text-sm font-semibold transition-colors">Object aanmaken →</button>
+        <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors">Object aanmaken →</button>
       </form>
 
       {/* job list */}

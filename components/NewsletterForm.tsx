@@ -27,7 +27,7 @@ export function NewsletterForm() {
       {/* honeypot (issue #9): filled by bots, never visible to humans */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <button type="submit" disabled={busy}
-        className="px-3 py-2 rounded-lg bg-volt/90 hover:bg-volt text-white text-sm font-semibold transition-colors disabled:opacity-50">
+        className="px-3 py-2 rounded-lg bg-volt/90 hover:bg-volt-action text-white text-sm font-semibold transition-colors disabled:opacity-50">
         {busy ? "…" : "Ok"}
       </button>
       {error && <p className="text-xs text-red-400 mt-1 w-full">{error}</p>}

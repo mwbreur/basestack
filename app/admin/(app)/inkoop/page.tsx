@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import Link from "next/link";
 import { listInkoop, inkoopPhotos } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
@@ -19,6 +20,7 @@ const STATUS_TONE: Record<string, "info" | "warn" | "ok" | "danger"> = {
 };
 
 export default async function InkoopInboxPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  await requireAreaPage("customers"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const rawPage = Number.parseInt(query.page ?? "1", 10);
@@ -51,7 +53,7 @@ export default async function InkoopInboxPage({ searchParams }: { searchParams: 
       {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
       <form method="GET" className="flex flex-wrap gap-3 items-end">
         <input name="q" defaultValue={q} placeholder="Zoek naam / kenteken…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
-        <button className="px-4 py-2 rounded-lg bg-volt text-white text-sm font-semibold">Filter</button>
+        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">Filter</button>
         {filterActive && <Link href="/admin/inkoop" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} aanvragen</p>}

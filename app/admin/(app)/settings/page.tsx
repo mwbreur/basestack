@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import path from "node:path";
 import Link from "next/link";
 import { site } from "@/lib/site";
@@ -25,7 +26,7 @@ import {
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
 
-import { inputCls as input, labelCls as label, btnCls, fileBtnCls } from "@/lib/ui";
+import { inputCls as input, labelCls as label, btnCls, fileBtnCls, cardCls } from "@/lib/ui"; // issue #69: cardCls now canonical too
 import { Button } from "@/components/ui";
 import { ThemePresets } from "@/components/ThemePresets";
 
@@ -33,14 +34,14 @@ function Card({ title, hint, children, collapsible }: { title: string; hint?: st
   // Issue #24 §4 (progressive disclosure): non-essential groups collapse behind a
   // <details><summary> so required settings (contact, site identity) stay visible.
   if (collapsible) return (
-    <details className="rounded-2xl border border-edge bg-panel/40 p-5 space-y-3">
+    <details className={cardCls}>
       <summary className="cursor-pointer font-display font-semibold text-white hover:text-volt transition-colors select-none">{title}</summary>
       {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
       {children}
     </details>
   );
   return (
-    <section className="rounded-2xl border border-edge bg-panel/40 p-5 space-y-3">
+    <section className={cardCls}>
       <div>
         <h2 className="font-display font-semibold text-white">{title}</h2>
         {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
@@ -50,7 +51,8 @@ function Card({ title, hint, children, collapsible }: { title: string; hint?: st
   );
 }
 
-export default function WebsiteSettingsPage() {
+export default async function WebsiteSettingsPage() {
+  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const logoRel = getSetting("brand_logo");
   const faviconRel = getSetting("brand_favicon");
   const announcementEnabled = getSetting("announcement_enabled") === "true";

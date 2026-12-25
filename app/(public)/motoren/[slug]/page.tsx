@@ -62,7 +62,7 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
         {/* Direct contact CTAs */}
         <div className="mt-8 space-y-3">
           <a href={whatsappUrl(t(lang, "detail.whatsapp", { make: bike.make, model: bike.model, year: String(bike.year), price: fmtPrice(bike.price_cents) }))}
-             className="block text-center px-5 py-3.5 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
+             className="block text-center px-5 py-3.5 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
             {t(lang, "detail.whatsapp")}
           </a>
           <a href={`tel:${site.phone.replace(/\s/g, "")}`}

@@ -34,7 +34,7 @@ export default async function TemplatesPage() {
           <label className="text-sm"><span className="text-body">Klant-gerichte omschrijving</span>
             <input name="description" maxLength={4000} placeholder="Wat ziet de klant terug op de factuur?" className={inputCls} /></label>
         </div>
-        <button className="rounded-lg bg-volt px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Template aanmaken</button>
+        <button className="rounded-lg bg-volt-action px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Template aanmaken</button>
       </form>
 
       {templates.length === 0 && (
@@ -96,7 +96,7 @@ export default async function TemplatesPage() {
                   <input type="hidden" name="kind" value="part" />
                   {itemSelect(catalog)}
                   <input type="number" name="qty" defaultValue={1} min={1} className="w-20 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-body focus:border-volt outline-none" />
-                  <button className="rounded-lg bg-volt px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Onderdeel</button>
+                  <button className="rounded-lg bg-volt-action px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Onderdeel</button>
                 </form>
               ) : (
                 <p className="text-xs text-body/60 italic self-center">Catalog is nog leeg — voeg eerst onderdelen toe via Onderdelen Beheren.</p>
@@ -107,7 +107,7 @@ export default async function TemplatesPage() {
                 <input required name="label" placeholder="Arbeidsduur (bijv. 1 uur)" className="flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-body focus:border-volt outline-none" />
                 <input type="number" name="qty" defaultValue={1} min={1} className="w-16 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-body focus:border-volt outline-none" />
                 <input type="number" name="unit_price_cents" defaultValue={0} min={0} step={50} className="w-24 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-body focus:border-volt outline-none" />
-                <button className="rounded-lg bg-volt px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Arbeid</button>
+                <button className="rounded-lg bg-volt-action px-3 py-1.5 text-sm font-medium text-black hover:opacity-90">Arbeid</button>
               </form>
             </div>
           </div>

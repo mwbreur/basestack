@@ -25,6 +25,14 @@ function loadSecret(): Uint8Array {
       fs.writeFileSync(secretPath, key, { mode: 0o600 });
     }
   }
+  // Issue #79: fail fast on a weak operator-supplied secret (short value pasted from an
+  // example, left at the default) instead of silently signing tokens with half the entropy.
+  // The error tells the operator how to fix it and never includes the secret itself.
+  const bytes = Buffer.byteLength(key, "utf8");
+  if (bytes < 32) throw new Error(
+    `SESSION_SECRET/data/.secret is too weak (${bytes} bytes < 32): signing needs >= 256 bits of ` +
+    `entropy. Set a strong secret, e.g. SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))").`
+  );
   return new TextEncoder().encode(key);
 }
 const secret = /* cache per process */ (globalThis as Record<string, unknown>).__ms_secret ?? loadSecret();
@@ -168,13 +176,30 @@ export async function requireAreaPage(area: Area): Promise<{ username: string; r
 /* ── password login with lockout + rate limit ───────────────────────────── */
 
 const attempts = new Map<string, { n: number; reset: number }>();
+// Issue #80: the map is bounded. Without a cap, random-username floods ("user"+rand() per
+// request) minted one fresh bucket each and grew the heap without bound. When the cap is
+// reached the entry whose window expires soonest is evicted (an O(n) sweep; n <= cap), so
+// map size stays <= MAX_KEYS no matter how many distinct keys arrive within one window.
+const MAX_TRACKED_KEYS = 4096;
 
 export function rateOk(key: string, limit = 8, windowMs = 15 * 60_000) {
   const now = Date.now();
+  if (attempts.size >= MAX_TRACKED_KEYS) pruneExpired(now);
+  if (attempts.size >= MAX_TRACKED_KEYS) {
+    // still full: drop the entry whose expiry arrives first (bounded work per insert)
+    let oldestKey: string | null = null, oldestReset = Infinity;
+    for (const [k, a] of attempts) if (a.reset < oldestReset) { oldestReset = a.reset; oldestKey = k; }
+    if (oldestKey !== null) attempts.delete(oldestKey);
+  }
   const a = attempts.get(key);
   if (!a || a.reset < now) { attempts.set(key, { n: 1, reset: now + windowMs }); return true; }
   if (a.n >= limit) return false;
   a.n++; return true;
+}
+
+/** Drop expired keys so the active-map size stays bounded (called before insert). */
+function pruneExpired(now: number): void {
+  for (const [k, a] of attempts) if (a.reset <= now) attempts.delete(k);
 }
 
 export function checkRateLimit(username: string) {

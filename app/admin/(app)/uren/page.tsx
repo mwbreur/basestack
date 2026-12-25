@@ -1,4 +1,5 @@
 import { getHoursRaw } from "@/lib/hours";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { saveHours } from "./actions";
 
 export const dynamic = "force-dynamic"; // always show the stored values, never a build-time snapshot
@@ -6,7 +7,8 @@ export const dynamic = "force-dynamic"; // always show the stored values, never 
 const DAY_LABELS = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"] as const;
 const DAY_KEYS = ["ma", "di", "wo", "do", "vr", "za", "zo"] as const;
 
-export default function UrenPage() {
+export default async function UrenPage() {
+  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const raw = getHoursRaw();
   return (
     <div>
@@ -20,7 +22,7 @@ export default function UrenPage() {
               className="flex-1 rounded-xl bg-panel border border-edge px-4 py-2.5 text-white placeholder:text-body/50 focus:border-volt outline-none" />
           </div>
         ))}
-        <button type="submit" className="mt-2 px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
+        <button type="submit" className="mt-2 px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
           Opslaan
         </button>
       </form>

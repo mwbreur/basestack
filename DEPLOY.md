@@ -187,6 +187,8 @@ cd ~/basestack && git pull && npm ci && npm run build && sudo systemctl restart 
 ```
 (If a step fails, check the systemd journal from Part 2B before asking for help: `journalctl -u basestack -n 50`.)
 
+If the update ships database migrations, take the one-command safety net first — `npm run backup:snapshot`, then restart; anything looks wrong? `npm run backup:restore` (both refuse to act on missing preconditions; see INSTALL.md "Upgrading a live install" and issue #66 for the full acceptance cycle).
+
 ## Part 2D — variant: running with Docker
 
 BaseStack includes a multi-stage `Dockerfile` (`node:22-bookworm-slim`), `docker-compose.yml`, and a GitHub Actions workflow that publishes images to **`ghcr.io/mwbreur/basestack`** on pushes to `main` and `v*` tags.
@@ -253,3 +255,13 @@ Save a draft and review its concept printout. The separate issue action posts th
 Prices exclude VAT. The application sums integer cents, then rounds VAT once on the subtotal to the nearest cent, with halves rounded up. Corrections reverse the exact saved amounts. Use a full credit and a new service job for a replacement invoice. Both documents remain printable. A job with an issued invoice cannot be deleted.
 
 Keep invoice_documents and invoice_legacy with the rest of the database when restoring backups.
+
+## Runtime dependency notes
+
+**@js-temporal/polyfill is a deliberate, audited dependency (issue #74, 2026-12-25).** Call sites:
+`app/admin/(app)/afspraken/Planner.tsx` (day navigation in the planner UI) and `lib/slots.mjs`
+(every slot/date computation on the booking path). The supported Node LTS lines (v22 per
+DEPLOY.md 1.1) ship no native `Temporal` — verified on v22.22.1: `globalThis.Temporal === undefined`
+— so the polyfill is load-bearing, not dead weight. It stays until a supported runtime/browser
+target demonstrates native Temporal; re-audit when Node marks it stable. To catch future dead
+weight: `node scripts/check-deps-usage.mjs` (runs weekly via `.github/workflows/deps-audit.yml`).

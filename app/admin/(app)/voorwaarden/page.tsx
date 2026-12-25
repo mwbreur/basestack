@@ -1,9 +1,12 @@
 import { getTermsText } from "@/lib/terms";
+import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { saveTermsAction } from "./actions";
+import { inputCls } from "@/lib/ui"; // issue #69: single source of primitives
 
 export const dynamic = "force-dynamic"; // always show the stored text, never a build-time snapshot
 
-export default function TermsAdminPage() {
+export default async function TermsAdminPage() {
+  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const text = getTermsText(); // pre-filled with exactly what is live (or the placeholder copy)
   return (
     <div>
@@ -15,8 +18,8 @@ export default function TermsAdminPage() {
       <form action={saveTermsAction} className="space-y-3">
         <textarea name="text" defaultValue={text} rows={18} required maxLength={20000}
           placeholder={"1. Onderscheidende diensten\nMotoSchurink verricht onderhoud, reparatie en verkoop…\n\n2. Offertes en overeenkomsten\n…"}
-          className="w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white text-sm leading-relaxed placeholder:text-body/50 focus:border-volt outline-none" />
-        <button type="submit" className="px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
+          className={inputCls} />
+        <button type="submit" className="px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">
           Opslaan
         </button>
       </form>

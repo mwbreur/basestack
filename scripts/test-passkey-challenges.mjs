@@ -28,7 +28,7 @@ const MARK = "PKREG-" + Math.random().toString(36).slice(2, 8).toUpperCase(); //
 const USER_A = (MARK + "-a").toLowerCase();
 const USER_B = (MARK + "-b").toLowerCase();
 
-const db = new Database(path.join(process.cwd(), "data", "motoschurink.db"));
+const db = new Database((process.env.BASESTACK_DB_FILE ?? path.join(process.cwd(), "data", "motoschurink.db")));
 const challengeRows = (u) => db.prepare("SELECT kind, user_id, expires_at FROM passkey_challenges WHERE user_id = ?").all(u);
 
 // ---- 0. sanity: the action ids must be discoverable from the current build

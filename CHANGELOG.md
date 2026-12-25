@@ -2,6 +2,9 @@
 
 All notable changes to BaseStack are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is semantic.
+**Release version source of truth:** the git tag (`v*`) + GitHub release are authoritative —
+the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
+not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
 ## [Unreleased]
 

@@ -57,7 +57,7 @@ export function EntryNotes({ entity, id }: { entity: "inkoop" | "afspraak"; id: 
         <input type="hidden" name="id" value={id} />
         <input name="note" placeholder="Voortgang / besproken noteren…" maxLength={500}
           className="flex-1 text-sm rounded-lg bg-panel border border-edge px-3 py-2 text-white placeholder:text-body/50 focus:border-volt outline-none" />
-        <button type="submit" className="text-xs px-4 py-2 rounded-lg bg-volt hover:bg-volt-dim text-white font-semibold transition-colors">Noteren</button>
+        <button type="submit" className="text-xs px-4 py-2 rounded-lg bg-volt-action hover:bg-volt-dim text-white font-semibold transition-colors">Noteren</button>
       </form>
     </>
   );

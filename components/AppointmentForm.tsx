@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { getSlots, submitAppointment } from "@/app/(public)/contact/actions";
 import type { Service } from "@/lib/scheduling";
-const field =
-  "block mt-1 w-full rounded-xl bg-panel border border-edge px-4 py-3 text-white [color-scheme:dark] focus:border-volt";
+import { inputCls } from "@/lib/ui"; // issue #69: single source of primitives
 export function AppointmentForm({
   types,
   min,
@@ -87,7 +86,7 @@ export function AppointmentForm({
         <label>
           Naam *
           <input
-            className={field}
+            className={"block mt-1 " + inputCls}
             name="name"
             required
             maxLength={150}
@@ -97,7 +96,7 @@ export function AppointmentForm({
         <label>
           Telefoon *
           <input
-            className={field}
+            className={"block mt-1 " + inputCls}
             name="phone"
             required
             type="tel"
@@ -107,7 +106,7 @@ export function AppointmentForm({
         <label className="sm:col-span-2">
           E-mail *
           <input
-            className={field}
+            className={"block mt-1 " + inputCls}
             name="email"
             type="email"
             required
@@ -117,7 +116,7 @@ export function AppointmentForm({
         <label className="sm:col-span-2">
           Service *
           <select
-            className={field}
+            className={"block mt-1 " + inputCls}
             name="service"
             value={service}
             onChange={(e) => {
@@ -141,7 +140,7 @@ export function AppointmentForm({
               name="answer"
               required
               maxLength={500}
-              className={field}
+              className={"block mt-1 " + inputCls}
             />
           </label>
         )}
@@ -154,7 +153,7 @@ export function AppointmentForm({
             min={min}
             max={max}
             value={date}
-            className={field}
+            className={"block mt-1 " + inputCls}
             onChange={(e) => {
               setDate(e.target.value);
               setTimes(null);
@@ -164,7 +163,7 @@ export function AppointmentForm({
         <label>
           Tijd (Amsterdam) *
           <select
-            className={field}
+            className={"block mt-1 " + inputCls}
             required
             name="time"
             defaultValue=""
@@ -186,7 +185,7 @@ export function AppointmentForm({
         </label>
         <label className="sm:col-span-2">
           Bericht
-          <textarea className={field} name="message" maxLength={2000} />
+          <textarea className={"block mt-1 " + inputCls} name="message" maxLength={2000} />
         </label>
       </fieldset>
       {error && (
@@ -196,7 +195,7 @@ export function AppointmentForm({
       )}
       <button
         disabled={busy || !times?.length}
-        className="rounded-xl bg-volt px-6 py-3 font-semibold disabled:opacity-50"
+        className="rounded-xl bg-volt-action px-6 py-3 font-semibold disabled:opacity-50"
       >
         {busy ? "Bezig…" : "Afspraak aanvragen →"}
       </button>

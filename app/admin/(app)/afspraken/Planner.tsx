@@ -123,7 +123,7 @@ export function Settings({ result }: { result?: string }) {
             </label>
           </div>
         ))}
-        <button className="rounded bg-volt p-2">Planning opslaan</button>
+        <button className="rounded bg-volt-action p-2">Planning opslaan</button>
       </form>
     </details>
   );

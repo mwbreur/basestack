@@ -26,7 +26,7 @@ try {
   {
     const salt = crypto2.randomBytes(16).toString("hex");
     const hash = crypto2.scryptSync("demo1234", salt, 64).toString("hex");
-    new Database(path.join(cwd, "data", "motoschurink.db"))
+    new Database((process.env.BASESTACK_DB_FILE ?? path.join(cwd, "data", "motoschurink.db")))
       .prepare("INSERT OR IGNORE INTO users (username, role, scrypt_hash, salt, passkey_cred, passkey_counter, failed, locked_until) VALUES (?,?,?,?,?,?,0,0)")
       .run("admin1", "admin", hash, salt, null, 0);
   }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { startPasskeyEnroll, finishPasskeyEnroll, revokePasskey } from "@/app/admin/(app)/passkeys/actions";
+import { cardCls } from "@/lib/ui"; // issue #69: single source of primitives
 
 /** Minimal shape of the options object returned by startPasskeyEnroll. */
 type EnrollOptions = { challenge: string; rpId: string; user?: { id?: string; name?: string; displayName?: string } };
@@ -90,7 +91,7 @@ export function PasskeyEnroll() {
   }
 
   return (
-    <div className="rounded-2xl border border-edge bg-panel/60 p-6 space-y-4">
+    <div className={cardCls}>
       <h2 className="font-display text-lg font-semibold">Passkey</h2>
       {hasCredential ? (
         <p className="text-sm text-body">
@@ -110,7 +111,7 @@ export function PasskeyEnroll() {
             type="button"
             onClick={enroll}
             disabled={state === "enrolling"}
-            className="px-4 py-2.5 rounded-xl bg-volt/90 hover:bg-volt text-white text-sm font-semibold transition-colors disabled:opacity-50"
+            className="px-4 py-2.5 rounded-xl bg-volt/90 hover:bg-volt-action text-white text-sm font-semibold transition-colors disabled:opacity-50"
           >
             {state === "enrolling" ? "Waiting for device…" : "Register passkey on this device"}
           </button>
