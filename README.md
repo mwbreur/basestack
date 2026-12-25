@@ -79,7 +79,7 @@
 > **Deploying to a server or sub-path (`BASE_PATH`)?** See **[DEPLOY.md](./DEPLOY.md)** for hosted, VPS, reverse-proxy, and `BASESTACK_TRUSTED_PROXY` setup.
 
 ```bash
-npm install          # Node v20–v24 LTS recommended (prebuilt better-sqlite3 binaries)
+npm ci               # Node v22/v24/v26 LTS; better-sqlite3 requires Node >=22
 npm run seed         # Idempotent demo data: owner account + 5 motorcycles
 node scripts/setpassword.mjs eigenaar 'choose-a-unique-password' # Set your owner password
 npm run dev          # Local dev server → http://localhost:3000
