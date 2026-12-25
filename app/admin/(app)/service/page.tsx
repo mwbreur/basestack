@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
-import { db, listServiceJobs, listCatalog, listBikes, listJobTemplates } from "@/lib/db";
+import { db, listServiceJobs, listCatalog, listBikes, listJobTemplates, getAdminLang } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EmptyState } from "@/components/ui";
 import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
 import { fmtAmount } from "@/lib/format";
+import { t } from "@/lib/admin-i18n";
 
 export const metadata = { title: "Service — admin" };
 
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
 export default async function ServicePage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const { username } = await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const rawPage = Number.parseInt(query.page ?? "1", 10);
@@ -52,40 +54,40 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
 
       {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
       <form method="GET" className="flex flex-wrap gap-3 items-end">
-        <input name="q" defaultValue={q} placeholder="Zoek klant / omschrijving…" className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
-        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">Filter</button>
-        {filterActive && <Link href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">Herstel filters</Link>}
+        <input name="q" defaultValue={q} placeholder={t(lang, "service.searchPlaceholder")} className="px-3 py-2 rounded-lg border border-edge bg-ink text-sm w-64" />
+        <button className="px-4 py-2 rounded-lg bg-volt-action text-white text-sm font-semibold">{t(lang, "service.filter")}</button>
+        {filterActive && <Link href="/admin/service" className="px-4 py-2 rounded-lg border border-edge text-sm text-body">{t(lang, "service.resetFilters")}</Link>}
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} objecten</p>}
 
       {/* new job */}
       <form action={createServiceJobAction} className="rounded-xl border border-edge bg-panel p-5 space-y-3">
-        <div className="font-display font-semibold text-white text-sm">Nieuw service object</div>
+        <div className="font-display font-semibold text-white text-sm">{t(lang, "service.newJobTitle")}</div>
         <div className="flex flex-wrap gap-2">
           <select name="bike_id" defaultValue="" className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
-            <option value="">— geen motor koppelen —</option>
+            <option value="">{t(lang, "service.noBikeOption")}</option>
             {bikes.map((b) => <option key={b.id} value={b.id}>{b.make} {b.model} ({b.year})</option>)}
           </select>
-          <input name="customer_name" placeholder="Naam klant (leeg = anoniem)" maxLength={120}
+          <input name="customer_name" placeholder={t(lang, "service.customerNamePlaceholder")} maxLength={120}
             className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
         </div>
-        <textarea name="description" rows={2} placeholder="Wat moet er gebeuren? (reparatie, APK, onderhoud…)" maxLength={2000}
+        <textarea name="description" rows={2} placeholder={t(lang, "service.descriptionPlaceholder")} maxLength={2000}
           className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
         {templates.length > 0 && (
           <select name="template_id" defaultValue="" className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
-            <option value="">— geen template (alleen omschrijving hierboven) —</option>
+            <option value="">{t(lang, "service.noTemplateOption")}</option>
             {templates.map((t) => <option key={t.id} value={t.id}>Template: {t.name} ({t.item_count} {(t.item_count === 1 ? "item" : "items")})</option>)}
           </select>
         )}
-        <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors">Object aanmaken →</button>
+        <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors">{t(lang, "service.createJobButton")}</button>
       </form>
 
       {/* job list */}
       {visible.length === 0 ? (
         all.length === 0 ? (
-          <EmptyState title="Nog geen service objecten" hint="Maak hieronder het eerste service object aan — het verschijnt direct in de lijst hierboven." />
+          <EmptyState title={t(lang, "service.noJobsTitle")} hint={t(lang, "service.noJobsHint")} />
         ) : (
-          <EmptyState title={`Geen service objecten voor “${q}”`} hint="Pas de zoekterm aan of herstel het filter via de link hierboven." />
+          <EmptyState title={`Geen service objecten voor “${q}”`} hint={t(lang, "service.searchHint")} />
         )
       ) : (
         <ul className="space-y-2">
@@ -102,17 +104,17 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
               <div className="text-volt text-sm font-semibold whitespace-nowrap">{fmtAmount(j.total_cents)}</div>
               {!locked.has(j.id) && <ConfirmForm action={deleteServiceJobAction as never} confirmMsg={`Service object #${j.id} incl. factuur verwijderen?`} className="shrink-0">
                 <input type="hidden" name="id" value={j.id} />
-                <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">Verwijderen</button>
+                <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors">{t(lang, "service.delete")}</button>
               </ConfirmForm>}
             </li>
           ))}
         </ul>
       )}
       {totalPages > 1 && (
-        <nav className="flex items-center gap-3 text-sm" aria-label="Paginatie">
+        <nav className="flex items-center gap-3 text-sm" aria-label={t(lang, "service.pagination")}>
           {page > 1 ? <Link href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">← Vorige</Link> : null}
-          <span className="text-body">Pagina {page} / {totalPages}</span>
-          {page < totalPages ? <Link href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">Volgende →</Link> : null}
+          <span className="text-body">{t(lang, "service.pageLabel")} {page} / {totalPages}</span>
+          {page < totalPages ? <Link href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-edge text-body hover:text-white transition-colors">{t(lang, "service.nextPage")}</Link> : null}
         </nav>
       )}
 
@@ -121,11 +123,11 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
         <summary className="cursor-pointer text-sm text-body hover:text-volt transition-colors select-none">→ Onderdelencatalogus beheren ({catalog.length} onderdelen)</summary>
         <div className="mt-3 space-y-3">
           <form action={addCatalogItemAction} className="flex flex-wrap gap-2">
-            <input name="name" placeholder="Nieuw onderdeel…" required maxLength={120}
+            <input name="name" placeholder={t(lang, "service.newItemPlaceholder")} required maxLength={120}
               className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-            <input name="price" type="number" step="0.01" min="0" placeholder="Prijs (€)" required
+            <input name="price" type="number" step="0.01" min="0" placeholder={t(lang, "service.pricePlaceholder")} required
               className="w-32 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-            <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">Toevoegen</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">{t(lang, "service.addButton")}</button>
           </form>
           {catalog.length > 0 && (
             <ul className="grid sm:grid-cols-2 gap-1.5">
@@ -137,18 +139,18 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
                     <span className="text-body whitespace-nowrap">{fmtAmount(c.price_cents)}</span>
                    <form action={deleteCatalogItemAction} className="shrink-0">
                      <input type="hidden" name="id" value={c.id} />
-                     <button type="submit" className="text-red-300/70 hover:text-red-300 transition-colors">Verwijderen</button>
+                     <button type="submit" className="text-red-300/70 hover:text-red-300 transition-colors">{t(lang, "service.delete")}</button>
                    </form>
                   </div>
                   <details>
-                    <summary className="w-fit cursor-pointer select-none text-xs text-volt/80 hover:text-volt transition-colors">Aanpassen</summary>
+                    <summary className="w-fit cursor-pointer select-none text-xs text-volt/80 hover:text-volt transition-colors">{t(lang, "service.editSummary")}</summary>
                     <form action={updateCatalogItemAction} className="flex flex-wrap gap-1.5 mt-1.5">
                       <input type="hidden" name="id" value={c.id} />
                       <input name="name" defaultValue={c.name} required maxLength={120}
                         className="flex-1 min-w-0 text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
                       <input name="price" type="number" step="0.01" min="0" defaultValue={(c.price_cents / 100).toFixed(2)} required
                         className="w-28 shrink-0 text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
-                      <button type="submit" className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-volt/15 border border-volt/30 text-volt hover:bg-volt/25 transition-colors">Opslaan</button>
+                      <button type="submit" className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-volt/15 border border-volt/30 text-volt hover:bg-volt/25 transition-colors">{t(lang, "service.saveButton")}</button>
                     </form>
                   </details>
                 </li>

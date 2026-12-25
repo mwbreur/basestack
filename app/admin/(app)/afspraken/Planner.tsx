@@ -4,17 +4,18 @@ import { schedule } from "@/lib/scheduling";
 import { zone } from "@/lib/slots.mjs";
 import { saveSchedule } from "./actions";
 import type { AppointmentRow } from "@/lib/db";
+import { t } from "@/lib/admin-i18n";
 
-export function Settings({ result }: { result?: string }) {
+export function Settings({ result, lang }: { result?: string; lang?: string }) {
   const config = schedule();
   return (
     <details open={!!result} className="rounded-xl border border-edge p-4">
-      <summary className="cursor-pointer">Planning instellen</summary>
+      <summary className="cursor-pointer">{t(lang, "afspraken.plannerSettings")}</summary>
       {result && (
         <p role="status">
           {result === "ok"
-            ? "Opgeslagen."
-            : "Controleer tijden, unieke datums en servicenamen. Minstens één service is verplicht."}
+            ? t(lang, "afspraken.resultSaved")
+            : t(lang, "afspraken.resultError")}
         </p>
       )}
       <form
@@ -63,7 +64,7 @@ export function Settings({ result }: { result?: string }) {
             />
           </label>
         </div>
-        <h2>Services · Laat de naam leeg om te verwijderen</h2>
+        <h2>{t(lang, "afspraken.servicesHeading")}</h2>
         {[
           ...config.types,
           { name: "", minutes: 60, buffer: 0, question: "" },
@@ -117,7 +118,7 @@ export function Settings({ result }: { result?: string }) {
               Uren
               <input
                 name="range"
-                placeholder="gesloten of 10:00-14:00"
+                placeholder={t(lang, "afspraken.hoursPlaceholder")}
                 defaultValue={r}
               />
             </label>
@@ -128,7 +129,7 @@ export function Settings({ result }: { result?: string }) {
     </details>
   );
 }
-export function Week({ date, rows }: { date: string; rows: AppointmentRow[] }) {
+export function Week({ date, rows, lang }: { date: string; rows: AppointmentRow[]; lang?: string }) {
   let day = Temporal.Now.plainDateISO(zone);
   try {
     if (typeof date === "string" && date.length === 10)
@@ -141,7 +142,7 @@ export function Week({ date, rows }: { date: string; rows: AppointmentRow[] }) {
         <Link href={"?week=" + start.subtract({ days: 7 }).toString()}>
           ← Vorige
         </Link>
-        <Link href="/admin/afspraken">Alle afspraken</Link>
+        <Link href="/admin/afspraken">{t(lang, "afspraken.allAppointments")}</Link>
         <Link href={"?week=" + start.add({ days: 7 }).toString()}>
           Volgende →
         </Link>

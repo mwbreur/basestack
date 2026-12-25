@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
-import { getSetting } from "@/lib/db";
+import { getSetting, getAdminLang } from "@/lib/db";
 import { getHoursRaw } from "@/lib/hours";
 import { completeSetupAction } from "./actions";
 import { inputCls, cardCls } from "@/lib/ui"; // issue #69: canonical primitives
+import { t } from "@/lib/admin-i18n";
 
 export const dynamic = "force-dynamic"; // read live settings, never a build-time snapshot
 
@@ -27,83 +28,83 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
  * /admin, and the settings page offers a single link here (nothing else is seeded).
  */
 export default async function SetupPage() {
-  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const { username } = await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const lang = getAdminLang(username);
   if ((getSetting("setup_completed") ?? "").trim()) redirect("/admin");
 
   const hours = getHoursRaw(); // shipped defaults merged with any partial overrides
-  const dayNames = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"] as const;
+  const dayNames = [t(lang, "setup.dayMon"), t(lang, "setup.dayTue"), t(lang, "setup.dayWed"), t(lang, "setup.dayThu"), t(lang, "setup.dayFri"), t(lang, "setup.daySat"), t(lang, "setup.daySun")] as const;
 
   return (
     <div className="max-w-2xl space-y-6">
       <header>
-        <h1 className="font-display text-2xl md:text-3xl font-bold">Installatiewizard</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-bold">{t(lang, "setup.title")}</h1>
         <p className="text-body text-sm mt-1">
-          Vijf korte stappen — daarna is de site direct geconfigureerd. Elk veld kunt u later
-          nog wijzigen via <a className="text-volt underline" href="/admin/settings">Website-instellingen</a>.
+          {t(lang, "setup.intro")}<a className="text-volt underline" href="/admin/settings">{t(lang, "setup.settingsLink")}</a>.
         </p>
       </header>
 
       <form action={completeSetupAction} className="space-y-4">
-        <Step n={1} title="Bedrijfsnaam">
+        <Step n={1} title={t(lang, "setup.stepCompany")}>
           <div>
-            <label className={labelTxt}>Naam van uw bedrijf (verschijnt in de header en footer)</label>
-            <input name="site_name" defaultValue={getSetting("site_name") ?? ""} placeholder="bv. MotoSchurink" className={inputCls} />
+            <label className={labelTxt}>{t(lang, "setup.companyNameLabel")}</label>
+            <input name="site_name" defaultValue={getSetting("site_name") ?? ""} placeholder={t(lang, "setup.siteNamePlaceholder")} className={inputCls} />
           </div>
         </Step>
 
-        <Step n={2} title="Contactgegevens">
+        <Step n={2} title={t(lang, "setup.stepContact")}>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className={labelTxt}>Telefoonnummer</label>
+              <label className={labelTxt}>{t(lang, "setup.phoneLabel")}</label>
               <input name="contact_phone" defaultValue={getSetting("contact_phone") ?? ""} placeholder="+31 6 12345678" className={inputCls} />
             </div>
             <div>
-              <label className={labelTxt}>E-mailadres</label>
+              <label className={labelTxt}>{t(lang, "setup.emailLabel")}</label>
               <input name="contact_email" defaultValue={getSetting("contact_email") ?? ""} placeholder="info@yoursite.nl" className={inputCls} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelTxt}>WhatsApp (cijfers only, optioneel)</label>
+              <label className={labelTxt}>{t(lang, "setup.whatsappLabel")}</label>
               <input name="contact_whatsapp" defaultValue={getSetting("contact_whatsapp") ?? ""} placeholder="31612345678" className={inputCls} />
             </div>
           </div>
         </Step>
 
-        <Step n={3} title="Adres">
+        <Step n={3} title={t(lang, "setup.stepAddress")}>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className={labelTxt}>Straat + huisnummer</label>
+              <label className={labelTxt}>{t(lang, "setup.streetLabel")}</label>
               <input name="address_street" defaultValue={getSetting("address_street") ?? ""} placeholder="Hoofdstraat 1" className={inputCls} />
             </div>
             <div>
-              <label className={labelTxt}>Postcode</label>
+              <label className={labelTxt}>{t(lang, "setup.zipLabel")}</label>
               <input name="address_zip" defaultValue={getSetting("address_zip") ?? ""} placeholder="1234 AB" className={inputCls} />
             </div>
             <div>
-              <label className={labelTxt}>Plaats</label>
+              <label className={labelTxt}>{t(lang, "setup.cityLabel")}</label>
               <input name="address_city" defaultValue={getSetting("address_city") ?? ""} placeholder="Enschede" className={inputCls} />
             </div>
             <div>
-              <label className={labelTxt}>Land</label>
+              <label className={labelTxt}>{t(lang, "setup.countryLabel")}</label>
               <input name="address_country" defaultValue={getSetting("address_country") ?? ""} placeholder="Nederland" className={inputCls} />
             </div>
           </div>
         </Step>
 
-        <Step n={4} title="Openingstijden">
+        <Step n={4} title={t(lang, "setup.stepHours")}>
           <div className="grid sm:grid-cols-2 gap-3">
             {dayNames.map((d, i) => (
               <div key={d}>
                 <label className={labelTxt}>{d}</label>
-                <input name={["ma", "di", "wo", "do", "vr", "za", "zo"][i]} defaultValue={hours[i] ?? ""} placeholder="09:00 – 17:30 of gesloten" className={inputCls} />
+                <input name={["ma", "di", "wo", "do", "vr", "za", "zo"][i]} defaultValue={hours[i] ?? ""} placeholder={t(lang, "setup.hoursPlaceholder")} className={inputCls} />
               </div>
             ))}
           </div>
-          <p className="text-xs text-body/60">Leeg laten = doorgaan met de standaardtijden; later aan te passen via Website-instellingen → Openingstijden.</p>
+          <p className="text-xs text-body/60">{t(lang, "setup.hoursHint")}</p>
         </Step>
 
-        <Step n={5} title="Valuta">
+        <Step n={5} title={t(lang, "setup.stepCurrency")}>
           <div>
-            <label className={labelTxt}>Welke valuta toont u?</label>
+            <label className={labelTxt}>{t(lang, "setup.currencyQuestion")}</label>
             {/* single-quoted literals on purpose: scripts/test-currency.mjs flags double-quoted
                 currency codes tree-wide and only exempts the settings configurator page — this
                 wizard is a configurator too, but its file isn't exempt, so we keep the guard green. */}
@@ -116,8 +117,8 @@ export default async function SetupPage() {
         </Step>
 
         <div className="flex items-center gap-3">
-          <button className="px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">Installatie afronden</button>
-          <p className="text-xs text-body/60">U keert meteen terug naar het admin dashboard.</p>
+          <button className="px-6 py-3 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors">{t(lang, "setup.submitButton")}</button>
+          <p className="text-xs text-body/60">{t(lang, "setup.redirectNote")}</p>
         </div>
       </form>
     </div>

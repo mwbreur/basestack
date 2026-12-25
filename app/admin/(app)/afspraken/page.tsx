@@ -3,7 +3,8 @@ import { states } from "@/lib/scheduling";
 import { changeStatus } from "./actions";
 import { requireAreaPage } from "@/lib/auth";
 import type { Metadata } from "next";
-import { listAppointments } from "@/lib/db";
+import { listAppointments, getAdminLang } from "@/lib/db";
+import { t } from "@/lib/admin-i18n";
 import { deleteAppointmentAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EntryCrm } from "@/components/EntryCrm";
@@ -16,30 +17,31 @@ export default async function AppointmentsPage({
 }: {
   searchParams: Promise<{ result?: string; week?: string }>;
 }) {
-  await requireAreaPage("appointments");
+  const { username } = await requireAreaPage("appointments"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const query = await searchParams;
   const appts = listAppointments();
   return (
     <div className="space-y-6">
       <h1 className="font-display text-2xl md:text-3xl font-bold">
-        Afspraken
+        {t(lang, "afspraken.title")}
         <span className="text-body text-base font-normal ms-3">
           ({appts.length})
         </span>
       </h1>
-      <Settings result={query.result} />
+      <Settings result={query.result} lang={lang} />
       {query.week !== undefined ? (
-        <Week date={query.week} rows={appts} />
+        <Week date={query.week} rows={appts} lang={lang} />
       ) : (
         <a className="inline-block underline" href="?week=now">
-          Weekagenda bekijken
+          {t(lang, "afspraken.viewWeekLink")}
         </a>
       )}
 
       {appts.length === 0 ? (
         <EmptyState
-          title="Nog geen afspraakverzoeken"
-          hint="Het contactformulier op de publieke site is klaar — zodra iemand een verzoek verstuurt verschijnt het hier."
+          title={t(lang, "afspraken.emptyTitle")}
+          hint={t(lang, "afspraken.emptyHint")}
         />
       ) : (
         <ul className="space-y-3">
@@ -57,7 +59,7 @@ export default async function AppointmentsPage({
                       " (" + a.reserved_minutes + " min incl. buffer)"}
                   </div>
                   {a.state === "geannuleerd" ? (
-                    <Badge tone="danger">Geannuleerd</Badge>
+                    <Badge tone="danger">{t(lang, "afspraken.canceledBadge")}</Badge>
                   ) : (
                     <form action={changeStatus}>
                       <input type="hidden" name="id" value={a.id} />
@@ -71,7 +73,7 @@ export default async function AppointmentsPage({
                           <option key={s}>{s}</option>
                         ))}
                       </select>
-                      <button className="ms-2 underline">Status opslaan</button>
+                      <button className="ms-2 underline">{t(lang, "afspraken.saveStatus")}</button>
                     </form>
                   )}
                   {a.notes && (
@@ -95,7 +97,7 @@ export default async function AppointmentsPage({
                   )}
                   <ConfirmForm
                     action={deleteAppointmentAction}
-                    confirmMsg="Verwijderen?"
+                    confirmMsg={t(lang, "afspraken.deleteConfirm")}
                     className="inline"
                   >
                     <input type="hidden" name="id" value={a.id} />
@@ -103,14 +105,14 @@ export default async function AppointmentsPage({
                       type="submit"
                       className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-300 text-xs hover:bg-red-500/10 transition-colors"
                     >
-                      wis
+                      {t(lang, "afspraken.delete")}
                     </button>
                   </ConfirmForm>
                 </div>
               </div>
               <details className="group">
                 <summary className="cursor-pointer text-xs text-body hover:text-volt transition-colors select-none">
-                  → Klantgegevens &amp; voortgang noteren
+                  → {t(lang, "afspraken.noteCustomerProgress")}
                 </summary>
                 <div className="mt-2">
                   <EntryCrm entity="afspraak" id={a.id} />

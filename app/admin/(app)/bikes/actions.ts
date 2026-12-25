@@ -4,14 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requirePerm } from "@/lib/auth";
-import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db } from "@/lib/db";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db, getAdminLang } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
+import { t } from "@/lib/admin-i18n";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
 /** Create or update a bike (create when no id is present). Price in EURO cents internally. */
 export async function saveBikeAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
 
   const id = Number(formData.get("id") || 0) || undefined;
   // Issue #27: category is part of the bike record — the editor submits a hidden
@@ -19,7 +21,7 @@ export async function saveBikeAction(formData: FormData) {
   // empty or missing category_id; the backfill in lib/db.ts guarantees a default.
   const categoryIdRaw = formData.get("category_id");
   const categoryId = categoryIdRaw === null || categoryIdRaw === "" ? NaN : Number(categoryIdRaw);
-  if (!Number.isFinite(categoryId)) return { error: "Kies een category." };
+  if (!Number.isFinite(categoryId)) return { error: t(lang, "bikes.categoryRequired") };
   const make = String(formData.get("make") ?? "").trim();
   const model = String(formData.get("model") ?? "").trim();
   const year = Number(formData.get("year"));
@@ -28,7 +30,7 @@ export async function saveBikeAction(formData: FormData) {
   const purchasePrice = purchasePriceRaw === null ? null : String(purchasePriceRaw).trim().replace(",", ".");
   const purchaseEuros = purchasePrice === null || purchasePrice === "" ? null : Number(purchasePrice);
   if (purchaseEuros !== null && (!/^\d+(?:\.\d{1,2})?$/.test(purchasePrice!) || !Number.isFinite(purchaseEuros) || purchaseEuros < 0 || purchaseEuros > 5_000_000)) {
-    return { error: "Aankoop prijs moet tussen €0 en €5.000.000 liggen, met maximaal twee decimalen." };
+    return { error: t(lang, "bikes.purchasePriceRange") };
   }
   const mileage = Number(formData.get("mileage") || 0);
   const engine_cc = Number(formData.get("engine_cc") || 0) || undefined;
@@ -38,10 +40,10 @@ export async function saveBikeAction(formData: FormData) {
   const frame_number = String(formData.get("frame_number") ?? "").trim().slice(0, 100);
   const kenteken = String(formData.get("kenteken") ?? "").trim().toUpperCase().slice(0, 20);
 
-  if (!make || !model) return { error: "Vul merk en model in." };
-  if (!Number.isFinite(year) || year < 1950 || year > 2100) return { error: "Geef een geldig bouwjaar (1950–2100)." };
-  if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) return { error: "Kilometerstand moet positief zijn." };
-  if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: "Prijs tussen €50 en €5.000.000." };
+  if (!make || !model) return { error: t(lang, "bikes.makeModelRequired") };
+  if (!Number.isFinite(year) || year < 1950 || year > 2100) return { error: t(lang, "bikes.yearRange") };
+  if (!Number.isFinite(mileage) || mileage < 0 || mileage > 999_999) return { error: t(lang, "bikes.mileageRequired") };
+  if (!Number.isFinite(price_eur) || price_eur < 50 || price_eur > 5_000_000) return { error: t(lang, "bikes.priceRange") };
 
   if (!id) {
     const existing = listBikes().find((b) => b.make.toLowerCase() === make.toLowerCase() && b.model.toLowerCase() === model.toLowerCase() && b.year === year);
@@ -88,17 +90,18 @@ export async function saveBikeAction(formData: FormData) {
     return { ok: true };
   } catch (e) {
     console.error("[bikes/save]", e instanceof Error ? e.message : String(e));
-    return { error: "Opslaan mislukt — zie serverlog." };
+    return { error: t(lang, "bikes.saveFailed") };
   }
 }
 
 /** Quick status switch from the inventory list. */
 export async function setBikeStatusAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const id = Number(formData.get("id"));
   const status = String(formData.get("status")) as "available" | "reserved" | "sold";
-  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
-  if (!["available", "reserved", "sold"].includes(status)) return { error: "Ongeldige status." };
+  if (!Number.isFinite(id)) return { error: t(lang, "bikes.invalidId") };
+  if (!["available", "reserved", "sold"].includes(status)) return { error: t(lang, "bikes.invalidStatus") };
 
   try {
     setBikeStatus(id, status);
@@ -106,18 +109,19 @@ export async function setBikeStatusAction(formData: FormData) {
     revalidatePath("/motoren");
     return { ok: true };
   } catch {
-    return { error: "Status wijzigen mislukt." };
+    return { error: t(lang, "bikes.statusFailed") };
   }
 }
 
 /** Inline price edit from the inventory list (euros input, decimal comma accepted). */
 export async function setPriceAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const id = Number(formData.get("id"));
   const raw = String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
   const euros = Number(raw);
-  if (!Number.isFinite(id)) return { error: "Ongeldig id." };
-  if (!Number.isFinite(euros) || euros < 50 || euros > 5_000_000) return { error: "Vul een prijs tussen €50 en €5.000.000 in." };
+  if (!Number.isFinite(id)) return { error: t(lang, "bikes.invalidId") };
+  if (!Number.isFinite(euros) || euros < 50 || euros > 5_000_000) return { error: t(lang, "bikes.priceRangeInput") };
 
   try {
     db.prepare("UPDATE bikes SET price_cents = ? WHERE id = ?").run(Math.round(euros * 100), id);
@@ -125,13 +129,14 @@ export async function setPriceAction(formData: FormData) {
     revalidatePath("/motoren");
     return { ok: true };
   } catch {
-    return { error: "Prijs bijwerken mislukt." };
+    return { error: t(lang, "bikes.priceFailed") };
   }
 }
 
 /** Delete a bike (cascades photos). */
 export async function deleteBikeAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
 
@@ -141,19 +146,20 @@ export async function deleteBikeAction(formData: FormData) {
     revalidatePath("/motoren");
     redirect("/admin/bikes?deleted=1");
   } catch {
-    return { error: "Verwijderen mislukt — bike heeft wellicht nog foto's in gebruik." };
+    return { error: t(lang, "bikes.deleteFailed") };
   }
 }
 
 /** Multi-photo upload for one bike (max 6 per call). */
 export async function addBikePhotoAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const bikeId = Number(formData.get("bikeId"));
   if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
 
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { error: "Selecteer een of meer foto's." };
-  if (files.length > 6) return { error: "Maximaal 6 foto's per keer." };
+  if (files.length === 0) return { error: t(lang, "bikes.noPhotoSelected") };
+  if (files.length > 6) return { error: t(lang, "bikes.tooManyPhotos") };
 
   try {
     for (const file of files.slice(0, 6)) {
@@ -165,16 +171,17 @@ export async function addBikePhotoAction(formData: FormData) {
     return { ok: true };
   } catch (e) {
     console.error("[bikes/addPhoto]", e instanceof Error ? e.message : String(e));
-    return { error: "Upload mislukt — zie serverlog." };
+    return { error: t(lang, "bikes.uploadFailed") };
   }
 }
 
 /** Remove a photo (row + file on disk when possible). */
 export async function removeBikePhotoAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const bikeId = Number(formData.get("bikeId"));
   const photoId = Number(formData.get("photoId"));
-  if (!Number.isFinite(bikeId) || !Number.isFinite(photoId)) return { error: "Ongeldige id's." };
+  if (!Number.isFinite(bikeId) || !Number.isFinite(photoId)) return { error: t(lang, "bikes.invalidIds") };
 
   try {
     const row = db.prepare("SELECT path FROM bike_photos WHERE id = ? AND bike_id = ?").get(photoId, bikeId) as { path: string } | undefined;
@@ -186,13 +193,14 @@ export async function removeBikePhotoAction(formData: FormData) {
     revalidatePath("/admin/bikes");
     return { ok: true };
   } catch {
-    return { error: "Verwijderen mislukt." };
+    return { error: t(lang, "bikes.deleteFailedPhoto") };
   }
 }
 
 /** Persist reordered photo ids (client drag/reorder). order = JSON array of photoIds. */
 export async function reorderBikePhotosAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const bikeId = Number(formData.get("bikeId"));
   const rawOrder = String(formData.get("order") ?? "");
   if (!Number.isFinite(bikeId)) return { error: "Ongeldig bike id." };
@@ -203,7 +211,7 @@ export async function reorderBikePhotosAction(formData: FormData) {
     if (!Array.isArray(parsed) || parsed.some((n) => !Number.isInteger(n))) throw new Error("bad order");
     order = parsed as number[];
   } catch {
-    return { error: "Ongeldige reorder-aanvraag." };
+    return { error: t(lang, "bikes.invalidOrder") };
   }
 
   try {
@@ -211,24 +219,25 @@ export async function reorderBikePhotosAction(formData: FormData) {
     revalidatePath("/admin/bikes");
     return { ok: true };
   } catch {
-    return { error: "Herenordenen mislukt." };
+    return { error: t(lang, "bikes.reorderFailed") };
   }
 }
 
 /** Toggle 'verbergen' — a hidden bike disappears from the public marquee and /motoren listing. */
 export async function toggleBikeHiddenAction(formData: FormData) {
-  await requirePerm("vehicles");
+  const { username } = await requirePerm("vehicles");
+  const lang = getAdminLang(username);
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
   try {
     const row = db.prepare("SELECT hidden FROM bikes WHERE id = ?").get(id) as { hidden: number } | undefined;
-    if (!row) return { error: "Motor niet gevonden." };
+    if (!row) return { error: t(lang, "bikes.notFound") };
     setBikeHidden(id, !row.hidden);
     revalidatePath("/admin/bikes");
     revalidatePath("/");
     revalidatePath("/motoren");
     return { ok: true };
   } catch {
-    return { error: "Verbergen mislukt." };
+    return { error: t(lang, "bikes.hideFailed") };
   }
 }

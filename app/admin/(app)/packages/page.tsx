@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { adminPackages, listCatalog, listBikes } from "@/lib/db";
+import { adminPackages, listCatalog, listBikes, getAdminLang } from "@/lib/db";
 import { requireAreaPage } from "@/lib/auth";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { createPackageAction, updatePackageAction, setPackagePublishedAction, archivePackageAction, deletePackageAction, reorderPackagesAction } from "./actions";
 import { fmtAmount } from "@/lib/format";
+import { t } from "@/lib/admin-i18n";
 
 export const metadata: Metadata = { title: "Pakketten — admin" };
 
@@ -13,40 +14,40 @@ import { inputCls, cardCls } from "@/lib/ui"; // Issue #24 §1: design-system pr
 /** Issue #26: service package editor. Everything here is data (service_packages table) —
  *  nothing hardcoded; the public onderhoud page renders published entries at request time. */
 export default async function PackagesPage() {
-  await requireAreaPage("settings"); // defense-in-depth: refuses to render even if middleware config drifts
+  const { username } = await requireAreaPage("settings"); // defense-in-depth: refuses to render even if middleware config drifts
+  const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const rows = adminPackages(); // includes archived so operators can restore them
   const catalog = listCatalog();
   const bikes = listBikes().map((b) => ({ id: b.id, label: `${b.make} ${b.model} (${b.year})` }));
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <h1 className="font-display text-2xl font-bold">Pakketten</h1>
+      <h1 className="font-display text-2xl font-bold">{t(lang, "packages.title")}</h1>
       <p className="text-sm text-body">
-        Configureerbare werk pakketten: naam, omschrijving, prijs, duur, BTW, checkliststappen en een
-        optioneel arbeidsduur/aanbevolen onderdeel. Alleen gepubliceerde pakketten zijn zichtbaar op
-        <Link href="/onderhoud" className="text-volt hover:underline"> /onderhoud</Link>.
+        {t(lang, "packages.intro")}
+        <Link href="/onderhoud" className="text-volt hover:underline"> {t(lang, "packages.maintenanceHint")}</Link>.
       </p>
 
       {/* Create a package */}
       <form action={createPackageAction} className={`${cardCls} space-y-3`}>
-        <div className="font-display font-semibold text-white">Nieuw pakket</div>
+        <div className="font-display font-semibold text-white">{t(lang, "packages.newSectionTitle")}</div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm"><span className="text-body">Naam *</span>
-            <input required name="name" maxLength={120} placeholder="bijv. APK & distributeerketting" className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">Prijs (cent, 0 = vrijblijvend)</span>
+          <label className="text-sm"><span className="text-body">{t(lang, "packages.nameField")}</span>
+            <input required name="name" maxLength={120} placeholder={t(lang, "packages.namePlaceholder")} className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">{t(lang, "packages.priceField")}</span>
             <input type="number" name="price_cents" min={0} step={50} defaultValue={0} className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">Duur (minuten, optioneel)</span>
-            <input type="number" name="duration_minutes" min={1} max={600} step={5} placeholder="geen timeframe" className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">BTW-tarief</span>
+          <label className="text-sm"><span className="text-body">{t(lang, "packages.durationField")}</span>
+            <input type="number" name="duration_minutes" min={1} max={600} step={5} placeholder={t(lang, "packages.durationPlaceholder")} className={inputCls} /></label>
+          <label className="text-sm"><span className="text-body">{t(lang, "packages.vatField")}</span>
             <select name="vat_rate" defaultValue="0.21" className={inputCls}>
-              <option value="0.21">21% (standaard)</option>
-              <option value="0.09">9% (tussentarief)</option>
-              <option value="0.06">6%</option>
+              <option value="0.21">{t(lang, "packages.vatStandard")}</option>
+              <option value="0.09">{t(lang, "packages.vatReduced")}</option>
+              <option value="0.06">{t(lang, "packages.vatZero")}</option>
               <option value="0">0% (vrijgesteld)</option>
             </select></label>
         </div>
         <label className="text-sm"><span className="text-body">Omschrijving</span>
-          <textarea name="description" rows={2} maxLength={4000} placeholder="Wat houdt dit pakket in, wat is inbegrepen, aan welke randvoorwaarden werkt het?" className={`${inputCls} resize-y`} /></label>
+          <textarea name="description" rows={2} maxLength={4000} placeholder={t(lang, "packages.descriptionPlaceholder")} className={`${inputCls} resize-y`} /></label>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm"><span className="text-body">Checkliststappen (één per regel)</span>
             <textarea name="checklist_steps" rows={3} placeholder={"Stap 1\nStap 2"} className={`${inputCls} resize-y`} /></label>
@@ -59,26 +60,26 @@ export default async function PackagesPage() {
             </select></label>
         </div>
         <div className="flex justify-end">
-          <button className="rounded-xl bg-volt-action px-5 py-2 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">Pakket aanmaken</button>
+          <button className="rounded-xl bg-volt-action px-5 py-2 text-sm font-semibold text-black hover:bg-volt-dim transition-colors">{t(lang, "packages.create")}</button>
         </div>
       </form>
 
-      {rows.length === 0 && <p className="text-sm text-body">Nog geen pakketten. Maak hierboven het eerste aan.</p>}
+      {rows.length === 0 && <p className="text-sm text-body">{t(lang, "packages.empty")}</p>}
 
       {/* List of existing packages */}
       {rows.length > 0 && (
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-semibold">Bestaande pakketten</h2>
+          <h2 className="font-display text-xl font-semibold">{t(lang, "packages.existingTitle")}</h2>
           {rows.map((r) => (
             <article key={r.id} className={`${cardCls} ${r.archived ? "opacity-60" : ""}`}>
               <header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="font-display text-lg font-semibold text-white">{r.name}</div>
                   <div className="text-xs text-body">
-                    {r.price_cents > 0 ? fmtAmount(r.price_cents) : "vrijblijvend"} ·{" "}
-                    {r.duration_minutes ?? "geen timeframe"} · BTW {Math.round((r.vat_rate ?? 0.21) * 100)}% ·{" "}
-                    <span className={r.published ? "text-emerald-400" : "text-yellow-400"}>{r.published ? "gepubliceerd" : "concept"}</span>
-                    {r.archived && <span className="text-red-400"> · gearchiveerd</span>}
+                    {r.price_cents > 0 ? fmtAmount(r.price_cents) : t(lang, "packages.freePrice")} ·{" "}
+                    {r.duration_minutes ?? t(lang, "packages.noDuration")} · {t(lang, "packages.vatLabel")} {Math.round((r.vat_rate ?? 0.21) * 100)}% ·{" "}
+                    <span className={r.published ? "text-emerald-400" : "text-yellow-400"}>{r.published ? t(lang, "packages.published") : t(lang, "packages.draft")}</span>
+                    {r.archived && <span className="text-red-400"> {t(lang, "packages.archivedBadge")}</span>}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -129,7 +130,7 @@ export default async function PackagesPage() {
                     <label className="text-sm"><span className="text-body">Checkliststappen (één per regel)</span>
                       <textarea name="checklist_steps" rows={4} defaultValue={(JSON.parse(r.checklist_steps || "[]") as string[]).join("\n")} placeholder={"Stap 1\nStap 2"} className={`${inputCls} resize-y`} /></label>
                     <label className="text-sm"><span className="text-body">Aanbevolen arbeidsduur (min)</span>
-                      <input type="number" name="suggested_labor_minutes" min={1} max={600} step={5} defaultValue="" placeholder="geen" className={inputCls} /></label>
+                      <input type="number" name="suggested_labor_minutes" min={1} max={600} step={5} defaultValue="" placeholder={t(lang, "packages.suggestedLaborPlaceholder")} className={inputCls} /></label>
                     <label className="text-sm"><span className="text-body">Aanbevolen onderdeel</span>
                       <select name="suggested_part_id" defaultValue={r.suggested_part_id ?? ""} className={inputCls}>
                         <option value="">— geen —</option>

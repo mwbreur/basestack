@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { BLOCK_KINDS, deleteHomepageBlock, insertHomepageBlock, setBlockEnabled, updateHomepageBlock, type BlockKind } from "@/lib/db";
+import { BLOCK_KINDS, deleteHomepageBlock, insertHomepageBlock, setBlockEnabled, updateHomepageBlock, getAdminLang, type BlockKind } from "@/lib/db";
+import { t } from "@/lib/admin-i18n";
 import { saveUploadedFile } from "@/lib/uploads";
 import { requirePerm } from "@/lib/auth";
 import { safeAnnouncementHref } from "@/lib/announcement";

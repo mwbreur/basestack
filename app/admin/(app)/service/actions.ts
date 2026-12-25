@@ -9,8 +9,9 @@ import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
   applyTemplateToJob, listTemplateItems, listJobTemplates, setJobStatus, listJobStatuses,
-  listJobFieldDefs, setJobFieldValue,
+  listJobFieldDefs, setJobFieldValue, getAdminLang,
 } from "@/lib/db";
+import { t } from "@/lib/admin-i18n";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
 const toCents = (v: FormDataEntryValue | null): number => {
@@ -25,7 +26,8 @@ const revalidateJob = (jobId: number) => { revalidatePath(jobPath(jobId)); reval
  *  Issue #23 §2: an optional template_id pre-fills the job with the template's items
  *  (validated before the job row is created so a bad id can't leave a blank job behind). */
 export async function createServiceJobAction(formData: FormData): Promise<void> {
-  await requirePerm("jobs");
+  const { username } = await requirePerm("jobs");
+  const lang = getAdminLang(username);
   const bikeRaw = String(formData.get("bike_id") ?? "");
   const bikeId = bikeRaw !== "" && Number.isFinite(Number(bikeRaw)) ? Number(bikeRaw) : null;
   const customerName = String(formData.get("customer_name") ?? "").trim().slice(0, 120) || null;
@@ -34,10 +36,10 @@ export async function createServiceJobAction(formData: FormData): Promise<void> 
   let templateId: number | null = null;
   if (templateRaw !== "") {
     const parsed = Number(templateRaw);
-    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error("Ongeldig template-id");
+    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(t(lang, "service.invalidTemplateId"));
     templateId = Math.trunc(parsed);
     const items = listTemplateItems(templateId);
-    if (items.length === 0) throw new Error("Template niet gevonden of geen onderdelen");
+    if (items.length === 0) throw new Error(t(lang, "service.templateNotFound"));
   }
   const id = createServiceJob(bikeId, customerName, description);
   if (templateId !== null) applyTemplateToJob(id, templateId); // copies template items into the job
@@ -49,11 +51,12 @@ export async function createServiceJobAction(formData: FormData): Promise<void> 
 
 /** Issue #23 §2: apply a saved job template to an existing job (adds its items). */
 export async function applyTemplateToJobAction(formData: FormData): Promise<void> {
-  await requirePerm("jobs");
+  const { username } = await requirePerm("jobs");
+  const lang = getAdminLang(username);
   const jobId = Number(formData.get("job_id"));
   const templateId = Number(formData.get("template_id"));
-  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
-  if (!Number.isFinite(templateId) || templateId <= 0) throw new Error("Ongeldig template-id");
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error(t(lang, "service.invalidJobId"));
+  if (!Number.isFinite(templateId) || templateId <= 0) throw new Error(t(lang, "service.invalidTemplateId"));
   applyTemplateToJob(Math.trunc(jobId), Math.trunc(templateId));
   revalidatePath(jobPath(Math.trunc(jobId)));
 }
@@ -62,13 +65,14 @@ export async function applyTemplateToJobAction(formData: FormData): Promise<void
  *  setJobStatus (lib/db.ts): a status blocks moves only when its admin defined outgoing
  *  transitions; the card on the job page only offers the allowed targets. */
 export async function setJobStatusAction(formData: FormData): Promise<void> {
-  await requirePerm("jobs");
+  const { username } = await requirePerm("jobs");
+  const lang = getAdminLang(username);
   const jobId = Number(formData.get("job_id"));
-  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error(t(lang, "service.invalidJobId"));
   const statusId = Number(formData.get("status_id"));
-  if (!Number.isFinite(statusId) || statusId <= 0) throw new Error("Ongeldige status-id");
+  if (!Number.isFinite(statusId) || statusId <= 0) throw new Error(t(lang, "service.invalidStatusId"));
   const target = listJobStatuses().find((s) => s.id === Math.trunc(statusId));
-  if (!target) throw new Error("Status niet geconfigureerd — maak deze eerst onder Statusen");
+  if (!target) throw new Error(t(lang, "service.statusNotConfigured"));
   setJobStatus(Math.trunc(jobId), target.name);
   revalidatePath(jobPath(Math.trunc(jobId)));
   revalidatePath("/admin/service");
@@ -188,9 +192,10 @@ export async function updateCatalogItemAction(formData: FormData): Promise<void>
  *  managed under settings on /admin/job-fields). Values are keyed by definition key, so a
  *  later delete of the def prunes its stored rows — no migration bookkeeping needed. */
 export async function saveJobFieldValuesAction(formData: FormData): Promise<void> {
-  await requirePerm("jobs");
+  const { username } = await requirePerm("jobs");
+  const lang = getAdminLang(username);
   const jobId = Number(formData.get("job_id"));
-  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error("Ongeldig job-id");
+  if (!Number.isFinite(jobId) || jobId <= 0) throw new Error(t(lang, "service.invalidJobId"));
   const id = Math.trunc(jobId);
   for (const d of listJobFieldDefs()) {
     setJobFieldValue(id, d.field_key, String(formData.get(`def_${d.id}`) ?? ""));
