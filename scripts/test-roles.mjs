@@ -149,7 +149,10 @@ try {
 
   // Deleting an account must revoke its still-valid signed session immediately.
   new DatabaseCtor(path.join(cwd, "data", "motoschurink.db")).prepare("DELETE FROM users WHERE username='stage'").run();
-  const deletedSession = await fetch(base + "/admin/", { headers: stage.headers, redirect: "manual" });
+  // Canonical URL: Next 308-redirects "/admin/" -> "/admin" at the router level,
+  // before the (app) layout's auth check runs, so manual-mode assertions must
+  // request the canonical form or they observe the normalization redirect.
+  const deletedSession = await fetch(base + "/admin", { headers: stage.headers, redirect: "manual" });
   assert.ok([302, 303, 307].includes(deletedSession.status), "deleted account's existing session must be rejected");
   assert.match(String(deletedSession.headers.get("location") ?? ""), /login/, "deleted account must be redirected to login");
 

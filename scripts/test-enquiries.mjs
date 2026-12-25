@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".enquiries-test-"));
-const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
+const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "demo1234" };
 let server;
 try {
   // Symlink the built app + deps so `next start` resolves inside the disposable install.

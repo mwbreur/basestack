@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".userdensity-test-"));
-const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
+const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "demo1234" };
 let server;
 try {
   for (const name of [".next", "public", "node_modules"]) fs.symlinkSync(path.join(root, name), path.join(cwd, name), "junction");

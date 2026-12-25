@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 
 const root = process.cwd();
 const cwd = fs.mkdtempSync(path.join(root, ".packages-test-"));
-const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
+const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "demo1234" };
 let server;
 try {
   // .next/public/node_modules symlinks so next start finds its build and deps resolve inside the disposable install.

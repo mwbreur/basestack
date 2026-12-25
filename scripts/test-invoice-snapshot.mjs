@@ -16,6 +16,7 @@ const env = {
   BASE_PATH: "",
   COOKIE_SECURE: "false",
   SESSION_SECRET: crypto.randomUUID(),
+  BASESTACK_SEED_PASSWORD: "demo1234",
 };
 let server, db;
 try {
