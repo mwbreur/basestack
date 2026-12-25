@@ -34,13 +34,13 @@ const QUICK_ACTIONS: { href: string; label: string; area: Area }[] = [
   { href: "/admin/inkoop", label: "dashboard.quickInkoop", area: "customers" },
 ];
 
-/** Relative time for the activity feed ("net", "x min geleden", …). Audit timestamps are seconds. */
-const relTime = (sec: number): string => {
+/** Relative time for the activity feed, localized per admin language (issue #65). Audit timestamps are seconds. */
+const relTime = (sec: number, lang: unknown): string => {
   const d = Math.max(0, Date.now() / 1000 - sec);
-  if (d < 90) return "net";
-  if (d < 3600) return `${Math.round(d / 60)} min geleden`;
-  if (d < 86400) return `${Math.round(d / 3600)} uur geleden`;
-  if (d < 604800) return `${Math.round(d / 86400)} dagen geleden`;
+  if (d < 90) return t(lang, "dashboard.timeJustNow");
+  if (d < 3600) return `${Math.round(d / 60)} ${t(lang, "dashboard.timeMinutesAgo")}`;
+  if (d < 86400) return `${Math.round(d / 3600)} ${t(lang, "dashboard.timeHoursAgo")}`;
+  if (d < 604800) return `${Math.round(d / 86400)} ${t(lang, "dashboard.timeDaysAgo")}`;
   return new Date(sec * 1000).toLocaleDateString("nl-NL");
 };
 
@@ -116,7 +116,7 @@ export default async function AdminDashboard() {
             {audit.map((e) => (
               <li key={e.id} className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate">{e.actor}: {e.action}{e.target ? ` · ${e.target}` : ""}</span>
-                <span className="shrink-0 text-xs text-body/70">{relTime(e.created_at)}</span>
+                <span className="shrink-0 text-xs text-body/70">{relTime(e.created_at, lang)}</span>
               </li>
             ))}
           </ul>

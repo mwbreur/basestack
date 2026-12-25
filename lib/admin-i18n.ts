@@ -368,6 +368,11 @@ const NL: Dict = {
   "dashboard.quickCrm": "Klantenoverzicht (CRM)",
   "dashboard.quickInkoop": "Inkoopverzoeken (inbox)",
   "dashboard.quickNewBike": "Nieuwe motor aanmaken",
+  // Issue #65: dashboard relative-time strings, localized per admin language
+  "dashboard.timeJustNow": "net",
+  "dashboard.timeMinutesAgo": "min geleden",
+  "dashboard.timeHoursAgo": "uur geleden",
+  "dashboard.timeDaysAgo": "dagen geleden",
   "packages.suggestedLaborPlaceholder": "bijv. 60",
   "service.invalidJobId": "Ongeldig job-id",
   "service.invalidStatusId": "Ongeldige status-id",
@@ -731,6 +736,11 @@ const EN: Dict = {
   "dashboard.cardAppointmentsDesc": "WhatsApp leads & bookings",
   "dashboard.cardBikes": "Manage bikes",
   "dashboard.cardBikesDesc": "Inventory, prices, photos",
+  // Issue #65: dashboard relative-time strings, localized per admin language
+  "dashboard.timeJustNow": "just now",
+  "dashboard.timeMinutesAgo": "minutes ago",
+  "dashboard.timeHoursAgo": "hours ago",
+  "dashboard.timeDaysAgo": "days ago",
   "dashboard.cardHours": "Opening hours",
   "dashboard.cardHoursDesc": "Change per day, e.g. for holidays",
   "dashboard.cardInkoop": "Purchase requests",
