@@ -4,7 +4,7 @@ import path from "node:path";
 import Link from "next/link";
 import { site } from "@/lib/site";
 import { currencyCode } from "@/lib/format";
-import { getSetting } from "@/lib/db";
+import { getSetting, getAdminLang } from "@/lib/db";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
 import { isModuleDisabled } from "@/lib/modules";
@@ -22,7 +22,11 @@ import {
   saveCurrencyAction,
   saveBusinessDefaultsAction,
   saveModulesAction,
+  saveStorefrontFxAction,
+  resetStorefrontFxAction,
 } from "./actions";
+import { StorefrontPlayground } from "@/components/StorefrontPlayground";
+import { resolveStorefrontFx } from "@/lib/storefront-playground";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
 
@@ -52,7 +56,8 @@ function Card({ title, hint, children, collapsible }: { title: string; hint?: st
 }
 
 export default async function WebsiteSettingsPage() {
-  await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const user = await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const lang = getAdminLang(user.username); // Issue #62/#91: per-admin language for playground chrome
   const logoRel = getSetting("brand_logo");
   const faviconRel = getSetting("brand_favicon");
   const announcementEnabled = getSetting("announcement_enabled") === "true";
@@ -64,6 +69,8 @@ export default async function WebsiteSettingsPage() {
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
   // Issue #23 slice 1: the currency selector shows the effective value (settings override, else EUR default)
   const currencySetting = currencyCode();
+  // Issue #91: resolved published fx state — experimenting never writes, only the publish form does
+  const fx = resolveStorefrontFx(getSetting);
 
   return (
     <div className="space-y-6">
@@ -396,6 +403,23 @@ export default async function WebsiteSettingsPage() {
             <Button>Opslaan</Button>
           </div>
         </form>
+      </Card>
+      {/* ── issue #91: storefront appearance playground (live preview, publish/reset) ── */}
+      <Card title="Storefront appearance" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
+        <div className="space-y-3">
+          <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
+          <StorefrontPlayground
+            initial={fx.config}
+            initialMotionOff={fx.motionOff}
+            lang={lang}
+            onPublish={saveStorefrontFxAction}
+          />
+          <div className="border-t border-edge/60 pt-3">
+            <form action={resetStorefrontFxAction}>
+              <Button type="submit">Reset to defaults</Button>
+            </form>
+          </div>
+        </div>
       </Card>
     </div>
   );

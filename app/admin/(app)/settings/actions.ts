@@ -11,6 +11,7 @@ import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
+import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
 function revalidateSite(): void {
@@ -202,4 +203,31 @@ export async function saveModulesAction(formData: FormData): Promise<void> {
   setSetting("modules_disabled", disabled.join(",")); // unchecked = not in the list = enabled
   revalidateSite();
   await actionRedirect("/admin/settings");
+}
+
+/** Issue #91: persist the storefront-effect experiment. Publishing is deliberate — every
+ * other control is local state until this form posts. Empty/unchecked inputs clear the
+ * override so the default treatment shows again (same convention as setIfPresent above). */
+export async function saveStorefrontFxAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const raw: Record<string, string | undefined> = {};
+  for (const f of FX_FIELDS) raw[f.key] = formData.get(f.key)?.toString();
+  const parsed = sanitizeFx(raw); // never throws — unknown/garbage values fall back to defaults
+  const values = parsed as unknown as Record<string, string | number>;
+  for (const f of FX_FIELDS) setSetting(f.key, String(values[f.effect]));
+  setSetting(FX_MOTION_OFF_KEY, formData.get(FX_MOTION_OFF_KEY) === "on" ? "on" : "");
+  // Special case outside FX_FIELDS: example H (bold showcase hero) is its own opt-in flag.
+  setSetting("fx_showcase_hero", formData.get("fx_showcase_hero") === "on" ? "on" : "");
+  revalidateSite();
+  await actionRedirect("/admin/settings#fx");
+}
+
+/** Issue #91: clear every playground override so the preview returns to baseline. */
+export async function resetStorefrontFxAction(): Promise<void> {
+  await requirePerm("settings");
+  for (const f of FX_FIELDS) setSetting(f.key, ""); // empty revision = applies the default
+  setSetting(FX_MOTION_OFF_KEY, "");
+  setSetting("fx_showcase_hero", "");
+  revalidateSite();
+  await actionRedirect("/admin/settings#fx");
 }
