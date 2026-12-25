@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.2-8b5cf6?style=for-the-badge" />
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.3-8b5cf6?style=for-the-badge" />
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
-  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-30%20suites-22c55e?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-32%20suites-22c55e?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -209,7 +209,7 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 | [INSTALL.md](./INSTALL.md) | Step-by-step setup for complete beginners |
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
-| [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds (`v0.0.1`, `v0.0.2`) and release notes |
+| [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds (`v0.0.1`, `v0.0.2`, `v0.0.3`) and release notes |
 
 ---
 
@@ -237,5 +237,5 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 ---
 
 <p align="center">
-  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.2">v0.0.2</a> (plus active hardening on <code>main</code>)
+  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.3">v0.0.3</a> (plus active hardening on <code>main</code>)
 </p>

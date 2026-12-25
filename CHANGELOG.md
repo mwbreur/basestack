@@ -6,19 +6,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
-## [Unreleased]
+## [v0.0.3] — 2026-12-25
 
 Changes landed on `main` after [`v0.0.2`](https://github.com/mwbreur/basestack/releases/tag/v0.0.2):
 
 ### Added
 - **Per-form circuit breaker ceilings** *(1701395, issue #20)* — all three public forms (`contact`, `inkoop`, `nieuwsbrief`) now enforce a generous form-wide ceiling (`10×` the per-client quota) on top of per-client buckets, preventing distributed floods without letting one visitor starve others.
 - **Trusted proxy socket peer validation** *(d19d6d3, issue #20)* — added `lib/client-address.mjs`, updated `server.mjs` and `DEPLOY.md` (`BASESTACK_TRUSTED_PROXY`), and added `scripts/test-client-address.mjs` so client IP extraction trusts forwarded headers only from the configured socket peer.
+- **Runtime-configurable business configuration** *(issue #23)* — currency, invoice numbering + VAT defaults + payment-terms prefill, configurable job-workflow statuses with per-status transition enforcement (admin UI at `/admin/statuses`), reusable job templates, optional custom fields on vehicle/customer/job records, setup wizard, module toggles (public layout hides disabled-module chrome), and theme presets — all without source edits for a second workshop profile.
+- **Admin design system & UX wave** *(issues #24 §1–6, #64–#70)* — primitives consolidated into `lib/ui.ts`; category filter chips on the public inventory list; per-admin table-density preference; admin shell redesigned (grouped sidebar nav, content column widened to a 2560px cap); ten management pages scaled to full column width; AA-contrast button tokens; dialogs migrated to the shared primitives.
+- **CRM & sales features** — enquiry pipeline with owner assignment, status transitions and convert-to-job *(issue #28)*; service package CRUD + public visibility *(issue #26)*; vehicle category taxonomy with per-category spec fields *(issue #27)*; staff roles & granular per-action permissions *(issue #30)*; per-admin UI language *(issue #41)*.
+- **Bilingual NL/EN localization** *(issues #40, #42, #62, #65)* — three waves: bilingual public site + per-field admin translations; 132 EN placeholder values translated with parity + untranslated-guard scripts (`scripts/test-i18n-parity.mjs`); mobile shell labels; dashboard relative-time strings.
+- **Public site & marketing** *(issues #36–#39)* — configurable header + hero presentation; admin-managed homepage content blocks; announcement strip; per-route SEO metadata (OG/Twitter cards, canonical, LocalBusiness JSON-LD, sitemap + robots); floating WhatsApp contact button with number validation *(issue #85)*.
 
 ### Changed
 - **Unified invoice ledger & fresh schema repair** *(3e03484)* — consolidated issuance and credit-note handling in `lib/invoice-ledger.mjs`, repaired fresh database schema creation, imported pre-existing frozen `issued_snapshot` rows into `invoice_documents`, and updated `README.md`, `DEPLOY.md`, and `scripts/test-invoice-snapshot.mjs`.
 - **Next.js 15 → 16 migration** *(issue #60)* — bumped to `next@^16.0.0` (Turbopack is now the default bundler). Process + caveats documented in issue #60: config key `middlewareClientMaxBodySize` → `experimental.proxyClientMaxBodySize`; `middleware.ts` → `proxy.ts` with the exported function renamed to `proxy` (Next 16 enforces the export name); action-id discovery in `scripts/test-form-throttle.mjs` and `scripts/test-passkey-challenges.mjs` re-pointed at Turbopack's chunk layout (`.next/server/chunks/ssr/*_actions_mjs_*.js`) with the webpack-era paths kept as fallback. TypeScript 7.x deliberately NOT adopted yet: it drops the `transpileModule` JS API the test hook relies on — decision + trigger conditions in issue #60.
 - **Dependency upgrades** (#49, #51, #52) — better-sqlite3 11.10.0 → 13.2.0 (#49), @types/node 22.20.8 → 26.6.12 (#51), @simplewebauthn/server 13.3.3 → 14.2.1 (#52), @types/better-sqlite3 7.6.13 → 9.6.0 — these four bumps landed on main after the v0.0.2 tag but were never recorded here; per DEPLOY.md, better-sqlite3@13+ restores prebuilt-binary coverage for current Node LTS lines (the old v25/v26 ABI gap was an @11-era issue).
 - **TypeScript declaration synced** — package.json + lockfile now declare `typescript@^5.9.3`, the version actually installed and in use; the stale `^5.7.0` range is gone. 7.x remains deliberately excluded (it drops the `transpileModule` JS API the test bootstrap needs — see the migration entry above; re-trial conditions in issue #60). README badge + stack table and docs/architecture.md corrected to match; architecture.md also still claimed Next.js 15 — fixed to 16.
+- **Storefront appearance playground** *(issue #91)* — new admin settings section with a live storefront preview (background, depth and motion presets); per-store config resolution with safe numeric coercion, an empty-config-file guard, and per-section error isolation so one invalid field cannot discard the rest; regression suite covering every honoured config key.
+- **Security & deployment hardening** — sessions revoked immediately on account deletion (#90); hard-coded demo owner password removed (#89); CI fails on high-severity dependency advisories (#84); Dependabot major-version policy notes (#75); docker runtime image prunes devDependencies and ignores source-map leaks (#87); multi-stage Dockerfile with non-root user; CI matrix verifies against Node 22/24/26 (LTS support script must pass and end green — DEPLOY.md); runtime image bumped to node:26-bookworm-slim by Dependabot (#92).
+- **Admin navigation & layout** — sidebar nav grouped by function (Voorraad/Klanten/Workshop/Website/Beheer) with collapsible groups; pagination/filter links keep the basePath prefix (the portal runs under subpaths); stale-chunk self-healing for cache-backed deploys; marketplace/repair-era API paths removed from the frontend.
+- **Test suite** — 30 → 32 suites: per-suite isolation so the full run no longer races on a shared SQLite file; six env/URL-dependent scripts (adminlang/enquiries/packages/userdensity/invoice-snapshot/e2e) now run with isolated manifests + DB pools (the last PR that touched these gotoup failed flake-rate checks).
 
 ---
 
@@ -78,6 +87,7 @@ Next.js 15 app (SQLite storage, WebAuthn auth, no external services required).
 - **better-sqlite3 ABI** *(issue #2)* — `DEPLOY.md` troubleshooting row; prebuilt binaries exist for Node v22/v24
   ABIs only; pin Node ≤24 LTS or rebuild from source. *(1ca5c84)*
 
-[Unreleased]: https://github.com/mwbreur/basestack/compare/v0.0.2...main
+[Unreleased]: https://github.com/mwbreur/basestack/compare/v0.0.3...main
+[v0.0.3]: https://github.com/mwbreur/basestack/compare/v0.0.2...v0.0.3
 [v0.0.2]: https://github.com/mwbreur/basestack/compare/v0.0.1...v0.0.2
 [v0.0.1]: https://github.com/mwbreur/basestack/releases/tag/v0.0.1
