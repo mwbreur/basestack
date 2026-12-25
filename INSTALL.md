@@ -16,13 +16,13 @@ Everything after "Step 1" happens inside that window. You type a command, press 
 ## Step 1 — install Node.js (the engine everything runs on)
 
 1. Check if you already have it: in Terminal type `node --version` and press Enter.
-   - If you see `v20.x`, `v22.x` or `v24.x` (even-numbered = LTS) → **skip to Step 2**.
-   - If you see v25/v26 or higher → **stop here**: better-sqlite3 has no prebuilt downloads for those yet. Install Node v22/v24 from nodejs.org instead, then continue below.
+   - If you see `v22.x`, `v24.x` or `v26.x` (supported Node.js LTS lines) → **skip to Step 2**.
+   - If you see v20 or lower, or a non-LTS release such as v25/v27 → install a supported LTS release (v22, v24 or v26) from nodejs.org, then continue below.
    - If you see `command not found` or an error → continue below.
 2. Open your browser and go to **https://nodejs.org**
 3. Click the big green **LTS** button (it says something like "Recommended For Most Users") and download the file.
 4. Run the downloaded installer. Accept every default — it installs Node **and** the `npm` command you need.
-5. **Close Terminal completely and open it again** (this is not optional — the new commands only work in a fresh window). Then verify: type `node --version` → you must see v20–v24 LTS, and `npm --version` → you must see a version number.
+5. **Close Terminal completely and open it again** (this is not optional — the new commands only work in a fresh window). Then verify: type `node --version` → you must see v22, v24 or v26 LTS, and `npm --version` → you must see a version number.
 
 ## Step 2 — get the code onto your computer
 
@@ -40,11 +40,11 @@ In Terminal type `cd ` (that's c-d, then a **space**) and then **drag the `bases
 ## Step 4 — install the app's ingredients (once, ±3–5 minutes)
 
 ```
-npm install
+npm ci
 ```
 
 Terminal downloads a few hundred MB and prints progress bars, ending with something like `added 350 packages`. **Wait until the prompt reappears.** When it does and there is no red `ERROR` text: done.
-*(You may see yellow `deprecated` warnings — those are normal notes, not failures. If instead you see `Could not locate the bindings file` for better-sqlite3: your Node is too new for the prebuilt downloads — install Node v22 or v24 LTS and run this step again.)*
+*(You may see yellow `deprecated` warnings — those are normal notes, not failures. If `better-sqlite3` reports that its native binding cannot be loaded, install the platform build prerequisites documented in DEPLOY.md and run `npm rebuild better-sqlite3`. Node.js 22 or newer is required by the current better-sqlite3 release.)*
 
 ## Step 5 — fill the database with demo content (one time)
 
@@ -131,9 +131,9 @@ Optional features can be switched off via a `modules_disabled` settings key hold
 |---|---|
 | `command not found: node` or `npm` | Node isn't installed (or Terminal was open while you installed it). Close Terminal, reopen, retry. Still broken? Restart the computer. |
 | `EADDRINUSE` / "port 3000 is in use" | Another copy of the site is already running. Find that terminal window and press `Ctrl + C`, or run `npm start` on a different port: `npm start -- -p 3001` (then visit http://localhost:3001). |
-| `npm install` fails with network errors | Check your internet/VPN/proxy, then run `npm install` again. It picks up where it left off. |
+| `npm ci` fails with network errors | Check your internet/VPN/proxy, then run `npm ci` again. It starts a clean install from the committed lockfile. |
 | `npm ERR! code ENOENT` while installing | You're not in the project folder — go back to Step 3. |
-| `npm install` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Your Node is newer than the prebuilt binaries (v25/v26 have none yet). Install Node v22 or v24 LTS, or run `npm rebuild better-sqlite3` (needs build tools; see DEPLOY.md troubleshooting). |
+| `npm ci` fails with "Could not locate the bindings file" / ABI error for better-sqlite3 | Check that you use Node.js 22 or newer and install the native build prerequisites for your platform, then run `npm rebuild better-sqlite3` (see DEPLOY.md troubleshooting). Do not assume every OS/CPU/libc combination has a prebuilt binary. |
 | Login doesn't work | Check username `eigenaar` and the unique password you set in Step 5. If you forgot it, use the `scripts/setpassword.mjs` command below. |
 | Forgot the owner password | Run `node scripts/setpassword.mjs eigenaar 'new-password'` to reset it immediately without losing any data. (If you want a completely fresh demo database instead: stop the site, delete `data/motoschurink.db*`, and run `npm run seed` again.) |
 | Want to verify everything works after changing code | Run `npm test` (type-checks, builds, and runs the full regression suite under `scripts/`). |
