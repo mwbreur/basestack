@@ -41,6 +41,7 @@ const NL: Dict = {
   "navgroup.beheer": "Beheer",
   "shell.language": "Taal",
   "shell.logout": "Uitloggen",
+  "shell.more": "Meer",
 };
 
 const EN: Dict = {
@@ -67,6 +68,7 @@ const EN: Dict = {
   "navgroup.beheer": "Administration",
   "shell.language": "Language",
   "shell.logout": "Log out",
+  "shell.more": "More",
 };
 
 const DICTS: Record<AdminLang, Dict> = { nl: NL, en: EN };

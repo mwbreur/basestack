@@ -83,3 +83,12 @@ Keep each phase in a separately reviewable pull request where practical. Do not 
 - [ ] Legal translations show their review/authority status.
 - [ ] Locale metadata, canonical and `hreflang` references are correct.
 - [ ] Regression tests cover routing, language switching, preference isolation, migration and fallback.
+
+## Decision record — public locale URLs and SEO (issue #62)
+
+**Decision: cookie-based language on a single URL tree is the deliberate design; per-locale crawlable URLs are NOT adopted.**
+
+- The public site serves one URL tree; the visitor language is chosen by cookie and applied at render time (`lib/public-i18n.ts`). There are no `/nl/...` or `/en/...` prefixes, so there are no distinct locale URLs for `hreflang`/canonical pairs to point at — emitting them would be misleading, not corrective.
+- Consequence (accepted trade-off): search engines index the Dutch default; English visitors get the English variant through the cookie, which is not independently crawlable. For a single-market dealer site (NL content, NL customers) this is the intended cost of avoiding a full i18n routing layer.
+- If per-locale URLs are ever required, the upgrade path is: locale-prefixed routing (e.g. Next.js middleware rewriting `/en/*` to the same page components with `lang=en`), then reciprocal `hreflang` + self-referencing canonicals per locale, then old-link redirects (§7 first checklist item).
+- Admin back-office language is a per-account preference (`lib/admin-i18n.ts`, stored per user) and is fully independent from the public cookie — the two never share state (verified by `scripts/test-adminlang.mjs` and the isolation assertions in that script).

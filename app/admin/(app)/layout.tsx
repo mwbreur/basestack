@@ -79,7 +79,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <header className="md:hidden sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-ink/95 border-b border-edge">
           <div className="font-display font-black">Moto<span className="text-volt">Schurink</span></div>
           <form action={logoutAction}>
-            <button type="submit" className="text-sm text-red-300 px-3 py-1.5 rounded-lg border border-edge">Uitloggen</button>
+            <button type="submit" className="text-sm text-red-300 px-3 py-1.5 rounded-lg border border-edge">{t(liveLang, "shell.logout")}</button>
           </form>
         </header>
         {/* mobile nav pills — Issue #24 §2: direct shortcuts for frequent areas, "Meer" for the rest */}
@@ -88,7 +88,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <AdminNavLink key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{t(liveLang, key)}</AdminNavLink>
           ))}
           <details className="shrink-0 relative">
-            <summary className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap cursor-pointer list-none">Meer</summary>
+            <summary className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap cursor-pointer list-none">{t(liveLang, "shell.more")}</summary>
             <div className="absolute right-0 top-full z-20 mt-1 flex min-w-44 flex-col gap-1 rounded-xl border border-edge bg-panel p-2 shadow-xl">
               {nav.filter(([href]) => MEER.includes(href)).map(([href, key]) => (
                 <AdminNavLink key={href} href={href} className="px-3 py-1.5 rounded-full border border-edge text-body whitespace-nowrap">{t(liveLang, key)}</AdminNavLink>

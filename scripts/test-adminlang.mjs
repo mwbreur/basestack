@@ -80,6 +80,8 @@ try {
   const nlStart = await (await fetch(base + "/admin/", { headers: owner.headers })).text();
   assert.match(nlStart, /Gebruikers/, "owner sees Dutch nav by default");
   assert.match(nlStart, /Uitloggen/, "Dutch logout button renders");
+  // Issue #62: mobile shell labels must follow the language too (were hard-coded NL).
+  assert.ok(nlStart.includes(">Meer<"), "Dutch mobile overflow label renders");
 
   // Find and flip the language selector form (action id → POST with lang=en).
   const usersPage = await (await fetch(base + "/admin/users", { headers: owner.headers })).text();
@@ -97,6 +99,8 @@ try {
   assert.match(afterEn, /Users/, "English nav label renders after switching");
   assert.ok(!afterEn.includes("Gebruikers"), "Dutch label no longer renders");
   assert.match(afterEn, /Log out/, "English logout renders");
+  assert.ok(!afterEn.includes(">Meer<"), "hard-coded Dutch mobile overflow label no longer renders in English mode");
+  assert.match(afterEn, />More</, "English mobile overflow label renders");
 
   // Preference is per account — a second admin keeps their own Dutch session.
   const admin2 = await loginAs("admin1", "demo1234");
