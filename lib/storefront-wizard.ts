@@ -7,7 +7,7 @@
  * (storefront_theme bridge, fx_* fields, theme_* overrides) plus the new layout_* keys below —
  * one source of truth, no parallel storage for values the public site already reads.
  */
-import { FX_DEFAULTS, type StorefrontFxConfig } from "./storefront-playground";
+import { FX_DEFAULTS, FX_FIELDS, sanitizeFx, type StorefrontFxConfig } from "./storefront-playground";
 
 /* ── Layout options (step 5) — new settings keys, consumed via <body> data attributes ─────── */
 
@@ -22,6 +22,11 @@ export type LayoutContainer = (typeof LAYOUT_CONTAINER_VALUES)[number];
 
 export const LAYOUT_RADIUS_VALUES = ["sharp", "rounded", "pill"] as const;
 export type LayoutRadius = (typeof LAYOUT_RADIUS_VALUES)[number];
+
+/** Item display style (step 4) — how the home page renders inventory. Legacy baseline = the band,
+ * so sites that never published keep shipping the marquee until the owner chooses otherwise. */
+export const DISPLAY_VALUES = ["standard", "marquee", "customFx"] as const;
+export type ItemDisplay = (typeof DISPLAY_VALUES)[number];
 
 /** Custom palette (step 3, custom tab) — the four owner-override keys that already have a
  * proven live path through app/layout.tsx inline <body> vars. */
@@ -46,6 +51,7 @@ export interface WizardConfig {
   assets: { logoWidth: number };         // step 2: uploads persist immediately via existing branding action; only width is draft state (brand_logo_width)
   colors: { mode: "preset" | "custom"; custom: CustomPalette };
   effects: StorefrontFxConfig & { motionOff: boolean };
+  display: ItemDisplay;                        // step 4: home inventory rendering — band vs grid (fx_display)
   layout: WizardLayoutConfig;
 }
 
@@ -63,6 +69,7 @@ export function wizardDefaults(themeId = ""): WizardConfig {
     assets: { logoWidth: 160 },
     colors: { mode: "preset", custom: { ink: "#0b0b0d", panel: "#16161a", edge: "#27272e", volt: "#8b5cf6" } },
     effects: { ...FX_DEFAULTS, motionOff: false },
+    display: "marquee",
     layout: { ...LAYOUT_DEFAULTS },
   };
 }
@@ -99,6 +106,11 @@ export function sanitizeLayout(raw: unknown): WizardLayoutConfig {
   };
 }
 
+export function sanitizeItemDisplay(raw: unknown): ItemDisplay {
+  const v = String(raw ?? "");
+  return (DISPLAY_VALUES as readonly string[]).includes(v) ? (v as ItemDisplay) : "marquee";
+}
+
 export function sanitizeWizardConfig(raw: unknown): WizardConfig {
   const r = (raw ?? {}) as Record<string, unknown>;
   const d = wizardDefaults();
@@ -113,6 +125,7 @@ export function sanitizeWizardConfig(raw: unknown): WizardConfig {
     },
     // effects ride the existing fx storage; sanitized by lib/storefront-playground at write time.
     effects: d.effects,
+    display: sanitizeItemDisplay(r.display),
     layout: sanitizeLayout(r.layout),
   };
 }
@@ -120,6 +133,10 @@ export function sanitizeWizardConfig(raw: unknown): WizardConfig {
 /* ── settings keys ─────────────────────────────────────────────────────────────────────────── */
 
 export const WIZARD_CONFIG_KEY = "storefront_wizard_config";
+/** Session cookie carrying the encoded wizard draft for the live-preview iframe. Set/cleared by
+ * components/StorefrontPreview.tsx, read server-side by app/layout.tsx (cookies() works in the root
+ * layout; searchParams does not). Dies with the browser — no persistent state anywhere. */
+export const WIZPREVIEW_COOKIE = "wizpreview";
 export const LAYOUT_KEYS = {
   header: "layout_header",
   grid: "layout_grid",
@@ -137,5 +154,70 @@ export function layoutVars(layout: WizardLayoutConfig): Record<string, string> {
     // Grid column counts (globals.css reads these on .news-grid / .product-grid).
     "--grid-mobile": String(layout.mobileCols),
     "--grid-desktop": layout.grid === "editorial" ? "3" : String(layout.grid),
+  };
+}
+
+/* ── Live-preview transport (wizard preview frame → the REAL site) ───────────────────────────── */
+
+/** What app/layout.tsx needs to render one draft variant of the storefront. Mirrors the published
+ * shape exactly, and parseWizardPreview runs every field through the SAME validators a publish
+ * uses — a preview can never drift from what publishing would produce. */
+export interface WizardPreviewState {
+  themeId: string;
+  colors: { mode: "preset" | "custom"; custom: CustomPalette };
+  effects: StorefrontFxConfig & { motionOff: boolean };
+  display: ItemDisplay;
+  layout: WizardLayoutConfig;
+}
+
+/** Compact URL-safe encoding of the draft config for <iframe src="/?wizpreview=…">. Browser branch
+ * (btoa + TextEncoder) and server branch (Buffer base64url) — no polyfill assumptions on either side. */
+export function encodeWizardPreview(config: WizardConfig): string {
+  const json = JSON.stringify({ t: config.themeId, c: config.colors, e: config.effects, d: config.display, l: config.layout });
+  if (typeof btoa === "function" && typeof TextEncoder !== "undefined") {
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  return Buffer.from(json, "utf8").toString("base64url");
+}
+
+/** Decode + sanitise one wizpreview param. Garbage, over-length or non-JSON → null (the layout then
+ * renders the published storefront). Values are clamped by the publish validators, never rejected. */
+export function parseWizardPreview(raw: unknown): WizardPreviewState | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 4096) return null;
+  let parsed: unknown;
+  try {
+    const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+    let json: string;
+    if (typeof Buffer !== "undefined") {
+      json = Buffer.from(b64, "base64").toString("utf8");
+    } else {
+      const bin = atob(b64);
+      json = new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+    }
+    parsed = JSON.parse(json);
+  } catch { return null; }
+  if (!parsed || typeof parsed !== "object") return null;
+  const p = parsed as Record<string, unknown>;
+  const e = (p.e ?? {}) as Record<string, unknown>;
+  // Effects ride FX_FIELDS → sanitizeFx is the single validation path (identical to a real publish).
+  const rawFx: Record<string, string | undefined> = {};
+  for (const f of FX_FIELDS) {
+    const v = e[f.effect];
+    rawFx[f.key] = typeof v === "string" || typeof v === "number" ? String(v) : undefined;
+  }
+  const effects = sanitizeFx(rawFx);
+  effects.showcaseHero = e.showcaseHero === true || e.showcaseHero === "on"; // flag lives outside FX_FIELDS (fx_showcase_hero bridge)
+  return {
+    themeId: typeof p.t === "string" ? p.t.toLowerCase() : "",
+    colors: {
+      mode: (p.c as Record<string, unknown>)?.mode === "custom" ? "custom" : "preset",
+      custom: sanitizePalette((p.c as Record<string, unknown>)?.custom),
+    },
+    effects: { ...effects, motionOff: e.motionOff === true || e.motionOff === "on" },
+    display: sanitizeItemDisplay(p.d),
+    layout: sanitizeLayout(p.l),
   };
 }

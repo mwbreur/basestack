@@ -35,6 +35,7 @@ import { STOREFRONT_THEMES, contrastRatio, themeById } from "@/lib/storefront-th
 import type { StorefrontThemePalette } from "@/lib/storefront-themes";
 import { wizardDefaults, LAYOUT_HEADER_VALUES, LAYOUT_CONTAINER_VALUES, LAYOUT_RADIUS_VALUES } from "@/lib/storefront-wizard";
 import type { CustomPalette, WizardConfig } from "@/lib/storefront-wizard";
+import { StorefrontPreview } from "@/components/StorefrontPreview";
 
 /* Hidden fx input names come straight from FX_FIELDS (f.key) — the same single source of truth
    StorefrontPlayground uses to derive FX_FIELD_NAME, so the two screens can never drift apart.
@@ -82,162 +83,6 @@ function resolvePalette(config: WizardConfig): StorefrontThemePalette {
   return theme.palette;
 }
 
-/** Render a palette as real CSS custom properties — the same token names layout.tsx applies on
- * <body>, so the preview consumes exactly what publish writes (do not rename). */
-function paletteVars(p: StorefrontThemePalette): React.CSSProperties {
-  return {
-    "--color-ink": p.ink,
-    "--color-panel": p.panel,
-    "--color-card": p.card,
-    "--color-edge": p.edge,
-    "--color-volt": p.volt,
-    "--color-volt-dim": p.voltDim,
-    "--color-volt-action": p.voltAction,
-    "--color-body": p.body,
-  } as React.CSSProperties;
-}
-
-/* Literal Tailwind column classes (full strings so the JIT scan keeps them). */
-const GRID_COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
-
-/* ── live preview ───────────────────────────────────────────────────────────────────────────── */
-
-interface PreviewProps {
-  config: WizardConfig;
-  lang: AdminLang;
-  basePath: string;
-  device: "desktop" | "mobile";
-  displayMode: "standard" | "marquee" | "customFx";
-  replayKey: number;
-  quiet: boolean; // motionOff || prefers-reduced-motion
-}
-
-/** Self-contained mini storefront mock rendered from the current draft config. */
-function WizardPreview({ config, lang, basePath, device, displayMode, replayKey, quiet }: PreviewProps) {
-  const palette = resolvePalette(config);
-  // The real storefront paints headings over ink; fall back to the ink colour itself when white is unreadable.
-  const heading = contrastRatio("#ffffff", palette.ink) >= 3 ? "#ffffff" : palette.ink;
-  const radiusVar = { sharp: "0px", rounded: "0.75rem", pill: "9999px" }[config.layout.radius];
-  const gridNum = typeof config.layout.grid === "number" ? config.layout.grid : 3; // "editorial" previews as 3 columns
-  const cols = device === "mobile" ? config.layout.mobileCols : gridNum;
-  const editorial = device !== "mobile" && config.layout.grid === "editorial";
-  const gridCls = GRID_COLS[Math.min(4, Math.max(1, cols))] ?? GRID_COLS[3];
-  const revealActive = !quiet && config.effects.reveal !== "off";
-  const revealCls = revealActive ? (config.effects.reveal === "fade" ? "wiz-anim-fade" : "wiz-anim-slide") : "";
-
-  const headerLogo = (
-    <span aria-hidden className="flex items-center justify-center rounded border text-[9px] font-bold"
-      style={{ width: `${config.assets.logoWidth}px`, maxWidth: "100%", aspectRatio: "4 / 1", borderColor: palette.edge, background: `${palette.volt}22`, color: heading }}>
-      LOGO
-    </span>
-  );
-
-  const nav = (
-    <span className="flex gap-3 text-[10px]" style={{ color: palette.body }}>
-      <span>{t(lang, "fx.demo.navBikes")}</span>
-      <span>{t(lang, "fx.demo.navService")}</span>
-      <span>{t(lang, "fx.demo.navContact")}</span>
-    </span>
-  );
-
-  const cards = [
-    { name: "Honda CB650R", price: "€ 8.995" },
-    { name: "Yamaha MT-07", price: "€ 7.495" },
-    { name: "Ducati Monster", price: "€ 9.250" },
-    { name: "Kawasaki Z900", price: "€ 9.850" },
-    { name: "Suzuki GSX-8S", price: "€ 8.750" },
-    { name: "BMW R 1250 RS", price: "€ 16.900" },
-  ];
-
-  return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden" style={paletteVars(palette)}>
-      {/* header — arrangement changes with layout.header */}
-      <div className="relative z-10 border-b px-3 py-2" style={{ borderColor: palette.edge, background: palette.panel }}>
-        {config.layout.header === "split" && (
-          <div className="flex items-center justify-between gap-2">
-            {headerLogo}
-            {nav}
-          </div>
-        )}
-        {config.layout.header === "centered" && (
-          <div className="flex flex-col items-center gap-1.5 py-0.5 text-center">
-            {headerLogo}
-            {nav}
-          </div>
-        )}
-        {config.layout.header === "minimal" && (
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold" style={{ color: heading }}>{t(lang, "fx.demo.shopName")}</span>
-            <span aria-hidden className="text-[13px]" style={{ color: palette.body }}>⋯</span>
-          </div>
-        )}
-      </div>
-
-      {/* scrolling content area */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col" style={{ background: palette.ink }}>
-        {/* optional banner behind the hero strip — hidden on error, never required */}
-        <div className="relative overflow-hidden">
-          <img src={`${basePath}/banner.jpg`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-40"
-            onError={(e) => { e.currentTarget.style.display = "none"; }} />
-          {config.effects.showcaseHero ? (
-            <div className="relative px-3 py-5">
-              <p className="text-[10px] font-semibold" style={{ color: palette.volt }}>{t(lang, "fx.demo.badge")}</p>
-              <p className="mt-1 text-base font-bold leading-tight" style={{ color: heading }}>{t(lang, "fx.demo.heroTitle")}</p>
-            </div>
-          ) : (
-            <div className="relative px-3 py-3">
-              <p className="text-[11px]" style={{ color: palette.body }}>{t(lang, "fx.demo.heroSub")}</p>
-            </div>
-          )}
-        </div>
-
-        {/* marquee strip — preview illustration; frozen under reduced motion / motionOff */}
-        {displayMode === "marquee" && (
-          <div className="overflow-hidden border-y py-1.5" style={{ borderColor: palette.edge, background: `${palette.volt}14` }}>
-            <div className={`flex w-max gap-6 px-3 text-[10px] font-semibold ${quiet ? "" : "wiz-marquee-track"}`} style={{ color: palette.volt }}>
-              {[0, 1].map((dup) => (
-                <span key={dup} aria-hidden={dup === 1} className="flex shrink-0 gap-6 whitespace-nowrap">
-                  <span>{t(lang, "fx.demo.shopName")}</span>
-                  <span>{t(lang, "fx.demo.navBikes")}</span>
-                  <span>{t(lang, "fx.demo.cta")}</span>
-                  <span>{t(lang, "fx.demo.promo")}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* product grid — reveal wrapper re-mounts on Replay (key = replayKey) */}
-        <div key={replayKey} className={`min-h-0 flex-1 overflow-auto p-3 ${revealCls}`}>
-          <div className={`grid gap-2 ${gridCls}`} style={{ gridAutoRows: editorial ? "minmax(0, 1fr)" : undefined }}>
-            {cards.map((c, i) => (
-              <div key={c.name} className={`flex flex-col rounded border p-2 ${editorial && i === 0 ? "row-span-2" : ""}`}
-                style={{ borderColor: palette.edge, background: palette.card, borderRadius: radiusVar }}>
-                <span aria-hidden className="mb-1.5 h-10 w-full rounded"
-                  style={{ background: `radial-gradient(120% 120% at 30% 20%, ${palette.volt}55, ${palette.panel})` }} />
-                <span className="text-[10px] font-semibold leading-tight" style={{ color: heading }}>{c.name}</span>
-                <span className="text-[10px]" style={{ color: palette.volt }}>{c.price}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="border-t px-3 py-1.5 text-[9px]" style={{ borderColor: palette.edge, color: palette.body }}>
-          {t(lang, "fx.demo.footer")}
-        </div>
-      </div>
-
-      {/* ambient overlay — soft radial gradient in the draft's accent colour */}
-      {config.effects.ambient !== "off" && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-20"
-          style={{
-            opacity: config.effects.ambient === "noticeable" ? 0.9 : 0.5,
-            background: `radial-gradient(60% 70% at 20% 15%, ${palette.volt}3d, transparent 60%), radial-gradient(45% 55% at 85% 75%, ${palette.volt}26, transparent 65%)`,
-          }} />
-      )}
-    </div>
-  );
-}
 
 /* ── small control primitives ─────────────────────────────────────────────────────────────── */
 
@@ -293,7 +138,7 @@ export interface StorefrontWizardProps {
   onReset: (formData: FormData) => Promise<void>;
 }
 
-export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onReset }: StorefrontWizardProps) {
+export function StorefrontWizard({ initial, lang, onPublish, onReset }: StorefrontWizardProps) {
   /* ── draft state + history (undo/redo over an in-memory stack, cap 25) ─────────────────── */
   const [config, setConfig] = useState<WizardConfig>(initial);
   const [past, setPast] = useState<WizardConfig[]>([]);
@@ -370,21 +215,6 @@ export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onRe
     setDraftOffer(null);
   }
 
-  /* ── preview-only state (never persisted, never published) ─────────────────────────────── */
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [displayMode, setDisplayMode] = useState<"standard" | "marquee" | "customFx">("standard");
-  const [replayKey, setReplayKey] = useState(0);
-  const [prefersReduced, setPrefersReduced] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReduced(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setPrefersReduced(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  const quiet = config.effects.motionOff || prefersReduced;
 
   /* ── step 1: theme selection with confirm modal when custom styling is active ──────────── */
   const [pendingTheme, setPendingTheme] = useState<string | null>(null);
@@ -417,7 +247,11 @@ export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onRe
   /* ── step 2: scroll to the branding section on the same page ───────────────────────────── */
   function scrollToBranding() {
     const el = document.getElementById("branding-section");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); // no-op when absent
+    if (!el) return; // anchor lives on the Huisstijl card in app/admin/(app)/settings/page.tsx
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Brief ring flash so the click always has visible feedback (the section can be far down).
+    el.classList.add("ring-2", "ring-volt");
+    window.setTimeout(() => el.classList.remove("ring-2", "ring-volt"), 1600);
   }
 
   /* ── step 3: custom colour hex text drafts (commit only on valid #rrggbb) ──────────────── */
@@ -497,6 +331,7 @@ export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onRe
         ))}
         <input type="hidden" name="fx_motion_off" value={config.effects.motionOff ? "on" : ""} />
         <input type="hidden" name="fx_showcase_hero" value={config.effects.showcaseHero ? "on" : ""} />
+        <input type="hidden" name="fx_display" value={config.display} />
         <input type="hidden" name="colors_mode" value={config.colors.mode} />
         <input type="hidden" name="custom_ink" value={config.colors.custom.ink} />
         <input type="hidden" name="custom_panel" value={config.colors.custom.panel} />
@@ -652,15 +487,10 @@ export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onRe
                   values={[{ value: "off", labelKey: "wiz.revealNone" }, { value: "fade", labelKey: "wiz.revealFadeSoft" }, { value: "slide-in", labelKey: "wiz.revealSlideUp" }]}
                   current={config.effects.reveal}
                   onSelect={(v) => update((c) => ({ ...c, effects: { ...c.effects, reveal: v as typeof c.effects.reveal } }))} />
-                <button type="button" onClick={() => setReplayKey((k) => k + 1)}
-                  className="rounded-lg border border-volt/60 px-3 py-1.5 text-xs font-semibold text-volt transition-colors hover:bg-volt/10">
-                  ▶ {t(lang, "wiz.replay")}
-                </button>
-
                 <Segmented legend={t(lang, "wiz.itemDisplay")} lang={lang}
                   values={[{ value: "standard", labelKey: "wiz.displayStandard" }, { value: "marquee", labelKey: "wiz.displayMarquee" }, { value: "customFx", labelKey: "wiz.displayCustom" }]}
-                  current={displayMode}
-                  onSelect={(v) => setDisplayMode(v as typeof displayMode)} />
+                  current={config.display}
+                  onSelect={(v) => update((c) => ({ ...c, display: v as WizardConfig["display"] }))} />
                 <p className="text-[10px] text-body/60">{t(lang, "wiz.displayNote")}</p>
 
                 <Segmented legend={t(lang, "wiz.ambientSegment")} lang={lang}
@@ -821,18 +651,7 @@ export function StorefrontWizard({ initial, lang, basePath = "", onPublish, onRe
           {/* ── preview column: above controls on mobile, sticky right column on desktop ── */}
           <div className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-4 lg:self-start">
             <p className={`${labelCls} mb-1`}>{t(lang, "wiz.previewLabel")}</p>
-            <div className="mb-1.5 flex gap-1.5" role="group" aria-label={t(lang, "fx.deviceGroup")}>
-              {(["desktop", "mobile"] as const).map((d) => (
-                <button key={d} type="button" onClick={() => setDevice(d)} aria-pressed={device === d}
-                  className={`rounded-lg border px-3 py-1 text-[11px] transition-colors ${device === d ? "border-volt text-volt" : "border-edge text-body hover:border-volt/60"}`}>
-                  {d === "desktop" ? t(lang, "fx.device.desktop") : t(lang, "fx.device.mobile")}
-                </button>
-              ))}
-            </div>
-            <div className={`relative overflow-hidden rounded-xl border border-edge bg-ink h-[520px] ${device === "mobile" ? "mx-auto w-[390px] max-w-full" : "w-full"}`}>
-              <WizardPreview config={config} lang={lang} basePath={basePath} device={device} displayMode={displayMode} replayKey={replayKey} quiet={quiet} />
-            </div>
-            {quiet && <p className="mt-1 text-[10px] text-body/60">{t(lang, "fx.quietNote")}</p>}
+            <StorefrontPreview config={config} lang={lang} />
           </div>
         </div>
       </form>

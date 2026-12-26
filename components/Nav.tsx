@@ -60,6 +60,21 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
   // re-render can't desync it; the swap is an instant class change (no animation), so users with
   // prefers-reduced-motion get zero motion by construction.
   const [scrolled, setScrolled] = useState(false);
+  // Wizard logo sizing must never turn the sticky bar into a content-swallowing slab (bike-detail
+  // overlap report 2026-12-26): once the visitor scrolls past the top strip, a wide owner logo
+  // collapses back to the round avatar and the centered shell returns to one row.
+  const [compactBrand, setCompactBrand] = useState(false);
+  useEffect(() => {
+    if (!logoWidth) return; // default avatar is already compact — zero listeners
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setCompactBrand(window.scrollY > 24));
+    };
+    onScroll(); // reflect restored scroll position on refresh/deep-link
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+  }, [logoWidth]);
   useEffect(() => {
     if (!scrollSolidClass) return;
     let raf = 0;
@@ -79,13 +94,13 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
     <header className={headerClassName}>
       {/* "nav-shell"/"nav-phone" are storefront-wizard hooks: [data-header="centered"] stacks the
           shell, [data-header="minimal"] hides the phone chip (see globals.css). */}
-      <div className={showroom ? "showroom-nav mx-auto max-w-[90rem] px-4 md:px-8 min-h-16 flex items-center justify-between gap-3" : "nav-shell mx-auto max-w-6xl px-4 h-16 flex items-center justify-between"}>
+      <div className={showroom ? "showroom-nav mx-auto max-w-[90rem] px-4 md:px-8 min-h-16 flex items-center justify-between gap-3" : `nav-shell${compactBrand ? " nav-collapsed" : ""} mx-auto max-w-6xl px-4 h-16 flex items-center justify-between`}>
         <Link href="/" aria-label={`${siteName} — home`} className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {showroom ? (logoSrc ? <img src={logoSrc} alt="" className="max-w-40 sm:max-w-56 h-10 object-contain object-left" /> :
             <span className="showroom-wordmark">{siteName.toLowerCase() === "motoschurink" ? <>MOTO<span className="text-volt">SCHURINK</span></> : siteName}</span>) :
-            <img src={logoSrc ?? "/logo.jpeg"} alt="" style={logoWidth ? { width: logoWidth, height: "auto" } : undefined}
-              className={`rounded-full object-cover ${logoWidth ? "" : "h-11 w-11"}`} />}
+            <img src={logoSrc ?? "/logo.jpeg"} alt="" className={`brand-logo rounded-full object-cover ${logoWidth && !compactBrand ? "" : "h-11 w-11"}`}
+              style={logoWidth && !compactBrand ? { width: logoWidth, height: "auto" } : undefined} />}
         </Link>
         <nav className={`${showroom ? "hidden lg:flex" : "hidden md:flex"} items-center gap-1`}>
           {visibleTabs(TABS.slice(1), disabledModules).map((tab) => (

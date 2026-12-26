@@ -35,7 +35,7 @@ import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
 import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
-import { WIZARD_CONFIG_KEY, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
+import { WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
 
@@ -43,20 +43,22 @@ import { inputCls as input, labelCls as label, btnCls, fileBtnCls, cardCls } fro
 import { Button } from "@/components/ui";
 import { ThemePresets } from "@/components/ThemePresets";
 
-function Card({ title, hint, children, collapsible }: { title: string; hint?: string; children: React.ReactNode; collapsible?: boolean }) {
+function Card({ title, hint, children, collapsible, id }: { title: string; hint?: string; children: React.ReactNode; collapsible?: boolean; id?: string }) {
   // Issue #24 §4 (progressive disclosure): non-essential groups collapse behind a
   // <details><summary> so required settings (contact, site identity) stay visible.
+  // id: anchor target — the storefront wizard's "uploads beheren" button scrolls here
+  // (scroll-mt keeps the section clear of the sticky admin bar).
   if (collapsible) return (
     // data-persist: PersistDisclosure keeps this panel open across saves/reloads — the owner
     // asked that saving never folds away the panel they are working in.
-    <details data-persist className={cardCls}>
+    <details data-persist id={id} className={`${cardCls}${id ? " scroll-mt-24" : ""}`}>
       <summary className="cursor-pointer font-display font-semibold text-white hover:text-volt transition-colors select-none">{title}</summary>
       {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
       {children}
     </details>
   );
   return (
-    <section className={cardCls}>
+    <section id={id} className={`${cardCls}${id ? " scroll-mt-24" : ""}`}>
       <div>
         <h2 className="font-display font-semibold text-white">{title}</h2>
         {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
@@ -91,6 +93,7 @@ export default async function WebsiteSettingsPage() {
   const storedThemeId = getSetting("storefront_theme");
   if (storedThemeId) wizardInitial.themeId = storedThemeId; // theme choice also lives on its own key (playground writes it)
   wizardInitial.effects = { ...fx.config, motionOff: fx.motionOff }; // playground-published effects are the wizard's starting point
+  wizardInitial.display = sanitizeItemDisplay(getSetting("fx_display")); // item display lives on its own key (same pattern as theme)
 
   return (
     <div className="space-y-6">
@@ -293,7 +296,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── branding: name, logo, favicon, banner ── */}
-      <Card title="Huisstijl" hint="Elke upload hoort bij een eigen opslaanknop — wijzigen kan los van elkaar.">
+      <Card id="branding-section" title="Huisstijl" hint="Elke upload hoort bij een eigen opslaanknop — wijzigen kan los van elkaar.">
         <div className="grid sm:grid-cols-2 gap-4">
           <form action={saveBrandingAction} className="space-y-2">
             <label className={label}>Website naam</label>

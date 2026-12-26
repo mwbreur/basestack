@@ -1,4 +1,5 @@
 import { Inter, Chakra_Petch } from "next/font/google";
+import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getSetting } from "@/lib/db";
@@ -8,7 +9,8 @@ import { getPublicLang } from "@/lib/public-i18n";
 import ChunkRecovery from "@/components/ChunkRecovery";
 import { THEME_PRESETS, THEME_PRESET_KEY, PRESET_VARS } from "@/lib/theme-presets";
 import { resolveStorefrontFx, applyMotionPolicy } from "@/lib/storefront-playground";
-import { sanitizeLayout, layoutVars, LAYOUT_KEYS } from "@/lib/storefront-wizard";
+import { WIZPREVIEW_COOKIE, parseWizardPreview, sanitizeItemDisplay, sanitizeLayout, layoutVars, LAYOUT_KEYS } from "@/lib/storefront-wizard";
+import { publishThemeVars } from "@/lib/storefront-themes";
 import { FxReveal } from "@/components/FxReveal";
 
 // Issue #24 (§6): compact color map embedded in the pre-hydration boot script below.
@@ -39,6 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Issue #40: the html lang attribute follows the visitor's public-site locale.
   const lang = await getPublicLang();
+  // Wizard live-preview (Admin ▸ Settings ▸ Storefront appearance): the wizard's preview frame sets a
+  // session cookie (wizpreview=<encoded draft>) and reloads the REAL site in an iframe — this request
+  // then renders that draft instead of the stored settings. Cookie-based because Next does not pass
+  // searchParams to the root layout. Every field rides the same validators a publish uses, so the
+  // preview shows exactly what publishing would produce. Cosmetic only; garbage → published site.
+  const preview = parseWizardPreview((await cookies()).get(WIZPREVIEW_COOKIE)?.value);
   // Owner-overridable palette (defaults live in globals.css). :root vars drive the whole theme.
   const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge"] as const).map((key, i) => {
     // Must be the @theme token names — Tailwind utilities resolve var(--color-*);
@@ -47,11 +55,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     return [cssVar, getSetting(key) || ""] as const;
   }).filter(([, val]) => val);
   const themeStyle = overrides.length ? (Object.fromEntries(overrides) as React.CSSProperties) : undefined;
+  // A draft preview swaps the palette through the SAME bridge a publish uses: custom mode writes the
+  // four override vars directly; a theme id resolves via publishThemeVars (classic → "" everywhere →
+  // stylesheet defaults return). Unknown ids resolve to nothing → defaults, never a crash.
+  const previewPaletteStyle = (() => {
+    if (!preview) return themeStyle;
+    const varFor: Record<string, string> = { theme_volt: "--color-volt", theme_ink: "--color-ink", theme_panel: "--color-panel", theme_edge: "--color-edge" };
+    const pairs: readonly (readonly [string, string])[] = preview.colors.mode === "custom"
+      ? [["theme_volt", preview.colors.custom.volt], ["theme_ink", preview.colors.custom.ink], ["theme_panel", preview.colors.custom.panel], ["theme_edge", preview.colors.custom.edge]]
+      : publishThemeVars(preview.themeId || "classic");
+    const entries = pairs.filter(([, v]) => v).map(([k, v]) => [varFor[k], v] as [string, string]);
+    return entries.length ? (Object.fromEntries(entries) as React.CSSProperties) : undefined;
+  })();
   // Storefront appearance (Admin ▸ Settings): effects ride the fx_* settings keys, structure rides
   // the layout_* keys. Both resolve per request and land on <body> as data attributes + CSS vars —
   // globals.css turns them into the actual treatments. Owner no-motion flag wins over everything.
   const fx = resolveStorefrontFx((k) => getSetting(k) || undefined);
-  const effects = applyMotionPolicy(fx.config, fx.motionOff);
+  // Draft preview: same motion policy, draft values. Parallax/depth/backdrop now reach <body> too —
+  // they used to be published-but-unconsumed settings (the "options don't reflect" complaint).
+  const effects = preview ? applyMotionPolicy(preview.effects, preview.effects.motionOff) : applyMotionPolicy(fx.config, fx.motionOff);
   const layout = sanitizeLayout({
     header: getSetting(LAYOUT_KEYS.header),
     grid: getSetting(LAYOUT_KEYS.grid),
@@ -59,17 +81,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     container: getSetting(LAYOUT_KEYS.container),
     radius: getSetting(LAYOUT_KEYS.radius),
   });
+  const effLayout = preview ? preview.layout : layout;
   return (
     <html lang={lang}>
       <body
         className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`}
-        data-header={layout.header}
-        data-grid={String(layout.grid)}
+        data-header={effLayout.header}
+        data-grid={String(effLayout.grid)}
         data-fx-reveal={effects.reveal}
         data-fx-ambient={effects.ambient}
+        data-fx-parallax={effects.parallax}
+        data-fx-depth={effects.layeredDepth}
+        data-fx-backdrop={effects.fixedBackdrop}
         data-card-feedback={effects.cardFeedback}
         data-showcase={effects.showcaseHero ? "on" : "off"}
-        style={{ ...themeStyle, ...(layoutVars(layout) as React.CSSProperties) }}>
+        data-item-display={preview ? preview.display : sanitizeItemDisplay(getSetting("fx_display"))}
+        style={{ "--fx-scrim": String(effects.overlayStrength), ...previewPaletteStyle, ...(layoutVars(effLayout) as React.CSSProperties) } as React.CSSProperties}>
         {/* Issue #24 (§6): replay the stored accent preset synchronously pre-hydration (first child of
             <body>) so a saved choice never flashes the default palette. Mirrors CookieNotice's consent-read pattern. */}
         <script dangerouslySetInnerHTML={{ __html: PRESET_BOOT }} />

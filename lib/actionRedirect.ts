@@ -24,7 +24,12 @@ function withSavedFlag(target: string): string {
 
 export async function actionRedirect(target: string): Promise<never> {
   const h = await headers();
-  const routerDispatched = h.get("next-router-state-tree") != null;
+  // Server-action form dispatch (React-intercepted <form action={…}>) sends `Next-Action`;
+  // RSC link navigations send `next-router-state-tree`. Some Next versions drop the latter on
+  // action POSTs — sniffing only it made JS-enabled logins land on a DOUBLE basePath again
+  // (proved live 2026-12-26: /unsloth/x/unsloth/x/admin → 404/307). Either header present ⇒
+  // the client router handles the redirect and re-applies basePath, so pass the bare path.
+  const routerDispatched = h.get("next-router-state-tree") != null || h.get("next-action") != null;
   // Admin writes all land back inside the admin shell, which renders SaveToast on ?saved=1.
   // Public-form redirects (contact/inkoop thank-you pages) stay untouched — customers get no flag.
   const flagged = target.startsWith("/admin") && !target.includes("saved=") ? withSavedFlag(target) : target;

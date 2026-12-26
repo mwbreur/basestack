@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { t, type PublicLang } from "@/lib/public-i18n";
 import { cardCls } from "@/lib/ui";
@@ -19,6 +20,12 @@ export function NewsCard({ lang, imageSrc, title, dateLabel, body }: {
   body?: string | null;
 }) {
   const dlg = useRef<HTMLDialogElement>(null);
+  // The <dialog> portals to <body>: FxReveal puts transition transforms on .news-grid > * (the
+  // card's parent), and ANY transformed ancestor becomes the containing block for the dialog's
+  // fixed positioning — mid-transition that re-anchors the modal over the clicked card instead of
+  // the viewport ("page top covers the item"). A body-level portal is never affected by ancestors.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const open = () => dlg.current?.showModal();
 
   return (
@@ -37,25 +44,28 @@ export function NewsCard({ lang, imageSrc, title, dateLabel, body }: {
         </div>
       </button>
 
-      <dialog ref={dlg} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}
-        // cardCls is the canonical card primitive (design-token drift guard); .news-dialog in
-        // globals.css drops its padding for the modal frame — see the wizard block there.
-        className={`${cardCls} news-dialog m-auto w-[min(42rem,92vw)] max-h-[85vh] overflow-y-auto text-white backdrop:bg-ink/80`}>
-        <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-edge bg-panel/95 backdrop-blur px-4 py-3 z-10">
-          <span className="text-xs text-body/70">{dateLabel}</span>
-          <button type="button" onClick={() => dlg.current?.close()}
-            className="px-3 py-1.5 text-sm rounded-lg bg-volt-action hover:bg-volt-dim text-white font-semibold transition-colors">
-            {t(lang, "news.close")}
-          </button>
-        </div>
-        {imageSrc && (
-          <Image src={imageSrc} alt="" sizes="(min-width: 1024px) 60vw, 92vw" className="w-full max-h-[45vh] object-cover" />
-        )}
-        <div className="p-5">
-          <h3 className="font-display font-bold text-xl text-white [text-wrap:balance]">{title}</h3>
-          {body && <div className="mt-3 text-sm text-body leading-relaxed whitespace-pre-line">{body}</div>}
-        </div>
-      </dialog>
+      {mounted && createPortal(
+        <dialog ref={dlg} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}
+          // cardCls is the canonical card primitive (design-token drift guard); .news-dialog in
+          // globals.css drops its padding for the modal frame — see the wizard block there.
+          className={`${cardCls} news-dialog m-auto w-[min(42rem,92vw)] max-h-[85vh] overflow-y-auto text-white backdrop:bg-ink/80`}>
+          <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-edge bg-panel/95 backdrop-blur px-4 py-3 z-10">
+            <span className="text-xs text-body/70">{dateLabel}</span>
+            <button type="button" onClick={() => dlg.current?.close()}
+              className="px-3 py-1.5 text-sm rounded-lg bg-volt-action hover:bg-volt-dim text-white font-semibold transition-colors">
+              {t(lang, "news.close")}
+            </button>
+          </div>
+          {imageSrc && (
+            <Image src={imageSrc} alt="" sizes="(min-width: 1024px) 60vw, 92vw" className="w-full max-h-[45vh] object-cover" />
+          )}
+          <div className="p-5">
+            <h3 className="font-display font-bold text-xl text-white [text-wrap:balance]">{title}</h3>
+            {body && <div className="mt-3 text-sm text-body leading-relaxed whitespace-pre-line">{body}</div>}
+          </div>
+        </dialog>,
+        document.body,
+      )}
     </>
   );
 }

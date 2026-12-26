@@ -14,7 +14,7 @@ import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
 import { publishThemeVars, sanitizeStorefrontThemeId } from "@/lib/storefront-themes";
-import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
+import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
 function revalidateSite(): void {
@@ -331,6 +331,10 @@ export async function saveStorefrontWizardAction(formData: FormData): Promise<vo
   // The one clean JSON snapshot — baseline for the wizard's next load + draft-restore banner.
   const config = sanitizeWizardConfig({ themeId: getSetting("storefront_theme"), assets: { logoWidth }, colors: { mode: colorsMode, custom: palette }, layout });
   config.effects = { ...effects, motionOff: formData.get(FX_MOTION_OFF_KEY) === "on" }; // sanitized above via FX_FIELDS; sanitizeWizardConfig intentionally ignores incoming effects
+  // Step 4 — item display style rides its own key (the public home reads it); legacy fallback = the band.
+  const display = sanitizeItemDisplay(formData.get("fx_display"));
+  config.display = display;
+  setSetting("fx_display", display);
   setSetting(WIZARD_CONFIG_KEY, JSON.stringify(config));
   revalidateSite();
   await actionRedirect("/admin/settings#wizard");
@@ -342,6 +346,7 @@ export async function resetStorefrontWizardAction(): Promise<void> {
   for (const f of FX_FIELDS) setSetting(f.key, "");
   setSetting(FX_MOTION_OFF_KEY, "");
   setSetting("fx_showcase_hero", "");
+  setSetting("fx_display", "");
   setSetting("storefront_theme", "");
   for (const [key] of publishThemeVars("classic")) setSetting(key, "");
   setSetting(LAYOUT_KEYS.header, "");

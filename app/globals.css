@@ -69,11 +69,18 @@ html { scroll-behavior: smooth; }
 }
 
 /* Issue #24 §6: per-account table density (users.admin_density, read live by the admin shell and
-   rendered as data-density on its wrapper). "compact" tightens list-row and table-cell vertical
-   padding; the default "comfortable" adds no rules. Unlayered so it outranks the utility classes
-   without needing !important everywhere. */
+   rendered as data-density on its wrapper). "compact" tightens table cells, list rows AND card
+   surfaces (.ui-card = the cardCls hook in lib/ui.ts), plus the spacing between list items — so
+   switching is visible even on card/form pages that have no tables. Default "comfortable" adds
+   no rules. Unlayered so it outranks the utility classes without needing !important everywhere. */
 [data-density="compact"] main :is(td, th) { padding-top: 0.3rem; padding-bottom: 0.3rem; }
 [data-density="compact"] main ul > li { padding: 0.5rem 0.75rem; }
+/* list spacing: Tailwind v4 space-y-* applies margin-bottom to non-last items, so tighten that
+   side (margin-top on li+li was a no-op in practice). */
+[data-density="compact"] main ul > li:not(:last-child) { margin-bottom: 0.4rem; }
+/* :where keeps this at zero specificity so the tighter `ul > li` row rule wins for list items
+   that carry BOTH hooks (cardCls rows), while plain card surfaces still densify. */
+[data-density="compact"] main :where(.ui-card) { padding: 0.8rem 1rem; }
 
 /* ══ Storefront Appearance (wizard) — consumed from <body> data attributes + inline CSS vars
    set in app/layout.tsx. Everything here is additive: no attribute = no rules = stock look. */
@@ -95,6 +102,13 @@ body[data-grid="editorial"] .news-grid > :first-child { grid-column: span 2; }
 
 /* Step 5 · header variants (hooks live in components/Nav.tsx). */
 body[data-header="centered"] .nav-shell { flex-direction: column; height: auto; gap: 0.4rem; padding-block: 0.6rem; justify-content: center; }
+/* Wizard logo sizing guards (overlap report 2026-12-26): the owner-set brand-logo width must never
+ * overflow the h-16 bar (default variant) nor grow the centered sticky band without limit. The
+ * JS-added .nav-collapsed (components/Nav.tsx, scroll past ~24px) flattens the centered stack so
+ * the sticky header stops swallowing page content once reading has started. */
+.brand-logo { max-height: 3rem; object-fit: cover; }
+body[data-header="centered"] .brand-logo { max-height: 7rem; }
+body[data-header="centered"] .nav-shell.nav-collapsed { flex-direction: row; gap: 0.75rem; padding-block: 0.4rem; justify-content: space-between; }
 body[data-header="minimal"] .nav-phone { display: none; }
 body[data-header="minimal"] header { border-bottom-color: transparent; backdrop-filter: none; }
 
@@ -124,6 +138,14 @@ body[data-card-feedback="restrained"] :is(.news-grid > *, .product-grid > *):hov
 body[data-card-feedback="lively"] :is(.news-grid > *, .product-grid > *) { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 body[data-card-feedback="lively"] :is(.news-grid > *, .product-grid > *):hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 36px -10px color-mix(in srgb, var(--color-volt) 45%, transparent); }
 
+/* Step 4 · item display style (fx_display): customFx = volt-glow lift on product cards; standard keeps
+   the plain grid; marquee never reaches CSS here (page.tsx swaps the markup instead). */
+body[data-item-display="customFx"] .product-grid > * { transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
+body[data-item-display="customFx"] .product-grid > *:hover { box-shadow: 0 14px 36px -12px color-mix(in srgb, var(--color-volt) 50%, transparent); border-color: color-mix(in srgb, var(--color-volt) 65%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-item-display="customFx"] .product-grid > *:hover { transform: translateY(-3px); }
+}
+
 /* Step 4 · hero parallax — CSS scroll-driven timeline (no JS). Scale-only so no gaps can open
    at the image edges; unsupported browsers simply skip it. */
 @supports (animation-timeline: scroll()) {
@@ -152,6 +174,38 @@ body[data-showcase="on"] .sf-hero::after {
    flush p-0 shell with its own sticky header, so padding is dropped here (unlayered = wins over
    the p-4 utility without !important games). */
 .news-dialog { padding: 0; }
+
+/* ── Wired consumers for fx settings the public side used to ignore ───────────────────────────── */
+/* Example C parallax needs no rule here — its scroll-timeline block above already reads
+   body[data-fx-parallax]; app/layout.tsx now sets that attribute per request. */
+
+/* Example D — layered depth: stacked elevation on grid items (token-safe shadows built from
+   --color-ink so every theme keeps its own mood; static, so reduced-motion needs no guard). */
+body[data-fx-depth="subtle"] :is(.news-grid > *, .product-grid > *) {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-ink) 45%, transparent), 0 8px 20px color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+body[data-fx-depth="noticeable"] :is(.news-grid > *, .product-grid > *) {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-ink) 55%, transparent), 0 10px 24px color-mix(in srgb, var(--color-ink) 40%, transparent), 0 24px 48px color-mix(in srgb, var(--color-ink) 28%, transparent);
+}
+
+/* Example B — fixed backdrop: two-tone brand gradient anchored to the viewport (the playground's
+   photographic demo becomes a token gradient on the real site). Mobile falls back to scroll
+   attachment because background-attachment: fixed is unreliable on iOS. The owner-controlled overlay
+   strength rides in as --fx-scrim (0–100) and dims everything under it so text stays readable —
+   same semantics as the playground scrim (strength × 0.85). */
+body[data-fx-backdrop="subtle"], body[data-fx-backdrop="noticeable"] {
+  background-image: linear-gradient(165deg, color-mix(in srgb, var(--color-panel) 45%, var(--color-ink)) 0%, var(--color-ink) 55%, color-mix(in srgb, var(--color-panel) 25%, var(--color-ink)) 100%);
+}
+body[data-fx-backdrop="noticeable"] {
+  background-image: linear-gradient(165deg, color-mix(in srgb, var(--color-volt) 14%, var(--color-panel)) 0%, var(--color-ink) 60%, color-mix(in srgb, var(--color-panel) 35%, var(--color-ink)) 100%);
+}
+@media (min-width: 768px) {
+  body[data-fx-backdrop="subtle"], body[data-fx-backdrop="noticeable"] { background-attachment: fixed; }
+}
+body[data-fx-backdrop="subtle"]::after, body[data-fx-backdrop="noticeable"]::after {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--color-ink) calc(var(--fx-scrim, 55) * 0.85 * 1%), transparent);
+}
 
 /* ── MotoSchurink Showroom: opt-in public storefront only ─────────────── */
 [data-storefront-theme="showroom"] {

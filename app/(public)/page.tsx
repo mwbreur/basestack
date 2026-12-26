@@ -15,6 +15,7 @@ import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-t
 import { site } from "@/lib/site";
 import { isModuleDisabled } from "@/lib/modules";
 import { presentation } from "@/lib/presentation";
+import { sanitizeItemDisplay } from "@/lib/storefront-wizard";
 
 export const dynamic = "force-dynamic"; // featured inventory must reflect admin edits immediately
 
@@ -44,6 +45,8 @@ export default async function Home() {
   const canSell = !isModuleDisabled("inkoop");
   const featured = bikes.filter((bike) => bike.status !== "sold").slice(0, 3);
   const displayBikes = showroom ? featured : bikes;
+  // Wizard step 4 (fx_display): classic home ships the scrolling band; standard/customFx render a product grid.
+  const itemDisplay = sanitizeItemDisplay(getSetting("fx_display"));
 
   return (
     <>
@@ -98,8 +101,13 @@ export default async function Home() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((bike) => <BikeCard key={bike.id} bike={bike} thumb={bike.thumb ? mediaUrl(thumbUrl(bike.thumb)) : null} lang={lang} showroom />)}
           </div>
-        ) : (
+        ) : itemDisplay === "marquee" ? (
           <SaleMarquee lang={lang} bikes={bikes.map((b) => ({ ...b, thumb: b.thumb ? mediaUrl(thumbUrl(b.thumb)) : null }))} />
+        ) : (
+          /* standard/customFx — wizard-controlled product grid; customFx adds the volt-glow hover via globals.css */
+          <div className="product-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {bikes.map((bike) => <BikeCard key={bike.id} bike={bike} thumb={bike.thumb ? mediaUrl(thumbUrl(bike.thumb)) : null} lang={lang} />)}
+          </div>
         )}
       </section>
 
