@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
-import { db, listServiceJobs, listCatalog, listBikes, listJobTemplates, getAdminLang } from "@/lib/db";
+import { db, listServiceJobs, listBikes, listJobTemplates, getAdminLang } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EmptyState } from "@/components/ui";
-import { createServiceJobAction, deleteServiceJobAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
+import { createServiceJobAction, deleteServiceJobAction } from "./actions";
 import { fmtAmount } from "@/lib/format";
 import { t } from "@/lib/admin-i18n";
 
@@ -37,7 +37,6 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
     return `/admin/service${qs ? `?${qs}` : ""}`;
   };
   const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents").pluck().all() as number[]));
-  const catalog = listCatalog();
   const bikes = listBikes();
   const templates = listJobTemplates(); // Issue #23 §2: optional template pre-fill on job creation
   const bikeName = (id: number | null) => {
@@ -118,47 +117,6 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
         </nav>
       )}
 
-      {/* parts catalog management */}
-      <details className="rounded-xl border border-edge bg-panel/40 p-4">
-        <summary className="cursor-pointer text-sm text-body hover:text-volt transition-colors select-none">→ Onderdelencatalogus beheren ({catalog.length} onderdelen)</summary>
-        <div className="mt-3 space-y-3">
-          <form action={addCatalogItemAction} className="flex flex-wrap gap-2">
-            <input name="name" placeholder={t(lang, "service.newItemPlaceholder")} required maxLength={120}
-              className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-            <input name="price" type="number" step="0.01" min="0" placeholder={t(lang, "service.pricePlaceholder")} required
-              className="w-32 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-            <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">{t(lang, "service.addButton")}</button>
-          </form>
-          {catalog.length > 0 && (
-            <ul className="grid sm:grid-cols-2 gap-1.5">
-              {catalog.map((c) => (
-                <li key={c.id} className="rounded-lg bg-panel/60 border border-edge px-3 py-1.5 space-y-1">
-                  {/* two-row card: info row never warps, editor expands downward in column flow */}
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-white flex-1 truncate">{c.name}</span>
-                    <span className="text-body whitespace-nowrap">{fmtAmount(c.price_cents)}</span>
-                   <form action={deleteCatalogItemAction} className="shrink-0">
-                     <input type="hidden" name="id" value={c.id} />
-                     <button type="submit" className="text-red-300/70 hover:text-red-300 transition-colors">{t(lang, "service.delete")}</button>
-                   </form>
-                  </div>
-                  <details>
-                    <summary className="w-fit cursor-pointer select-none text-xs text-volt/80 hover:text-volt transition-colors">{t(lang, "service.editSummary")}</summary>
-                    <form action={updateCatalogItemAction} className="flex flex-wrap gap-1.5 mt-1.5">
-                      <input type="hidden" name="id" value={c.id} />
-                      <input name="name" defaultValue={c.name} required maxLength={120}
-                        className="flex-1 min-w-0 text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
-                      <input name="price" type="number" step="0.01" min="0" defaultValue={(c.price_cents / 100).toFixed(2)} required
-                        className="w-28 shrink-0 text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
-                      <button type="submit" className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-volt/15 border border-volt/30 text-volt hover:bg-volt/25 transition-colors">{t(lang, "service.saveButton")}</button>
-                    </form>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </details>
     </div>
   );
 }

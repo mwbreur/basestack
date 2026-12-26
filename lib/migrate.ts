@@ -32,6 +32,17 @@ export interface Migration {
   up: (db: Database.Database) => void;
 }
 
+/** True when `table` currently has column `col` (PRAGMA table_info). */
+export function hasColumn(db: Database.Database, table: string, col: string): boolean {
+  return (db.prepare(`PRAGMA table_info(${table})`).all() as { name?: string }[]).some((c) => c.name === col);
+}
+
+/** ADD COLUMN only when missing — SQLite has no IF NOT EXISTS for columns, and a
+ *  rewound user_version (scripts/test-restore.sh) re-runs already-applied steps. */
+export function addColumnIfMissing(db: Database.Database, table: string, col: string, decl: string): void {
+  if (!hasColumn(db, table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
+}
+
 /** Ordered registry — highest version wins. Add new migrations at the end. */
 const MIGRATIONS: Migration[] = [
   {
@@ -51,6 +62,64 @@ const MIGRATIONS: Migration[] = [
         expires_at INTEGER NOT NULL,
         created_at TEXT DEFAULT (datetime('now'))
       )`);
+    },
+  },
+  {
+    // Article fields on the parts catalog: buy-in cost, VAT incl/excl reference prices,
+    // stock count and a wholesaler link. price_cents stays the sale price used by
+    // invoicing/templates; the new columns are purchase/stock metadata managed under
+    // Voorraad → Onderdelencatalogus. Nullable VAT columns keep "not entered" distinct
+    // from €0,00. ADD COLUMN is guarded per column so a rewound user_version can
+    // re-apply this version without "duplicate column name" (boot contract: every step
+    // conditional — see scripts/test-restore.sh).
+    name: "parts-catalog-article-fields",
+    up: (db) => {
+      addColumnIfMissing(db, "parts_catalog", "buy_price_cents", "INTEGER NOT NULL DEFAULT 0");
+      // The two legacy VAT names are only created while the table is still in its
+      // pre-parts shape: once a later version renamed them to buy_price_incl_cents /
+      // sale_price_excl_cents, re-adding them would collide on that rename again.
+      if (!hasColumn(db, "parts_catalog", "vat_incl_cents") && !hasColumn(db, "parts_catalog", "buy_price_incl_cents")) {
+        db.exec(`ALTER TABLE parts_catalog ADD COLUMN vat_incl_cents INTEGER`);
+      }
+      if (!hasColumn(db, "parts_catalog", "vat_excl_cents") && !hasColumn(db, "parts_catalog", "sale_price_excl_cents")) {
+        db.exec(`ALTER TABLE parts_catalog ADD COLUMN vat_excl_cents INTEGER`);
+      }
+      addColumnIfMissing(db, "parts_catalog", "stock_qty", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "parts_catalog", "wholesaler_url", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
+  {
+    // VAT amounts become auto-calculated instead of hand-entered: the buy-in price
+    // excl. (input) drives the incl. amount, the sale price incl. (the invoice price,
+    // input) drives the excl. amount — both derived from the site's default_vat_rate
+    // setting (21% fallback). Columns are renamed to match their new meaning, a
+    // notitie column is added, and existing rows are backfilled where derivable.
+    name: "parts-catalog-vat-autocalc-notitie",
+    up: (db) => {
+      // Renames are conditional too: on a rewound re-apply the old column names are
+      // already gone, and RENAME would fail with "no such column".
+      if (hasColumn(db, "parts_catalog", "vat_incl_cents")) {
+        db.exec(`ALTER TABLE parts_catalog RENAME COLUMN vat_incl_cents TO buy_price_incl_cents`);
+      }
+      if (hasColumn(db, "parts_catalog", "vat_excl_cents")) {
+        db.exec(`ALTER TABLE parts_catalog RENAME COLUMN vat_excl_cents TO sale_price_excl_cents`);
+      }
+      addColumnIfMissing(db, "parts_catalog", "notitie", "TEXT NOT NULL DEFAULT ''");
+      const row = db.prepare(`SELECT value FROM settings WHERE key = 'default_vat_rate'`).get() as { value?: string } | undefined;
+      const pct = row?.value != null && /^\d{1,3}(\.\d{1,2})?$/.test(row.value.trim()) ? Math.min(100, Number(row.value)) : 21;
+      db.exec(`UPDATE parts_catalog SET buy_price_incl_cents = ROUND(buy_price_cents * (1 + ${pct / 100})) WHERE buy_price_incl_cents IS NULL AND buy_price_cents > 0`);
+      db.exec(`UPDATE parts_catalog SET sale_price_excl_cents = ROUND(price_cents / (1 + ${pct / 100})) WHERE sale_price_excl_cents IS NULL`);
+    },
+  },
+  {
+    // Some articles are bought VAT-INCLUSIVE, others excl. A per-article flag records which
+    // amount was actually entered: buy_price_cents stays the excl. amount and
+    // buy_price_incl_cents the incl. amount either way — only the derivation direction flips
+    // (excl → ×factor gives incl; incl → ÷factor gives excl). Every existing row was entered
+    // excl., so the DEFAULT 0 keeps their meaning intact.
+    name: "parts-catalog-buy-vat-incl",
+    up: (db) => {
+      addColumnIfMissing(db, "parts_catalog", "buy_vat_incl", "INTEGER NOT NULL DEFAULT 0");
     },
   },
 ];

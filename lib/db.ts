@@ -585,17 +585,51 @@ db.transaction(() => {
   for (const r of bad) fixStmt.run(r.qty, r.id);
 }
 
-export interface CatalogItem { id: number; name: string; price_cents: number }
+/** The site's configured VAT rate as a multiplication factor (percent setting, 21% fallback). */
+const vatFactor = (): number => {
+  const raw = getSetting("default_vat_rate");
+  const pct = raw != null && /^\d{1,3}(\.\d{1,2})?$/.test(raw.trim()) ? Math.min(100, Math.max(0, Number(raw))) : 21;
+  return 1 + pct / 100;
+};
+export interface CatalogArticleFields { buyPriceCents?: number; buyVatIncl?: boolean; stockQty?: number; wholesalerUrl?: string; notitie?: string }
+export interface CatalogItem { id: number; name: string; price_cents: number; buy_price_cents: number; buy_price_incl_cents: number | null; sale_price_excl_cents: number | null; stock_qty: number; wholesaler_url: string; notitie: string; buy_vat_incl: number }
 export const listCatalog = (): CatalogItem[] =>
-  db.prepare("SELECT id, name, price_cents FROM parts_catalog ORDER BY name").all() as CatalogItem[];
-export const addCatalogItem = (name: string, priceCents: number): void => {
-  db.prepare("INSERT INTO parts_catalog (name, price_cents) VALUES (?,?)").run(name.slice(0, 120), Math.max(0, Math.round(priceCents)));
+  db.prepare("SELECT id, name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl FROM parts_catalog ORDER BY name").all() as CatalogItem[];
+/** Article fields are optional everywhere so existing callers (templates, seeds, tests) keep their signatures. */
+const cleanArticleFields = (f: CatalogArticleFields) => ({
+  buy: f.buyPriceCents != null ? Math.max(0, Math.round(f.buyPriceCents)) : 0,
+  // Which side of the VAT the entered buy amount is on — flips the derivation direction.
+  vatIncl: f.buyVatIncl === true,
+  stock: f.stockQty != null && Number.isFinite(f.stockQty) ? Math.max(0, Math.trunc(f.stockQty)) : 0,
+  // Only http(s) links are stored — anything else (javascript:, data:, …) is dropped.
+  wholesaler: (() => { const u = (f.wholesalerUrl ?? "").trim().slice(0, 300); return /^https?:\/\//i.test(u) ? u : ""; })(),
+  notitie: (f.notitie ?? "").trim().slice(0, 2000),
+});
+/** Incl/excl amounts are never entered — they are derived from the inputs + the configured VAT rate.
+ *  The direction of the buy amount depends on how the article was bought: vatIncl=true means the
+ *  entered amount IS incl. (÷factor yields excl.), false means it is excl. (×factor yields incl.). */
+const deriveVat = (buyCents: number, saleCents: number, buyVatIncl: boolean) => {
+  const factor = vatFactor();
+  return buyVatIncl
+    ? { buyExcl: Math.max(0, Math.round(buyCents / factor)), buyIncl: Math.max(0, Math.round(buyCents)), saleExcl: Math.max(0, Math.round(saleCents / factor)) }
+    : { buyExcl: Math.max(0, Math.round(buyCents)), buyIncl: Math.max(0, Math.round(buyCents * factor)), saleExcl: Math.max(0, Math.round(saleCents / factor)) };
+};
+export const addCatalogItem = (name: string, priceCents: number, fields: CatalogArticleFields = {}): void => {
+  const c = cleanArticleFields(fields);
+  const sale = Math.max(0, Math.round(priceCents));
+  const v = deriveVat(c.buy, sale, c.vatIncl);
+  db.prepare("INSERT INTO parts_catalog (name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0);
 };
 export const deleteCatalogItem = (id: number): void => {
   db.prepare("DELETE FROM parts_catalog WHERE id = ?").run(id);
 };
-export const updateCatalogItem = (id: number, name: string, priceCents: number): void => {
-  db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ? WHERE id = ?").run(name.slice(0, 120), Math.max(0, Math.round(priceCents)), id);
+export const updateCatalogItem = (id: number, name: string, priceCents: number, fields: CatalogArticleFields = {}): void => {
+  const c = cleanArticleFields(fields);
+  const sale = Math.max(0, Math.round(priceCents));
+  const v = deriveVat(c.buy, sale, c.vatIncl);
+  db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ?, buy_price_cents = ?, buy_price_incl_cents = ?, sale_price_excl_cents = ?, stock_qty = ?, wholesaler_url = ?, notitie = ?, buy_vat_incl = ? WHERE id = ?")
+    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0, id);
 };
 
 export interface ServiceJobRow { id: number; bike_id: number | null; customer_name: string | null; description: string; created_at: number; status?: number | null }
@@ -682,6 +716,17 @@ export const saveInvoice = (jobId: number, f: InvoiceFields): InvoiceRow => {
 };
 export const getInvoiceForJob = (jobId: number): InvoiceRow | undefined =>
   db.prepare("SELECT * FROM invoices WHERE job_id = ?").get(jobId) as InvoiceRow | undefined;
+/** Stock follows the sale: issuing a factuur deducts each catalog part's qty on the job once,
+ *  a full credit puts them back (lib/invoices.ts post() calls this inside its transaction).
+ *  Deduction is clamped at 0 — stock never goes negative. Concept saves, template applications
+ *  and legacy imports do not touch stock until the factuur is actually issued. */
+export const adjustCatalogStockForJob = (jobId: number, restore: boolean): void => {
+  const rows = db.prepare("SELECT part_id, SUM(qty) AS q FROM service_job_items WHERE job_id=? AND kind='part' AND part_id IS NOT NULL GROUP BY part_id").all(jobId) as { part_id: number; q: number }[];
+  for (const r of rows) {
+    if (restore) db.prepare("UPDATE parts_catalog SET stock_qty = stock_qty + ? WHERE id=?").run(r.q, r.part_id);
+    else db.prepare("UPDATE parts_catalog SET stock_qty = MAX(0, stock_qty - ?) WHERE id=?").run(r.q, r.part_id);
+  }
+};
 export const deleteInvoice = (jobId: number): void => {
   db.prepare("DELETE FROM invoices WHERE job_id = ? AND NOT EXISTS (SELECT 1 FROM invoice_documents WHERE job_id = ?)").run(jobId,jobId);
 };

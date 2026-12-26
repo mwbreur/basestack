@@ -95,7 +95,11 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
       <div className="grid md:grid-cols-2 gap-3">
         <form action={addPartItemAction} className="rounded-xl border border-edge bg-panel p-4 space-y-2">
           <input type="hidden" name="job_id" value={jobId} />
-          <div className="text-xs font-semibold text-white">Onderdeel uit catalogus</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-white">Onderdeel uit catalogus</div>
+            {/* Catalog management lives under Voorraad now — keep it one click away while facturing. */}
+            <Link href="/admin/parts" className="text-xs text-volt/80 hover:text-volt transition-colors whitespace-nowrap">→ Onderdelencatalogus beheren</Link>
+          </div>
           <select name="part_id" required className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
             <option value="">— kies onderdeel —</option>
             {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {fmtAmount(c.price_cents)}</option>)}

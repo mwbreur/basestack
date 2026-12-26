@@ -7,7 +7,7 @@ import { actionRedirect } from "@/lib/actionRedirect";
 import { requirePerm } from "@/lib/auth";
 import {
   createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
-  saveInvoice, deleteInvoice, addCatalogItem, updateCatalogItem, deleteCatalogItem,
+  saveInvoice, deleteInvoice,
   applyTemplateToJob, listTemplateItems, listJobTemplates, setJobStatus, listJobStatuses,
   listJobFieldDefs, setJobFieldValue, getAdminLang,
 } from "@/lib/db";
@@ -160,32 +160,6 @@ export async function deleteInvoiceAction(formData: FormData): Promise<void> {
   if (!Number.isFinite(jobId)) return;
   deleteInvoice(jobId);
   revalidateJob(jobId);
-}
-
-/* ── Parts catalog management ── */
-export async function addCatalogItemAction(formData: FormData): Promise<void> {
-  await requirePerm("inventory");
-  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
-  if (!name) return;
-  addCatalogItem(name, toCents(formData.get("price")));
-  revalidatePath("/admin/service");
-}
-
-export async function deleteCatalogItemAction(formData: FormData): Promise<void> {
-  await requirePerm("inventory");
-  const id = Number(formData.get("id"));
-  if (!Number.isFinite(id)) return;
-  deleteCatalogItem(id);
-  revalidatePath("/admin/service");
-}
-
-export async function updateCatalogItemAction(formData: FormData): Promise<void> {
-  await requirePerm("inventory");
-  const id = Number(formData.get("id"));
-  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
-  if (!Number.isFinite(id) || !name) return;
-  updateCatalogItem(id, name, toCents(formData.get("price")));
-  revalidatePath("/admin/service");
 }
 
 /** Issue #23 §2 tail: save the custom-field values of ONE job (jobs-gated; definitions are

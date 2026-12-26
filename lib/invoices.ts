@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { resolveUpload } from "./uploads";
 import { getSetting } from "./db";
 import { resolveInvoicePrefix } from "./invoice-defaults";
-import { db, type InvoiceRow, type ServiceJobItem } from "./db";
+import { db, adjustCatalogStockForJob, type InvoiceRow, type ServiceJobItem } from "./db";
 import { site } from "./site";
 import {
   documentFor,
@@ -71,8 +71,8 @@ export function post(
   version: string,
 ) {
   return db
-    .transaction(() =>
-      postDocument(
+    .transaction(() => {
+      const result = postDocument(
         db,
         jobId,
         id,
@@ -80,7 +80,12 @@ export function post(
         credit ? {} : seller(),
         version,
         resolveInvoicePrefix(),
-      ),
-    )
+      );
+      // Stock follows the sale: issuing deducts the job's catalog quantities once,
+      // a full credit restores them. Same transaction — a failed post (e.g. stale
+      // version) rolls back before any stock moves.
+      adjustCatalogStockForJob(jobId, credit);
+      return result;
+    })
     .immediate();
 }
