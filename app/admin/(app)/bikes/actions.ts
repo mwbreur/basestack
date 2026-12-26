@@ -121,7 +121,7 @@ export async function setPriceAction(formData: FormData) {
   const raw = String(formData.get("price_eur") ?? "").replace(/[^\d.,-]/g, "").replace(",", ".");
   const euros = Number(raw);
   if (!Number.isFinite(id)) return { error: t(lang, "bikes.invalidId") };
-  if (!Number.isFinite(euros) || euros < 50 || euros > 5_000_000) return { error: t(lang, "bikes.priceRangeInput") };
+  if (!Number.isFinite(euros) || euros < 50 || euros > 5_000_000) return { error: t(lang, "bikes.priceRangeInput").replace("{max}", new Intl.NumberFormat(lang === "en" ? "en-US" : "nl-NL").format(5_000_000)) };
 
   try {
     db.prepare("UPDATE bikes SET price_cents = ? WHERE id = ?").run(Math.round(euros * 100), id);
@@ -159,7 +159,7 @@ export async function addBikePhotoAction(formData: FormData) {
 
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { error: t(lang, "bikes.noPhotoSelected") };
-  if (files.length > 6) return { error: t(lang, "bikes.tooManyPhotos") };
+  if (files.length > 6) return { error: t(lang, "bikes.tooManyPhotos").replaceAll("{count}", String(files.length)) };
 
   try {
     for (const file of files.slice(0, 6)) {

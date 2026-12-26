@@ -56,7 +56,7 @@ export default async function Home() {
         {heroUrl ? (
           /* Issue #24 §5: full-bleed hero — 100vw by definition; priority keeps the pre-conversion
              eager load (LCP image) while next/image owns the loading/decoding attributes. */
-          <Image src={heroUrl} alt={t(lang, "home.heroAlt")} sizes="100vw" priority className="sf-hero-media block w-full h-auto" />
+          <Image src={heroUrl} alt={t(lang, "home.heroAlt", { site: site.name })} sizes="100vw" priority className="sf-hero-media block w-full h-auto" />
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
