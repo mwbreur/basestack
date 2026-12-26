@@ -12,10 +12,14 @@ const page = read("app/admin/(app)/settings/page.tsx");
 const dicts = read("lib/admin-i18n.ts");
 const css = read("app/globals.css");
 
-// 1 — lib/uploads: picker listing + tamper guard
-assert.match(uploads, /export function listBrandMedia\(\)/, "listBrandMedia must be exported");
-assert.match(uploads, /export function isBrandMediaRel\(rel: string\)/, "isBrandMediaRel must be exported");
-assert.ok(uploads.includes('f.endsWith("-thumb.webp")'), "thumbnails must never be pickable");
+// 1 — lib/uploads: picker listing (WHOLE tree, readable labels) + tamper guard
+assert.match(uploads, /export function listBrandMedia\(\): BrandCandidate\[\]/, "listBrandMedia must export candidates");
+assert.match(uploads, /export interface BrandCandidate \{ rel: string; label: string; thumb: string \| null \}/, "candidates carry rel + human label + thumb");
+assert.match(uploads, /walk\(UPLOAD_ROOT, 1\)/, "the scan must cover the WHOLE uploads tree, not just site/");
+assert.ok(/-thumb\\\.webp\$\/i\.test\(e\.name\)/.test(uploads), "thumbnails must never be candidates");
+assert.ok(/-thumb\\\.webp\$\/i\.test\(abs\)/.test(uploads), "isBrandMediaRel must reject thumb targets");
+assert.ok(uploads.includes("${id}.meta.json"), "uploads must record the original filename (sidecar)");
+assert.match(uploads, /meta\.name/, "labels must prefer the recorded original name");
 assert.ok(uploads.includes("abs.startsWith(UPLOAD_ROOT + path.sep)"), "path-traversal guard required before any setSetting");
 
 // 2 — action: perm-gated, validated, never throws
@@ -32,9 +36,10 @@ assert.ok(actions.slice(bannerIdx, actions.indexOf("resetBannerAction")).include
 const resetIdx = actions.indexOf("resetBannerAction");
 assert.ok(actions.slice(resetIdx, resetIdx + 400).includes('setSetting("brand_hero", "")'), "banner reset must clear brand_hero");
 
-// 4 — page: every image part offers pick-from-server AND upload; error state rendered
+// 4 — page: every part shows VISUAL thumbnails of ALL server images AND an upload form
 assert.ok(page.includes("pickBrandMediaAction"), "page must wire the pick action");
-assert.ok(page.includes('<select name="file"'), "each row needs a server-file select");
+assert.ok(page.includes('type="submit" name="file" value={c.rel}'), "each candidate thumbnail must be a submit button carrying its rel");
+assert.ok(page.includes("mediaUrl(c.thumb ?? c.rel)"), "candidate cards must render the (thumb)nail image");
 assert.ok(page.includes('type="hidden" name="kind"'), "the kind discriminator must ride the form");
 assert.ok(page.includes('sp?.brand === "error"'), "the ?brand=error notice must be rendered");
 assert.match(page, /const currentHeroRel = isBrandMediaRel\(heroPicked\)/, "hero prefers a valid picked file over hero.webp");

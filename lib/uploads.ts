@@ -99,6 +99,11 @@ export async function saveUploadedFile(file: File, sub: string): Promise<Process
     fs.renameSync(fullTmp, path.join(UPLOAD_ROOT, fullRel));
     publishedFull = true; // from here on a thumb failure must roll the full file back
     fs.renameSync(thumbTmp, path.join(UPLOAD_ROOT, thumbRel));
+    // Best-effort sidecar so the Huisstijl picker can show the ORIGINAL filename instead of a hash.
+    try {
+      const name = String(file.name ?? "").trim().slice(0, 120);
+      if (name) fs.writeFileSync(path.join(dir, `${id}.meta.json`), JSON.stringify({ name, at: new Date().toISOString() }));
+    } catch { /* labels are a nicety — never fail an upload over them */ }
     return { relPath: fullRel, bytes: full.byteLength };
   } catch (e) {
     if (publishedFull) {
@@ -135,37 +140,59 @@ export function uploadStat(): { count: number; mb: number } {
 }
 
 /* ── Branding picker (Huisstijl, 2026-12-27) ─────────────────────────────────
- * The owner can adopt an ALREADY uploaded server image as logo/favicon/banner
- * instead of re-uploading the same file. Candidates = non-thumb images under
- * uploads/site plus the root hero.webp (the banner upload target). */
+ * The owner can adopt an ALREADY uploaded server image for ANY branding slot.
+ * Candidates = every non-thumb image in the WHOLE uploads/ tree (site uploads,
+ * news, blocks, purchase requests, bike galleries, root hero.webp) — earlier
+ * versions only saw uploads/site, so gallery/news uploads were unreachable and
+ * "only 2 of my 4 uploads showed". Labels: the ORIGINAL filename when recorded
+ * at upload time (.meta.json sidecar), else the upload date — hash names like
+ * "3e24f79ab92f69a0.webp" help nobody. */
 const BRAND_EXT = new Set([".webp", ".png", ".jpg", ".jpeg"]);
+const BRAND_MAX = 80; // sane cap so a huge gallery can't drown the picker
 
-/** Relative-to-uploads/ paths of every image selectable in the branding picker, newest first. */
-export function listBrandMedia(): string[] {
-  const found: { rel: string; mtime: number }[] = [];
-  const push = (abs: string, rel: string) => {
-    try { found.push({ rel, mtime: fs.statSync(abs).mtimeMs }); } catch { /* vanished mid-scan */ }
-  };
-  const siteDir = path.join(UPLOAD_ROOT, "site");
-  try {
-    for (const f of fs.readdirSync(siteDir)) {
-      if (f.endsWith("-thumb.webp")) continue; // thumbnails are derivatives, never pickable
-      if (!BRAND_EXT.has(path.extname(f).toLowerCase())) continue;
-      push(path.join(siteDir, f), `site/${f}`);
+export interface BrandCandidate { rel: string; label: string; thumb: string | null }
+
+/** Every image on the server selectable in the branding picker, newest first. */
+export function listBrandMedia(): BrandCandidate[] {
+  const found: { rel: string; label: string; thumb: string | null; mtime: number }[] = [];
+  const walk = (dir: string, depth: number) => {
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 3) walk(abs, depth + 1); continue; }
+      if (!BRAND_EXT.has(path.extname(e.name).toLowerCase())) continue;
+      if (/-thumb\.webp$/i.test(e.name)) continue; // derivatives are never pickable
+      let mtime = 0;
+      try { mtime = fs.statSync(abs).mtimeMs; } catch { continue; } // vanished mid-scan
+      const rel = path.relative(UPLOAD_ROOT, abs);
+      let label = "";
+      try {
+        const meta = JSON.parse(fs.readFileSync(abs.replace(/\.webp$/, ".meta.json"), "utf8")) as { name?: string };
+        if (meta && typeof meta.name === "string" && meta.name.trim()) label = meta.name.trim();
+      } catch { /* no sidecar (older uploads) — fall back to the date */ }
+      if (!label) {
+        const d = new Date(mtime);
+        const p2 = (n: number) => String(n).padStart(2, "0");
+        label = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+      }
+      const thumbRel = rel.replace(/\.webp$/, "-thumb.webp");
+      found.push({ rel, label, thumb: fs.existsSync(path.join(UPLOAD_ROOT, thumbRel)) ? thumbRel : null, mtime });
     }
-  } catch { /* no site dir yet — nothing selectable there */ }
-  const hero = path.join(UPLOAD_ROOT, "hero.webp");
-  if (fs.existsSync(hero)) push(hero, "hero.webp");
-  return found.sort((a, b) => b.mtime - a.mtime).map((f) => f.rel);
+  };
+  walk(UPLOAD_ROOT, 1);
+  return found.sort((a, b) => b.mtime - a.mtime).slice(0, BRAND_MAX)
+    .map(({ rel, label, thumb }) => ({ rel, label, thumb }));
 }
 
 /** True when rel is a real image INSIDE uploads/ — the picker's tamper guard: no traversal,
- *  no non-image targets, nothing outside the upload root. Used before any setSetting. */
+ * never a raw absolute path or non-image; only existing files. */
 export function isBrandMediaRel(rel: string): boolean {
   const clean = String(rel ?? "").trim();
   if (!clean || clean.includes("\0")) return false;
   const abs = path.resolve(UPLOAD_ROOT, clean);
   if (!abs.startsWith(UPLOAD_ROOT + path.sep)) return false;
   if (!BRAND_EXT.has(path.extname(abs).toLowerCase())) return false;
+  if (/-thumb\.webp$/i.test(abs)) return false; // derived thumbnail — not a pick target
   try { return fs.statSync(abs).isFile(); } catch { return false; }
 }

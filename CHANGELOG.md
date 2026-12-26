@@ -10,6 +10,12 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.6`](https://github.com/mwbreur/basestack/releases/tag/v0.0.6):
 
+- **Admin → Website-instellingen → Huisstijl**: the pick-from-server choosers became a visual
+  thumbnail grid — every image anywhere in `uploads/` (site, news, bikes, blocks, inkoop, hero)
+  is offered to ALL four slots (logo, favicon, banner, footer), each card showing the actual
+  picture with a readable label: the ORIGINAL filename (recorded via a new `.meta.json`
+  sidecar at upload time) or the upload date — never a bare hash. Thumbnails are used where
+  available; derived `-thumb.webp` files stay un-pickable and un-servable as pick targets.
 ### Added
 - **Settings search & foldable sections** — Admin ▸ Settings gained a search field (NL/EN) that filters every settings entry, and each section is individually foldable with the open state persisted per admin browser (`localStorage`). Keyboard: ↑/↓ walks matches, Enter jumps to the entry and flash-highlights it; "Wis zoekopdracht"/"Clear search" resets.
 

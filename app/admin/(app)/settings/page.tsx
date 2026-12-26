@@ -72,8 +72,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
   const flags = presentationFlags();
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
   // Huisstijl picker state: server images the owner can adopt; banner prefers a picked file over hero.webp.
-  const brandFiles = listBrandMedia();
-  const siteFiles = brandFiles.filter((r) => r.startsWith("site/"));
+  const brandFiles = listBrandMedia(); // every image on the server — usable for any slot
   const heroPicked = getSetting("brand_hero") ?? "";
   const currentHeroRel = isBrandMediaRel(heroPicked) ? heroPicked : hasCustomBanner ? "hero.webp" : null;
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
@@ -309,28 +308,33 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         </form>
         {(
           [
-            { kind: "logo", titleTxt: t(lang, "brand.logoLabel"), currentRel: logoRel || null, options: siteFiles, uploadAction: uploadLogoAction },
-            { kind: "favicon", titleTxt: t(lang, "brand.faviconLabel"), currentRel: faviconRel || null, options: siteFiles, uploadAction: uploadFaviconAction },
-            { kind: "hero", titleTxt: t(lang, "brand.bannerLabel"), currentRel: currentHeroRel, options: brandFiles, uploadAction: uploadBannerAction },
-            { kind: "footer", titleTxt: t(lang, "brand.footerLabel"), currentRel: getSetting("brand_footer") || null, options: brandFiles, uploadAction: uploadFooterAction },
-          ] as { kind: string; titleTxt: string; currentRel: string | null; options: string[]; uploadAction: (fd: FormData) => Promise<void> }[]
+            { kind: "logo", titleTxt: t(lang, "brand.logoLabel"), currentRel: logoRel || null, uploadAction: uploadLogoAction },
+            { kind: "favicon", titleTxt: t(lang, "brand.faviconLabel"), currentRel: faviconRel || null, uploadAction: uploadFaviconAction },
+            { kind: "hero", titleTxt: t(lang, "brand.bannerLabel"), currentRel: currentHeroRel, uploadAction: uploadBannerAction },
+            { kind: "footer", titleTxt: t(lang, "brand.footerLabel"), currentRel: getSetting("brand_footer") || null, uploadAction: uploadFooterAction },
+          ] as { kind: string; titleTxt: string; currentRel: string | null; uploadAction: (fd: FormData) => Promise<void> }[]
         ).map((row) => (
           <div key={row.kind} className="rounded-xl border border-edge bg-panel/40 p-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <span className={label}>{row.titleTxt}</span>
               {row.currentRel && <img src={mediaUrl(row.currentRel)} alt={row.titleTxt} className="h-10 w-10 rounded-lg object-cover border border-edge" />}
             </div>
-            {row.options.length > 0 ? (
-              <form action={pickBrandMediaAction} className="flex flex-wrap items-center gap-2">
+            {brandFiles.length > 0 ? (
+              <form action={pickBrandMediaAction}>
                 <input type="hidden" name="kind" value={row.kind} />
-                <select name="file" defaultValue={row.currentRel ?? ""} className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-panel px-2 text-sm">
-                  {row.options.map((rel) => (
-                    <option key={rel} value={rel}>
-                      {rel.split("/").pop()}{rel === row.currentRel ? ` ${t(lang, "brand.currentMark")}` : ""}
-                    </option>
+                {/* Visual chooser: every server image as a clickable thumbnail — the owner sees
+                    WHAT they are picking instead of decoding hash filenames. */}
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                  {brandFiles.map((c) => (
+                    <button key={c.rel} type="submit" name="file" value={c.rel} title={`${c.label} — ${c.rel}`}
+                      className={`rounded-xl border p-1.5 text-left transition-colors ${c.rel === row.currentRel ? "border-volt bg-volt/10" : "border-edge bg-panel/60 hover:border-volt/50"}`}>
+                      <img src={mediaUrl(c.thumb ?? c.rel)} alt={c.label} loading="lazy" className="h-16 w-full rounded-lg object-cover border border-edge" />
+                      <span className="mt-1 block truncate text-[11px] text-body">
+                        {c.label}{c.rel === row.currentRel ? ` · ${t(lang, "brand.currentMark")}` : ""}
+                      </span>
+                    </button>
                   ))}
-                </select>
-                <Button variant="secondary">{t(lang, "brand.select")}</Button>
+                </div>
               </form>
             ) : (
               <p className="text-xs text-body/60">{t(lang, "brand.noFiles")}</p>
