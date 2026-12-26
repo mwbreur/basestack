@@ -42,29 +42,20 @@ export const dynamic = "force-dynamic"; // always read live settings, never a bu
 import { inputCls as input, labelCls as label, btnCls, fileBtnCls, cardCls } from "@/lib/ui"; // issue #69: cardCls now canonical too
 import { Button } from "@/components/ui";
 import { ThemePresets } from "@/components/ThemePresets";
+import { SettingsSearch } from "@/components/SettingsSearch";
 
-function Card({ title, hint, children, collapsible, id }: { title: string; hint?: string; children: React.ReactNode; collapsible?: boolean; id?: string }) {
-  // Issue #24 §4 (progressive disclosure): non-essential groups collapse behind a
-  // <details><summary> so required settings (contact, site identity) stay visible.
-  // id: anchor target — the storefront wizard's "uploads beheren" button scrolls here
-  // (scroll-mt keeps the section clear of the sticky admin bar).
-  if (collapsible) return (
-    // data-persist: PersistDisclosure keeps this panel open across saves/reloads — the owner
-    // asked that saving never folds away the panel they are working in.
-    <details data-persist id={id} className={`${cardCls}${id ? " scroll-mt-24" : ""}`}>
+// Owner decision 2026-12-26: EVERY settings section is foldable — the Issue #24 §4 split
+// (required sections always open, optional ones collapsible) made the page inconsistent.
+// data-persist: PersistDisclosure remembers open/closed across saves/reloads.
+// data-settings-card: the search field filters and auto-opens matching panels.
+// id: anchor target — e.g. the wizard's "uploads beheren" button scrolls to #branding-section.
+function Card({ title, hint, children, id }: { title: string; hint?: string; children: React.ReactNode; id?: string }) {
+  return (
+    <details data-persist data-settings-card id={id} className={`${cardCls}${id ? " scroll-mt-24" : ""}`}>
       <summary className="cursor-pointer font-display font-semibold text-white hover:text-volt transition-colors select-none">{title}</summary>
       {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
       {children}
     </details>
-  );
-  return (
-    <section id={id} className={`${cardCls}${id ? " scroll-mt-24" : ""}`}>
-      <div>
-        <h2 className="font-display font-semibold text-white">{title}</h2>
-        {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -104,6 +95,9 @@ export default async function WebsiteSettingsPage() {
           Laat een tekstveld leeg om terug te val op de standaardwaarde.
         </p>
       </header>
+
+      {/* quick-find: filters the foldable sections below by any text they contain */}
+      <SettingsSearch />
 
       {/* ── contact & address ── */}
       <Card title="Contact & adres" hint="This info shows in the nav bar, contact page and footer.">
@@ -172,7 +166,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── socials ── */}
-      <Card collapsible title="Social media" hint="Links shown in the footer — use a full URL including https://">
+      <Card title="Social media" hint="Links shown in the footer — use a full URL including https://">
         <form action={saveSocialsAction} className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className={label}>Instagram</label>
@@ -197,7 +191,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── announcement strip (issue #38B) ── */}
-      <Card collapsible title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
+      <Card title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
         <form action={saveAnnouncementAction} className="space-y-3">
           <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
             <input type="checkbox" name="announcement_enabled" value="true" defaultChecked={announcementEnabled} className="h-4 w-4 accent-volt" />
@@ -231,7 +225,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── homepage presentation (issue #36) ── */}
-      <Card collapsible title="Homepage presentatie" hint="Bepaalt de headerbalk en de hero. Standaard = hoe de site er nu uitziet; een leeg tekstveld herstelt de standaardwaarde.">
+      <Card title="Homepage presentatie" hint="Bepaalt de headerbalk en de hero. Standaard = hoe de site er nu uitziet; een leeg tekstveld herstelt de standaardwaarde.">
         <form action={savePresentationAction} className="space-y-4">
           <fieldset>
             <legend className={label}>Headerstijl</legend>
@@ -337,7 +331,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── colors ── */}
-      <Card collapsible title="Websitekleuren" hint="De accentkleur (knoppen, links) en de achtergrondkleuren van de site.">
+      <Card title="Websitekleuren" hint="De accentkleur (knoppen, links) en de achtergrondkleuren van de site.">
         <form action={saveColorsAction} className="grid sm:grid-cols-2 gap-3">
           {([
             ["theme_volt", "Accentkleur"],
@@ -362,7 +356,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── currency (issue #23 slice 1) ── */}
-      <Card collapsible title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
+      <Card title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
         <form action={saveCurrencyAction} className="flex flex-wrap items-end gap-3">
           <div className="min-w-44 flex-1">
             <label className={label}>Valuta</label>
@@ -377,7 +371,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── business defaults (issue #23 §1: pre-fill the invoice form on a fresh profile) ── */}
-      <Card collapsible title="Standaardwaarden factuur" hint="Worden als standaardvalues in het factuurformulier op /admin/service geplaatst; laat leeg voor de huidige standaardgedraging.">
+      <Card title="Standaardwaarden factuur" hint="Worden als standaardvalues in het factuurformulier op /admin/service geplaatst; laat leeg voor de huidige standaardgedraging.">
         <form action={saveBusinessDefaultsAction} className="grid sm:grid-cols-3 gap-3">
           <div>
             <label className={label}>BTW-tarief (%) <HelpHint text={t(lang, "help.vatRate")} /></label>
@@ -455,7 +449,7 @@ export default async function WebsiteSettingsPage() {
       </div>
       {/* ── issue #91: storefront appearance playground (live preview, publish/reset). Now the advanced
           sandbox under the wizard — data-persist keeps it open across saves per the owner's request. ── */}
-      <Card collapsible title="Storefront appearance — playground (geavanceerd)" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
+      <Card title="Storefront appearance — playground (geavanceerd)" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
         <div id="fx" className="space-y-3">
           <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
           <StorefrontPlayground
