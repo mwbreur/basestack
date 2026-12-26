@@ -25,7 +25,13 @@ export const inputCls =
 export const labelCls = "text-xs text-body";
 
 /** Bordered anthracite section card. */
+/** Canonical bordered anthracite section card — the literal below is pinned by
+ *  scripts/test-design-tokens.mjs; keep it as one string. */
 export const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
+/** Card surface WITHOUT flow spacing — compose with grid/flex where `gap` owns
+ *  the rhythm (space-y-3 inside a grid re-adds margin-bottom to every cell and
+ *  breaks items-end baseline alignment; see /admin/users create-form, 2026-12-26). */
+export const cardBoxCls = "rounded-2xl border border-edge bg-card p-4";
 
 /** Primary action button class string — the single source for links styled as
  *  buttons (the Button component in components/ui.tsx covers real <button>s;

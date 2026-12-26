@@ -47,7 +47,7 @@ export async function saveBikeAction(formData: FormData) {
 
   if (!id) {
     const existing = listBikes().find((b) => b.make.toLowerCase() === make.toLowerCase() && b.model.toLowerCase() === model.toLowerCase() && b.year === year);
-    if (existing) return { error: `Een ${make} ${model} uit ${year} bestaat al — bewerk die instead of creating new.` };
+    if (existing) return { error: `Een ${make} ${model} uit ${year} bestaat al — bewerk die in plaats van een nieuwe aan te maken.` };
   }
 
   // Dynamic spec fields (issue #27): values are stored in bike_field_values for only the

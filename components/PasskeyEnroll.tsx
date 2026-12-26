@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { startPasskeyEnroll, finishPasskeyEnroll, revokePasskey } from "@/app/admin/(app)/passkeys/actions";
+import { t } from "@/lib/admin-i18n"; // component prose was hardcoded English until 2026-12-26
 import { cardCls } from "@/lib/ui"; // issue #69: single source of primitives
 
 /** Minimal shape of the options object returned by startPasskeyEnroll. */
@@ -24,7 +25,7 @@ function b64urlToBuffer(b64url: string): ArrayBuffer {
   return out.buffer;
 }
 
-export function PasskeyEnroll() {
+export function PasskeyEnroll({ lang }: { lang: "nl" | "en" }) {
   const [state, setState] = useState<"idle" | "enrolling" | "error" | "ok">("idle");
   const [hasCredential, setHasCredential] = useState(false);
 
@@ -92,28 +93,27 @@ export function PasskeyEnroll() {
 
   return (
     <div className={cardCls}>
-      <h2 className="font-display text-lg font-semibold">Passkey</h2>
+      <h2 className="font-display text-lg font-semibold">{t(lang, "passkeys.title")}</h2>
       {hasCredential ? (
         <p className="text-sm text-body">
-          This device can sign in via its built-in passkey.{" "}
-          <button type="button" onClick={revoke} className="text-red-300 underline hover:text-red-200">Withdraw</button>
+          {t(lang, "passkeys.deviceNote")}{" "}
+          <button type="button" onClick={revoke} className="text-red-300 underline hover:text-red-200">{t(lang, "passkeys.withdraw")}</button>
         </p>
       ) : state === "ok" ? (
-        <p className="text-sm text-emerald-300">Passkey registered on this device. Attempt passkey login from the login page.</p>
+        <p className="text-sm text-emerald-300">{t(lang, "passkeys.registeredNotice")}</p>
       ) : (
         <>
           <p className="text-sm text-body">
-            Register a passkey to skip passwords on this device. Once enrolled, sign in to this admin area with a passkey — no password needed.
-            (The first time you register you will still need the seed password below.)
+            {t(lang, "passkeys.intro")}
           </p>
-          {state === "error" && <p className="text-sm text-red-300">Registration failed — check browser permissions and retry.</p>}
+          {state === "error" && <p className="text-sm text-red-300">{t(lang, "passkeys.enrollFailed")}</p>}
           <button
             type="button"
             onClick={enroll}
             disabled={state === "enrolling"}
             className="px-4 py-2.5 rounded-xl bg-volt/90 hover:bg-volt-action text-white text-sm font-semibold transition-colors disabled:opacity-50"
           >
-            {state === "enrolling" ? "Waiting for device…" : "Register passkey on this device"}
+            {state === "enrolling" ? t(lang, "passkeys.waiting") : t(lang, "passkeys.enrollButton")}
           </button>
         </>
       )}

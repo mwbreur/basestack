@@ -112,7 +112,9 @@ try {
   const usersPage = await fetch(base + "/admin/users", { headers: owner.headers });
   assert.equal(usersPage.status, 200, "owner should see the user management page");
   const usersHtml = await usersPage.text();
-  assert.match(usersHtml, /Staff accounts/, "user management renders the staff accounts heading");
+  // The page is Dutch-first (i18n wave-3 missed it until 2026-12-26) — assert the
+  // rendered NL strings, not the old hardcoded English intro this guard once pinned.
+  assert.match(usersHtml, /Gebruiker toevoegen/, "user management renders the Dutch create-user button");
   // …mechanic and sales are redirected away, admin too (matrix: admin lacks 'users').
   for (const [label, creds] of [["mechanic", mechanic], ["sales", sales], ["admin", admin]]) {
     const r = await fetch(base + "/admin/users", { headers: creds.headers, redirect: "manual" });

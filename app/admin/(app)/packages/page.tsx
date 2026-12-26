@@ -100,7 +100,7 @@ export default async function PackagesPage() {
                       <button className="rounded-lg border border-edge px-3 py-1.5 text-xs hover:bg-panel transition-colors">Heractiveren</button>
                     </form>
                   ) : (
-                    <ConfirmForm action={archivePackageAction} confirmMsg={`Archivering '${r.name}'? This hides it from the public list while retaining it for history.`}>
+                    <ConfirmForm action={archivePackageAction} confirmMsg={t(lang, "packages.archiveConfirm").replace("{name}", r.name)}>
                       <button className="rounded-lg border border-edge px-3 py-1.5 text-xs hover:bg-panel transition-colors">Archiveren</button>
                     </ConfirmForm>
                   )}

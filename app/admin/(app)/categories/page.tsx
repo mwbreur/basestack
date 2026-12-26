@@ -61,7 +61,7 @@ export default async function CategoriesPage() {
                 </button>
               </form>
               {used === 0 && (
-                <ConfirmForm action={deleteCategoryAction} confirmMsg={`Delete category '${cat.label}'? This cannot be undone.`}>
+                <ConfirmForm action={deleteCategoryAction} confirmMsg={t(lang, "categories.deleteCatConfirm").replace("{label}", cat.label)}>
                   <input type="hidden" name="id" value={cat.id} />
                   <button className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10">{t(lang, "categories.delete")}</button>
                 </ConfirmForm>
@@ -94,12 +94,12 @@ export default async function CategoriesPage() {
                         <button className="rounded-lg border border-edge px-2 py-1 text-xs hover:bg-panel">{t(lang, "categories.unarchive")}</button>
                       </form>
                     )}
-                    <ConfirmForm action={archiveFieldAction} confirmMsg={`Archive field '${f.label}'? The field is hidden everywhere, but stored values are preserved — you can restore it by re-activating. This is non-destructive.`}>
+                    <ConfirmForm action={archiveFieldAction} confirmMsg={t(lang, "categories.archiveFieldConfirm").replace("{label}", f.label)}>
                       <input type="hidden" name="id" value={f.id} />
                       <button className="rounded-lg border border-edge px-2 py-1 text-xs hover:bg-panel">{t(lang, "categories.archiveButton")}</button>
                     </ConfirmForm>
                     {!f.active && (
-                      <ConfirmForm action={deleteFieldDefinitionAction} confirmMsg={`Delete field '${f.label}'? This cannot be undone. The field is only removable when no stored values exist (archive it instead).`}>
+                      <ConfirmForm action={deleteFieldDefinitionAction} confirmMsg={t(lang, "categories.deleteFieldConfirm").replace("{label}", f.label)}>
                         <input type="hidden" name="id" value={f.id} />
                         <button className="rounded-lg border border-red-500/40 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10">{t(lang, "categories.deleteField")}</button>
                       </ConfirmForm>

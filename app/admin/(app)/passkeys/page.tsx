@@ -27,7 +27,7 @@ export default async function PasskeysPage() {
           {t(lang, "passkeys.registeredNotice")}
         </div>
       ) : (
-        <PasskeyEnroll />
+        <PasskeyEnroll lang={lang} />
       )}
 
       <p className="text-xs text-body/60">

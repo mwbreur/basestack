@@ -100,7 +100,7 @@ export default async function WebsiteSettingsPage() {
       <SettingsSearch />
 
       {/* ── contact & address ── */}
-      <Card title="Contact & adres" hint="This info shows in the nav bar, contact page and footer.">
+      <Card title="Contact & adres" hint={t(lang, "settings.contactHint")}>
         <form action={saveContactAction} className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className={label}>Telefoonnummer</label>
@@ -166,7 +166,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── socials ── */}
-      <Card title="Social media" hint="Links shown in the footer — use a full URL including https://">
+      <Card title="Social media" hint={t(lang, "settings.socialsHint")}>
         <form action={saveSocialsAction} className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className={label}>Instagram</label>
@@ -403,7 +403,7 @@ export default async function WebsiteSettingsPage() {
           return done ? (
             <p className="text-xs text-body/60">Setup is al afgerond — u kunt hieronder blijven aanpassen.</p>
           ) : (
-            <Link href="/admin/setup" className={`${btnCls} inline-block`}>Run setup wizard</Link>
+            <Link href="/admin/setup" className={`${btnCls} inline-block`}>{t(lang, "settings.runWizard")}</Link>
           );
         })()}
       </Card>
@@ -437,7 +437,7 @@ export default async function WebsiteSettingsPage() {
       {/* ── Storefront Appearance Customizer: guided 5-step flow (theme → assets → colors → motion → layout)
           with live preview, undo/redo, draft autosave and one publish form ── */}
       <div id="wizard" className="scroll-mt-24">
-        <Card title="Storefront appearance — customizer" hint="Begeleide 5-staps wizard: thema → brand → kleuren → beweging → lay-out. Publiceren is één bewuste actie.">
+        <Card title={t(lang, "settings.customizerTitle")} hint="Begeleide 5-staps wizard: thema → brand → kleuren → beweging → lay-out. Publiceren is één bewuste actie.">
           <StorefrontWizard
             initial={wizardInitial}
             lang={lang}
@@ -449,7 +449,7 @@ export default async function WebsiteSettingsPage() {
       </div>
       {/* ── issue #91: storefront appearance playground (live preview, publish/reset). Now the advanced
           sandbox under the wizard — data-persist keeps it open across saves per the owner's request. ── */}
-      <Card title="Storefront appearance — playground (geavanceerd)" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
+      <Card title={t(lang, "settings.playgroundTitle")} hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
         <div id="fx" className="space-y-3">
           <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
           <StorefrontPlayground
@@ -462,7 +462,7 @@ export default async function WebsiteSettingsPage() {
           />
           <div className="border-t border-edge/60 pt-3">
             <form action={resetStorefrontFxAction}>
-              <Button type="submit">Reset to defaults</Button>
+              <Button type="submit">{t(lang, "settings.resetDefaults")}</Button>
             </form>
           </div>
         </div>

@@ -247,7 +247,7 @@ export const setUserRole = (username: string, role: Role, actor: string): { ok: 
   if (role === "owner") return { ok: false, error: "eigenaarschap kan niet worden toegewezen via een rolwijziging" };
   if (u.role === "owner") {
     const owners = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner'").get() as { n: number };
-    if (owners.n <= 1) return { ok: false, error: "dit is de laatste eigenaar —cannot demote" };
+    if (owners.n <= 1) return { ok: false, error: "dit is de laatste eigenaar — die kan niet worden afgezet" };
   }
   db.prepare("UPDATE users SET role = ? WHERE username = ?").run(role, username);
   logAudit(actor, "user.role", username, `${u.role} → ${role}`);
@@ -259,7 +259,7 @@ export const deleteUsersAccount = (username: string, actor: string): { ok: true 
   if (!u) return { ok: false, error: "geen gebruiker" };
   if (u.role === "owner") {
     const owners = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner'").get() as { n: number };
-    if (owners.n <= 1) return { ok: false, error: "cannot delete the last owner" };
+    if (owners.n <= 1) return { ok: false, error: "de laatste eigenaar kan niet worden verwijderd" };
   }
   db.prepare("DELETE FROM users WHERE username = ?").run(username);
   db.prepare("DELETE FROM passkey_challenges WHERE user_id = ?").run(username);
