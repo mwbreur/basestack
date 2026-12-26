@@ -74,3 +74,81 @@ html { scroll-behavior: smooth; }
    without needing !important everywhere. */
 [data-density="compact"] main :is(td, th) { padding-top: 0.3rem; padding-bottom: 0.3rem; }
 [data-density="compact"] main ul > li { padding: 0.5rem 0.75rem; }
+
+/* ══ Storefront Appearance (wizard) — consumed from <body> data attributes + inline CSS vars
+   set in app/layout.tsx. Everything here is additive: no attribute = no rules = stock look. */
+
+/* Step 5 · grid columns — overrides the static Tailwind breakpoints on purpose (!important) so
+   the wizard's choice always wins; mobile toggle below 768px, desktop count from 768px up. */
+.news-grid, .product-grid { grid-template-columns: repeat(var(--grid-mobile, 1), minmax(0, 1fr)) !important; }
+@media (min-width: 768px) {
+  .news-grid, .product-grid { grid-template-columns: repeat(var(--grid-desktop, 3), minmax(0, 1fr)) !important; }
+}
+body[data-grid="editorial"] .product-grid > :first-child,
+body[data-grid="editorial"] .news-grid > :first-child { grid-column: span 2; }
+
+/* Step 5 · container width — ".shell" marks the page container (homepage main column). */
+.shell { max-width: var(--site-container, 72rem) !important; margin-inline: auto; }
+
+/* Step 5 · card corner radius on grid cards + news cards. */
+.news-grid > *, .product-grid > * { border-radius: var(--card-radius, 0.75rem) !important; }
+
+/* Step 5 · header variants (hooks live in components/Nav.tsx). */
+body[data-header="centered"] .nav-shell { flex-direction: column; height: auto; gap: 0.4rem; padding-block: 0.6rem; justify-content: center; }
+body[data-header="minimal"] .nav-phone { display: none; }
+body[data-header="minimal"] header { border-bottom-color: transparent; backdrop-filter: none; }
+
+/* Step 4 · entrance animations — classes are attached by components/FxReveal.tsx only when the
+   owner enabled reveal AND motion is allowed; .fx-obs guarantees content can never stay hidden
+   for no-JS visitors (the hiding rules require the JS-added class). */
+.fx-fade { opacity: 0; transition: opacity 0.7s ease; }
+.fx-fade-up { opacity: 0; transform: translateY(26px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.fx-slide-in { opacity: 0; transform: translateX(-28px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.fx-fade.fx-in { opacity: 1; }
+.fx-fade-up.fx-in, .fx-slide-in.fx-in { opacity: 1; transform: none; }
+
+/* Step 4 · ambient gradient backdrop — pointer-events:none overlay tinted with the brand accent. */
+body[data-fx-ambient="subtle"]::before, body[data-fx-ambient="noticeable"]::before {
+  content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: soft-light;
+}
+body[data-fx-ambient="subtle"]::before { background: radial-gradient(90% 60% at 70% 8%, color-mix(in srgb, var(--color-volt) 26%, transparent), transparent 70%); }
+body[data-fx-ambient="noticeable"]::before {
+  background:
+    radial-gradient(80% 55% at 75% 5%, color-mix(in srgb, var(--color-volt) 42%, transparent), transparent 65%),
+    radial-gradient(70% 50% at 15% 85%, color-mix(in srgb, var(--color-volt-dim) 30%, transparent), transparent 70%);
+}
+
+/* Step 4 · product/news card interaction feedback (pure CSS hover treatments). */
+body[data-card-feedback="restrained"] :is(.news-grid > *, .product-grid > *) { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+body[data-card-feedback="restrained"] :is(.news-grid > *, .product-grid > *):hover { transform: translateY(-3px); box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--color-ink) 80%, transparent); }
+body[data-card-feedback="lively"] :is(.news-grid > *, .product-grid > *) { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+body[data-card-feedback="lively"] :is(.news-grid > *, .product-grid > *):hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 36px -10px color-mix(in srgb, var(--color-volt) 45%, transparent); }
+
+/* Step 4 · hero parallax — CSS scroll-driven timeline (no JS). Scale-only so no gaps can open
+   at the image edges; unsupported browsers simply skip it. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    body[data-fx-parallax="subtle"] .sf-hero-media { animation: fx-hero-zoom linear both; animation-timeline: scroll(root); transform-origin: 50% 30%; }
+    body[data-fx-parallax="noticeable"] .sf-hero-media { animation: fx-hero-zoom-strong linear both; animation-timeline: scroll(root); transform-origin: 50% 30%; }
+  }
+}
+@keyframes fx-hero-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
+@keyframes fx-hero-zoom-strong { from { transform: scale(1); } to { transform: scale(1.14); } }
+
+/* Step 4 · showcase hero — vignette + deeper scrim over the full-bleed banner (example H). */
+body[data-showcase="on"] .sf-hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 0%, transparent 35%, color-mix(in srgb, var(--color-ink) 60%, transparent));
+}
+
+/* Reduced motion: reveal states resolve instantly, ambient stays (it is not motion), hover
+   feedback keeps colour but drops the transform. */
+@media (prefers-reduced-motion: reduce) {
+  .fx-fade, .fx-fade-up, .fx-slide-in { opacity: 1 !important; transform: none !important; transition: none !important; }
+  body[data-card-feedback] :is(.news-grid > *, .product-grid > *):hover { transform: none; }
+}
+
+/* News article modal frame: cardCls primitive supplies border/surface/radius; the modal wants a
+   flush p-0 shell with its own sticky header, so padding is dropped here (unlayered = wins over
+   the p-4 utility without !important games). */
+.news-dialog { padding: 0; }

@@ -13,6 +13,7 @@ import { saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
 import { publishThemeVars, sanitizeStorefrontThemeId } from "@/lib/storefront-themes";
+import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
 function revalidateSite(): void {
@@ -251,4 +252,93 @@ export async function resetStorefrontFxAction(): Promise<void> {
   for (const [key] of publishThemeVars("classic")) setSetting(key, "");
   revalidateSite();
   await actionRedirect("/admin/settings#fx");
+}
+
+/** Storefront Appearance Customizer — the guided wizard's single publish action. One form posts
+ * every draft value; each field is validated here against its allowed set (garbage falls back to
+ * defaults, never throws). Effects ride the SAME fx_* keys as the playground (one storage, two
+ * entry points); structure rides the layout_* keys rendered by app/layout.tsx <body> attributes. */
+export async function saveStorefrontWizardAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  // Step 4 — effects (identical validation path as saveStorefrontFxAction).
+  const raw: Record<string, string | undefined> = {};
+  for (const f of FX_FIELDS) raw[f.key] = formData.get(f.key)?.toString();
+  const effects = sanitizeFx(raw);
+  const effectValues = effects as unknown as Record<string, string | number>;
+  for (const f of FX_FIELDS) setSetting(f.key, String(effectValues[f.effect]));
+  setSetting(FX_MOTION_OFF_KEY, formData.get(FX_MOTION_OFF_KEY) === "on" ? "on" : "");
+  setSetting("fx_showcase_hero", formData.get("fx_showcase_hero") === "on" ? "on" : "");
+
+  // Step 1 — theme id through the same validated bridge as the gallery publish. Explicit classic
+  // ("") CLEARS previous overrides so switching back to the default actually returns to defaults;
+  // garbage (non-null but invalid) is ignored entirely, matching the playground action's rule.
+  const themeRaw = formData.get("storefront_theme");
+  if (themeRaw !== null) {
+    const themeId = sanitizeStorefrontThemeId(themeRaw);
+    if (themeId) {
+      setSetting("storefront_theme", themeId);
+      for (const [key, value] of publishThemeVars(themeId)) setSetting(key, value);
+    } else if (String(themeRaw).trim() === "") {
+      setSetting("storefront_theme", "");
+      for (const [key] of publishThemeVars("classic")) setSetting(key, "");
+    }
+  }
+
+  // Step 3 — custom palette writes the four override keys app/layout.tsx renders inline; preset mode
+  // keeps whatever the selected theme published above (or the shipped defaults when classic).
+  const colorsMode = formData.get("colors_mode") === "custom" ? "custom" : "preset";
+  const palette = sanitizePalette({
+    ink: formData.get("custom_ink"), panel: formData.get("custom_panel"),
+    edge: formData.get("custom_edge"), volt: formData.get("custom_volt"),
+  });
+  if (colorsMode === "custom") {
+    setSetting("theme_ink", palette.ink);
+    setSetting("theme_panel", palette.panel);
+    setSetting("theme_edge", palette.edge);
+    setSetting("theme_volt", palette.volt);
+  }
+
+  // Step 5 — structure keys, each validated against the allowed value sets.
+  const layout = sanitizeLayout({
+    header: formData.get(LAYOUT_KEYS.header),
+    grid: formData.get(LAYOUT_KEYS.grid),
+    mobileCols: formData.get(LAYOUT_KEYS.mobileCols),
+    container: formData.get(LAYOUT_KEYS.container),
+    radius: formData.get(LAYOUT_KEYS.radius),
+  });
+  setSetting(LAYOUT_KEYS.header, layout.header);
+  setSetting(LAYOUT_KEYS.grid, String(layout.grid));
+  setSetting(LAYOUT_KEYS.mobileCols, String(layout.mobileCols));
+  setSetting(LAYOUT_KEYS.container, layout.container);
+  setSetting(LAYOUT_KEYS.radius, layout.radius);
+
+  // Step 2 — logo width slider (clamped again here; the UI clamps too).
+  const logoWidth = Math.min(480, Math.max(64, Number(formData.get("brand_logo_width")) || 160));
+  setSetting("brand_logo_width", String(logoWidth));
+
+  // The one clean JSON snapshot — baseline for the wizard's next load + draft-restore banner.
+  const config = sanitizeWizardConfig({ themeId: getSetting("storefront_theme"), assets: { logoWidth }, colors: { mode: colorsMode, custom: palette }, layout });
+  config.effects = { ...effects, motionOff: formData.get(FX_MOTION_OFF_KEY) === "on" }; // sanitized above via FX_FIELDS; sanitizeWizardConfig intentionally ignores incoming effects
+  setSetting(WIZARD_CONFIG_KEY, JSON.stringify(config));
+  revalidateSite();
+  await actionRedirect("/admin/settings#wizard");
+}
+
+/** Clear every wizard-written key so the storefront returns to the shipped baseline. */
+export async function resetStorefrontWizardAction(): Promise<void> {
+  await requirePerm("settings");
+  for (const f of FX_FIELDS) setSetting(f.key, "");
+  setSetting(FX_MOTION_OFF_KEY, "");
+  setSetting("fx_showcase_hero", "");
+  setSetting("storefront_theme", "");
+  for (const [key] of publishThemeVars("classic")) setSetting(key, "");
+  setSetting(LAYOUT_KEYS.header, "");
+  setSetting(LAYOUT_KEYS.grid, "");
+  setSetting(LAYOUT_KEYS.mobileCols, "");
+  setSetting(LAYOUT_KEYS.container, "");
+  setSetting(LAYOUT_KEYS.radius, "");
+  setSetting("brand_logo_width", "");
+  setSetting(WIZARD_CONFIG_KEY, "");
+  revalidateSite();
+  await actionRedirect("/admin/settings#wizard");
 }

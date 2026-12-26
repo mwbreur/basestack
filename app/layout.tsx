@@ -7,6 +7,9 @@ import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
 import ChunkRecovery from "@/components/ChunkRecovery";
 import { THEME_PRESETS, THEME_PRESET_KEY, PRESET_VARS } from "@/lib/theme-presets";
+import { resolveStorefrontFx, applyMotionPolicy } from "@/lib/storefront-playground";
+import { sanitizeLayout, layoutVars, LAYOUT_KEYS } from "@/lib/storefront-wizard";
+import { FxReveal } from "@/components/FxReveal";
 
 // Issue #24 (§6): compact color map embedded in the pre-hydration boot script below.
 const BOOT_PRESETS = Object.fromEntries(
@@ -44,12 +47,33 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     return [cssVar, getSetting(key) || ""] as const;
   }).filter(([, val]) => val);
   const themeStyle = overrides.length ? (Object.fromEntries(overrides) as React.CSSProperties) : undefined;
+  // Storefront appearance (Admin ▸ Settings): effects ride the fx_* settings keys, structure rides
+  // the layout_* keys. Both resolve per request and land on <body> as data attributes + CSS vars —
+  // globals.css turns them into the actual treatments. Owner no-motion flag wins over everything.
+  const fx = resolveStorefrontFx((k) => getSetting(k) || undefined);
+  const effects = applyMotionPolicy(fx.config, fx.motionOff);
+  const layout = sanitizeLayout({
+    header: getSetting(LAYOUT_KEYS.header),
+    grid: getSetting(LAYOUT_KEYS.grid),
+    mobileCols: getSetting(LAYOUT_KEYS.mobileCols),
+    container: getSetting(LAYOUT_KEYS.container),
+    radius: getSetting(LAYOUT_KEYS.radius),
+  });
   return (
     <html lang={lang}>
-      <body className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`} style={themeStyle}>
+      <body
+        className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`}
+        data-header={layout.header}
+        data-grid={String(layout.grid)}
+        data-fx-reveal={effects.reveal}
+        data-fx-ambient={effects.ambient}
+        data-card-feedback={effects.cardFeedback}
+        data-showcase={effects.showcaseHero ? "on" : "off"}
+        style={{ ...themeStyle, ...(layoutVars(layout) as React.CSSProperties) }}>
         {/* Issue #24 (§6): replay the stored accent preset synchronously pre-hydration (first child of
             <body>) so a saved choice never flashes the default palette. Mirrors CookieNotice's consent-read pattern. */}
         <script dangerouslySetInnerHTML={{ __html: PRESET_BOOT }} />
+        <FxReveal reveal={effects.reveal} />
         <ChunkRecovery />
         {children}
       </body>

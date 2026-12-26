@@ -8,6 +8,7 @@ import { getPublicLang, t } from "@/lib/public-i18n";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
+import { NewsCard } from "@/components/NewsCard";
 import { presentation } from "@/lib/presentation";
 
 export const dynamic = "force-dynamic"; // featured inventory must reflect admin edits immediately
@@ -38,11 +39,12 @@ export default async function Home() {
   return (
     <>
       {/* Hero - full-bleed banner scales proportionally with the viewport; CTAs scale with it */}
-      <section className="relative w-full overflow-hidden bg-ink">
+      {/* "sf-hero"/"sf-hero-media" are the storefront-fx hooks (parallax + showcase hero). */}
+      <section className="sf-hero relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
           /* Issue #24 §5: full-bleed hero — 100vw by definition; priority keeps the pre-conversion
              eager load (LCP image) while next/image owns the loading/decoding attributes. */
-          <Image src={heroUrl} alt={t(lang, "home.heroAlt")} sizes="100vw" priority className="block w-full h-auto" />
+          <Image src={heroUrl} alt={t(lang, "home.heroAlt")} sizes="100vw" priority className="sf-hero-media block w-full h-auto" />
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
@@ -72,7 +74,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 pb-16">
+      {/* "shell" is the wizard's container-width hook (layout_container → --site-container). */}
+      <div className="shell mx-auto max-w-6xl px-4 pb-16">
       {/* Featured inventory */}
       <section className="mt-8 md:mt-14">
         <div className="flex items-end justify-between mb-4">
@@ -91,19 +94,14 @@ export default async function Home() {
       {nieuws.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.newsTitle")}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* "news-grid" is the wizard's column-count hook (layout_grid / layout_mobile_cols). */}
+          <div className="news-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {nieuws.map((p) => (
-              <article key={p.id} className="rounded-xl border border-edge bg-panel overflow-hidden">
-                {p.image_path && (
-                  /* Issue #24 §5: sizes mirrors the card grid breakpoints (sm:2-col, lg:3-col) */
-                  <Image src={mediaUrl(p.image_path)!} alt={resolveLocalized(p.title, "nieuws", p.id, "title", lang)} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="w-full h-40 object-cover" />
-                )}
-                <div className="p-4">
-                  <div className="text-xs text-body/70 mb-1">{new Date(p.created_at * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "nl-NL", { day: "numeric", month: "long", year: "numeric" })}</div>
-                  <h3 className="font-display font-semibold text-white">{resolveLocalized(p.title, "nieuws", p.id, "title", lang)}</h3>
-                  {p.body && <p className="mt-1 text-sm text-body line-clamp-3">{resolveLocalized(p.body, "nieuws", p.id, "body", lang)}</p>}
-                </div>
-              </article>
+              <NewsCard key={p.id} lang={lang}
+                imageSrc={p.image_path ? mediaUrl(p.image_path) : null}
+                title={resolveLocalized(p.title, "nieuws", p.id, "title", lang)}
+                dateLabel={new Date(p.created_at * 1000).toLocaleDateString(lang === "en" ? "en-GB" : "nl-NL", { day: "numeric", month: "long", year: "numeric" })}
+                body={p.body ? resolveLocalized(p.body, "nieuws", p.id, "body", lang) : null} />
             ))}
           </div>
         </section>

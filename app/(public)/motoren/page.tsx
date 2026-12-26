@@ -52,7 +52,8 @@ export default async function MotorenPage({ searchParams }: { searchParams: Prom
         <p className="text-center text-body border border-edge rounded-xl py-16">{t(lang, "bikes.empty")}{" "}
         <Link href="/inkoop" className="text-volt hover:underline">{t(lang, "bikes.sellIn")}</Link>.</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        // "product-grid" is the wizard's column-count hook (layout_grid / layout_mobile_cols).
+        <div className="product-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {bikes.map((b) => (
             <BikeCard key={b.id} bike={b} thumb={b._thumb ? mediaUrl(thumbUrl(b._thumb)) : null} />
           ))}

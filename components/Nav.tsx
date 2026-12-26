@@ -42,7 +42,7 @@ export function MobileTabBar({ lang, disabledModules }: { lang: PublicLang; disa
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass, disabledModules }: {
+export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass, disabledModules, logoWidth }: {
   phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string;
   /** Issue #36: server-resolved class set for the header (style + stickiness + contrast guard). */
   headerClass?: string;
@@ -51,6 +51,8 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
   scrollSolidClass?: string;
   /** Issue #24 §5: admin-disabled modules whose chrome entries are hidden (routes keep working). */
   disabledModules?: readonly string[];
+  /** Wizard step 2: owner-set logo width in px (brand_logo_width); 0/undefined keeps the round avatar. */
+  logoWidth?: number;
 }) {
   const pathname = usePathname();
   // Issue #36: optional transparent → solid swap on scroll. State lives in React so a navigation
@@ -74,10 +76,13 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
   const headerClassName = scrolled && scrollSolidClass ? scrollSolidClass : headerClass ?? "sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge";
   return (
     <header className={headerClassName}>
-      <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
+      {/* "nav-shell"/"nav-phone" are storefront-wizard hooks: [data-header="centered"] stacks the
+          shell, [data-header="minimal"] hides the phone chip (see globals.css). */}
+      <div className="nav-shell mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
         <Link href="/" aria-label={`${siteName} — home`} className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoSrc ?? "/logo.jpeg"} alt="" className="h-11 w-11 rounded-full object-cover" />
+          <img src={logoSrc ?? "/logo.jpeg"} alt="" style={logoWidth ? { width: logoWidth, height: "auto" } : undefined}
+            className={`rounded-full object-cover ${logoWidth ? "" : "h-11 w-11"}`} />
         </Link>
         <nav className="hidden md:flex items-center gap-1">
           {visibleTabs(TABS.slice(1), disabledModules).map((tab) => (
@@ -87,7 +92,7 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
             </Link>
           ))}
           <a href={`tel:${phone.replace(/\s/g, "")}`}
-            className="ml-2 px-4 py-2 text-sm rounded-lg bg-volt/10 text-volt border border-volt/30 hover:bg-volt/20 transition-colors">
+            className="nav-phone ml-2 px-4 py-2 text-sm rounded-lg bg-volt/10 text-volt border border-volt/30 hover:bg-volt/20 transition-colors">
             {phone}
           </a>
         </nav>

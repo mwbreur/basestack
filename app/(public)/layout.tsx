@@ -31,7 +31,8 @@ export default async function PublicLayout({ children }: { children: React.React
           pushes content down instead of overlaying the sticky header or the fixed mobile tab bar. */}
       <AnnouncementStrip lang={lang} />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} />
+      {/* Wizard step 2: owner logo width (0/empty = round avatar default). */}
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} logoWidth={Number(getSetting("brand_logo_width")) || 0} />
       <main className="min-h-screen pb-safe">{children}</main>
       <Footer lang={lang} disabledModules={disabledModules} />
       <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}

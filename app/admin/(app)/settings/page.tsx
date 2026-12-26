@@ -26,10 +26,14 @@ import {
   saveModulesAction,
   saveStorefrontFxAction,
   resetStorefrontFxAction,
+  saveStorefrontWizardAction,
+  resetStorefrontWizardAction,
 } from "./actions";
 import { StorefrontPlayground } from "@/components/StorefrontPlayground";
+import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
+import { WIZARD_CONFIG_KEY, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
 
@@ -76,6 +80,15 @@ export default async function WebsiteSettingsPage() {
   const currencySetting = currencyCode();
   // Issue #91: resolved published fx state — experimenting never writes, only the publish form does
   const fx = resolveStorefrontFx(getSetting);
+  // Storefront Appearance Customizer: stored JSON snapshot is the wizard baseline; garbage falls back to defaults.
+  let wizardInitial = wizardDefaults();
+  try {
+    const raw = getSetting(WIZARD_CONFIG_KEY);
+    if (raw) wizardInitial = sanitizeWizardConfig(JSON.parse(raw));
+  } catch { /* corrupt draft — start from defaults, never break the page */ }
+  const storedThemeId = getSetting("storefront_theme");
+  if (storedThemeId) wizardInitial.themeId = storedThemeId; // theme choice also lives on its own key (playground writes it)
+  wizardInitial.effects = { ...fx.config, motionOff: fx.motionOff }; // playground-published effects are the wizard's starting point
 
   return (
     <div className="space-y-6">
@@ -410,8 +423,22 @@ export default async function WebsiteSettingsPage() {
           </div>
         </form>
       </Card>
-      {/* ── issue #91: storefront appearance playground (live preview, publish/reset) ── */}
-      <Card title="Storefront appearance" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
+      {/* ── Storefront Appearance Customizer: guided 5-step flow (theme → assets → colors → motion → layout)
+          with live preview, undo/redo, draft autosave and one publish form ── */}
+      <div id="wizard" className="scroll-mt-24">
+        <Card title="Storefront appearance — customizer" hint="Begeleide 5-staps wizard: thema → brand → kleuren → beweging → lay-out. Publiceren is één bewuste actie.">
+          <StorefrontWizard
+            initial={wizardInitial}
+            lang={lang}
+            basePath={BASE_PATH}
+            onPublish={saveStorefrontWizardAction}
+            onReset={resetStorefrontWizardAction}
+          />
+        </Card>
+      </div>
+      {/* ── issue #91: storefront appearance playground (live preview, publish/reset). Now the advanced
+          sandbox under the wizard — data-persist keeps it open across saves per the owner's request. ── */}
+      <Card collapsible title="Storefront appearance — playground (geavanceerd)" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
         <div id="fx" className="space-y-3">
           <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
           <StorefrontPlayground
