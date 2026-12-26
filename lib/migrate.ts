@@ -122,6 +122,16 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "parts_catalog", "buy_vat_incl", "INTEGER NOT NULL DEFAULT 0");
     },
   },
+  {
+    name: "motorcycle-options",
+    up: (db) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS bike_options (
+        bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+        option_key TEXT NOT NULL,
+        PRIMARY KEY (bike_id, option_key)
+      )`);
+    },
+  },
 ];
 
 /**

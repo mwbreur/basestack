@@ -1,3 +1,4 @@
+import { BikeOptions } from "../BikeOptions";
 import type { Metadata } from "next";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { activeCategories, allCategoryFields, getAdminLang } from "@/lib/db";
@@ -61,6 +62,8 @@ export default async function NewBikePage() {
             <input name="kenteken" placeholder="bijv. 12-ABC-3" className={inputCls} /></label>
         </div>
         <p className="text-xs text-body/60">{t(lang, "bikes.framePlateNote")}</p>
+
+        <BikeOptions lang={lang} initial={[]} />
 
         <label className="text-sm block"><span className="text-body">{t(lang, "bikes.descriptionLabel")}</span>
           <textarea name="description" rows={4} placeholder={t(lang, "bikes.descriptionPlaceholder")} className={inputCls + " resize-y"} /></label>

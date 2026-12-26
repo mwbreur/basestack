@@ -183,7 +183,17 @@ export const setBikePurchasePrice = (bikeId: number, cents: number | null): void
 export const setBikeStatus = (id: number, status: BikeRow["status"]) =>
   db.prepare("UPDATE bikes SET status = ? WHERE id = ?").run(status, id);
 
+export const getBikeOptions = (id:number) =>
+  (db.prepare("SELECT option_key FROM bike_options WHERE bike_id=? ORDER BY option_key").all(id) as {option_key:string}[]).map(row=>row.option_key);
+
+export const setBikeOptions = (id:number, keys:Set<string>) => {
+  db.prepare("DELETE FROM bike_options WHERE bike_id=?").run(id);
+  const add = db.prepare("INSERT INTO bike_options (bike_id,option_key) VALUES (?,?)");
+  for (const key of keys) add.run(id,key);
+};
+
 export const deleteBike = (id: number) => {
+  db.prepare("DELETE FROM bike_options WHERE bike_id=?").run(id);
   db.prepare("DELETE FROM bike_purchase_prices WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bike_photos WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bikes WHERE id = ?").run(id);
