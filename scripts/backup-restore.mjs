@@ -23,9 +23,11 @@
  *     Lists snapshots newest-first with sizes. Exit 1 when none exist.
  *
  * The owner-runbook line for upgrades is: snapshot → deploy → (app boots, migrations
- * apply) → if anything looks wrong: restore. See INSTALL.md "Upgrading a live install".
+ * apply) → if anything looks wrong: stop app → restore. See INSTALL.md "Upgrading a live install".
+ * Restore MUST run while the app is stopped so no open SQLite connection can keep
+ * writing to the previous database inode or replay a stale WAL.
  */
-import { copyFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { copyFileSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 
@@ -42,7 +44,7 @@ function findSnapshots(dbPath) {
     .filter((f) => SNAPSHOT_RE.test(f))
     .map((f) => path.join(dir, f))
     .sort()
-    .reverse(); // newest first (timestamp-sorted names)
+    .reverse();
 }
 
 function openReadOnly(pathLabel, file) {
@@ -67,10 +69,6 @@ function rowCount(db, table) {
 /** integrity_check plus the tables every install must have. */
 function verify(file, label) {
   const db = openReadOnly(label, file);
-  // NOTE: verify() returns the OPEN connection — callers close it themselves. An earlier
-  // version closed here in a finally block, which made every rowCount(handle) call after
-  // verify() read from a closed connection (-1): restore aborted with "zero users" and
-  // snapshot compared -1 === -1. Keep the caller-closes contract; do not close here.
   const ok = db.pragma("integrity_check", { simple: true });
   if (String(ok) !== "ok") fail(`${label}: integrity_check returned ${JSON.stringify(ok)}`);
   const hasUsers = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get();
@@ -116,31 +114,33 @@ function main() {
   if (cmd === "restore") {
     const snaps = findSnapshots(resolved);
     if (snaps.length === 0) fail("no snapshot found next to " + resolved + " — run `npm run backup:snapshot` first");
-    const snap = snaps[0]; // name-sort puts the newest snapshot first
+    const snap = snaps[0];
     const tmp = snap + ".restoring-copy";
-    // Validate the snapshot into a staging copy BEFORE touching the live path:
-    // if anything about the snapshot is bad we abort with the original untouched.
     copyFileSync(snap, tmp);
-    const tDb = verify(tmp, " restored database");
+    const tDb = verify(tmp, "restored database");
     tDb.close();
-    // Only once the staged copy verifies do we swap it in over the live database.
-    copyFileSync(tmp, resolved);
-    // A stale -wal/-shm from the pre-swap generation would otherwise be replayed on
-    // top of the restored file; drop them so the restore is a clean single-file state.
+
+    // tmp and resolved are in the same directory/filesystem: rename replaces the
+    // destination atomically on POSIX. The application must be stopped before this
+    // command; otherwise an open SQLite connection may continue using the old inode.
+    renameSync(tmp, resolved);
+
+    // Remove sidecars from the stopped, pre-restore database generation. Do this
+    // only after the atomic swap, never while a live connection can still use them.
     for (const suffix of ["-wal", "-shm"]) {
       try { unlinkSync(resolved + suffix); } catch { /* not present */ }
     }
-    unlinkSync(tmp);
-    // Re-open the swapped-in database and verify it reads as a healthy BaseStack store.
+
     const finalDb = verify(resolved, "restored DB");
     const restored = rowCount(finalDb, "users") > 0;
     finalDb.close();
     if (!restored) {
-      // The swapped-in copy does not look like a working database — put the snapshot back.
-      copyFileSync(snap, resolved);
-      fail("restored database reads zero users — aborted, snapshot kept");
+      // Preserve the original snapshot and restore it atomically if post-swap checks fail.
+      const rollback = snap + ".rollback-copy";
+      copyFileSync(snap, rollback);
+      renameSync(rollback, resolved);
+      fail("restored database reads zero users — rolled back, snapshot kept");
     }
-    // The snapshot is deleted only after the database that reopened from it verifies.
     unlinkSync(snap);
     console.log("restore complete: snapshot deleted, restored DB verified (was", path.basename(snap) + ")");
     process.exit(0);
