@@ -33,6 +33,12 @@ const actionField = "$ACTION_ID_" + m[1];
 const before = readState();
 if (!before) { console.error(`FAIL: user '${USER}' not found — run npm run seed first`); process.exit(1); }
 
+// Baseline independence (lesson 2026-12-26): other suite scripts POST failed logins against the
+// shared live DB, so a polluted baseline (failed=1) made delta≠N even when per-strike counting was
+// correct — red twice inside run-regressions before this reset existed. Zero the counters first;
+// step 4 still restores the pre-test state, so the script stays trace-less either way.
+db.prepare("UPDATE users SET failed = 0, locked_until = 0 WHERE username = ?").run(USER);
+
 // 2. Submit N wrong-password logins exactly like a no-JS browser form POST.
 for (let i = 1; i <= N; i++) {
   const fd = new FormData();
