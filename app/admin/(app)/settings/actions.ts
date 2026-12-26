@@ -12,6 +12,7 @@ import { safeAnnouncementHref } from "@/lib/announcement";
 import { saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
+import { publishThemeVars, sanitizeStorefrontThemeId } from "@/lib/storefront-themes";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
 function revalidateSite(): void {
@@ -218,6 +219,21 @@ export async function saveStorefrontFxAction(formData: FormData): Promise<void> 
   setSetting(FX_MOTION_OFF_KEY, formData.get(FX_MOTION_OFF_KEY) === "on" ? "on" : "");
   // Special case outside FX_FIELDS: example H (bold showcase hero) is its own opt-in flag.
   setSetting("fx_showcase_hero", formData.get("fx_showcase_hero") === "on" ? "on" : "");
+  // Issue #98 — theme gallery publish. The gallery posts a hidden storefront_theme=<id> through this
+  // same form; only validated ids are stored, unknown/garbage values are ignored entirely (the rest
+  // of the fx settings above still persist normally). DELIBERATE BRIDGE until PR #93's full
+  // storefront-theme system merges: app/layout.tsx renders exactly theme_volt/theme_ink/theme_panel/
+  // theme_edge as inline <body> vars, so a non-classic publish ALSO writes those four keys from the
+  // selected palette; classic publishes "" for all four so the globals.css defaults return. Do not
+  // "fix" this by touching layout.tsx — PR #93 replaces it with full-token persistence.
+  const themeRaw = formData.get("storefront_theme");
+  if (themeRaw !== null) {
+    const id = sanitizeStorefrontThemeId(themeRaw);
+    if (id) {
+      setSetting("storefront_theme", id);
+      for (const [key, value] of publishThemeVars(id)) setSetting(key, value);
+    }
+  }
   revalidateSite();
   await actionRedirect("/admin/settings#fx");
 }
@@ -228,6 +244,11 @@ export async function resetStorefrontFxAction(): Promise<void> {
   for (const f of FX_FIELDS) setSetting(f.key, ""); // empty revision = applies the default
   setSetting(FX_MOTION_OFF_KEY, "");
   setSetting("fx_showcase_hero", "");
+  // Issue #98: reset also clears the theme choice and its four layout-rendered bridge keys, so the
+  // storefront returns fully to the shipped baseline (classic = defaults). Same bridge caveat as in
+  // saveStorefrontFxAction — PR #93 will supersede this with proper full-theme persistence.
+  setSetting("storefront_theme", "");
+  for (const [key] of publishThemeVars("classic")) setSetting(key, "");
   revalidateSite();
   await actionRedirect("/admin/settings#fx");
 }

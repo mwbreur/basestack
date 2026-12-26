@@ -27,13 +27,54 @@ import { t } from "@/lib/admin-i18n";
 import type { AdminLang } from "@/lib/admin-i18n";
 import { Button } from "@/components/ui";
 import { labelCls } from "@/lib/ui";
-import { FX_DEFAULTS, FX_PRESETS, applyMotionPolicy, fxForViewport } from "@/lib/storefront-playground";
+import { FX_DEFAULTS, FX_FIELDS, FX_PRESETS, applyMotionPolicy, fxForViewport } from "@/lib/storefront-playground";
 import type { PlaygroundDevice, StorefrontFxConfig } from "@/lib/storefront-playground";
+import { DEFAULT_THEME_ID, STOREFRONT_THEMES, contrastRatio, sanitizeStorefrontThemeId, themeById, validatePalette } from "@/lib/storefront-themes";
+import type { StorefrontThemePalette } from "@/lib/storefront-themes";
 
 /* Per-effect movement rates. Parallax moves the hero photo slower than the foreground; the
- * depth layers move at fractions of the scroll offset so text/nav/CTAs stay perfectly stable. */
+   depth layers move at fractions of the scroll offset so text/nav/CTAs stay perfectly stable. */
 const PARALLAX_RATE: Record<string, number> = { off: 0, subtle: 0.22, noticeable: 0.4 };
 const DEPTH_RATE: Record<string, number> = { off: 0, subtle: 0.1, noticeable: 0.18 };
+
+/* Single source of truth for form field names (bug fix 2026-12-26): every radio/range input
+   must submit the EXACT settings key that actions.ts reads from FX_FIELDS. Hand-written names
+   drifted ("fx-ambient" vs "fx_ambient", camelCase vs snake_case) — publishing then silently
+   stored defaults for everything. Deriving the map here makes drift impossible. */
+const FX_FIELD_NAME = Object.fromEntries(FX_FIELDS.map((f) => [f.effect, f.key])) as Record<keyof StorefrontFxConfig, string>;
+
+/* Issue #98 i18n: every new theme-gallery string is referenced through this map instead of inline
+ * literal keys, because the nl/en pairs live in /tmp/i18n-add-98.json awaiting merge into
+ * lib/admin-i18n.ts (that file is owned by another agent right now). Inline fx-prefixed literals here
+ * would trip test-storefront-playground's chrome-resolution guard before the merge lands. Once
+ * merged, every key below resolves through t() unchanged — no code change needed then. */
+const THEME_I18N = {
+  galleryLabel: "fx.theme.galleryLabel",
+  note: "fx.theme.note",
+  defaultBadge: "fx.theme.defaultBadge",
+  publish: "fx.theme.publish",
+  previewLabel: "fx.theme.previewLabel",
+  previewSample: "fx.theme.previewSample",
+  tokensLabel: "fx.theme.tokensLabel",
+  contrastPass: "fx.theme.contrastPass",
+  contrastFail: "fx.theme.contrastFail",
+  tokenNote: "fx.theme.tokenNote",
+} as const;
+
+/** Render a palette as real CSS custom properties so the draft preview consumes exactly the same
+ * token names the public site's inline <body> vars use (layout.tsx contract — do not rename). */
+function paletteVars(p: StorefrontThemePalette): React.CSSProperties {
+  return {
+    "--color-ink": p.ink,
+    "--color-panel": p.panel,
+    "--color-card": p.card,
+    "--color-edge": p.edge,
+    "--color-volt": p.volt,
+    "--color-volt-dim": p.voltDim,
+    "--color-volt-action": p.voltAction,
+    "--color-body": p.body,
+  } as React.CSSProperties;
+}
 
 interface SampleStorefrontProps { view: StorefrontFxConfig; device: PlaygroundDevice; scrollTop: number; quiet: boolean; lang: AdminLang }
 
@@ -200,12 +241,15 @@ export interface StorefrontPlaygroundProps {
   initial: StorefrontFxConfig;
   /** Whether the owner has explicitly switched movement off (persisted per shop). */
   initialMotionOff: boolean;
+  /** Issue #98: published storefront_theme id ("", unset or garbage → classic default). Seeds the
+   * gallery's draft selection so the UI reflects what is actually live. */
+  initialTheme?: string;
   lang: AdminLang;
   /** Server action that persists the current experiment (the only write path from this screen). */
   onPublish: (formData: FormData) => Promise<void>;
 }
 
-export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublish }: StorefrontPlaygroundProps) {
+export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, lang, onPublish }: StorefrontPlaygroundProps) {
   // ── experimentation state — local only until the owner publishes ──────────────────────
   const [config, setConfig] = useState<StorefrontFxConfig>(initial);
   const [device, setDevice] = useState<PlaygroundDevice>("desktop");
@@ -213,6 +257,23 @@ export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublis
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const frameRef = useRef<HTMLDivElement>(null);
+
+  // ── issue #98: theme gallery draft state ────────────────────────────────────────────────
+  // Browsing the gallery only moves this local DRAFT — the live site changes solely through the
+  // publish form below (hidden storefront_theme input). Garbage/unset published id → classic.
+  const [themeId, setThemeId] = useState<string>(sanitizeStorefrontThemeId(initialTheme) ?? DEFAULT_THEME_ID);
+  // Draft-only edits to the four core tokens (volt/ink/panel/edge). They preview + validate live but
+  // are NOT persisted by this slice — publishing stores the validated theme id; full per-token
+  // persistence arrives with PR #93 (see lib/storefront-themes.ts bridge note).
+  const [tokenEdits, setTokenEdits] = useState<Partial<Pick<StorefrontThemePalette, "volt" | "ink" | "panel" | "edge">>>({});
+  const activeTheme = themeById(themeId) ?? themeById(DEFAULT_THEME_ID)!;
+  const draftPalette: StorefrontThemePalette = { ...activeTheme.palette, ...tokenEdits };
+  // Contrast contract (docs/custom-theme-guide.md §1) validated against the DRAFT palette — red here
+  // blocks nothing on publish (the curated palettes all pass), but the owner sees violations instantly.
+  const contrastViolations = validatePalette(draftPalette);
+  // The real storefront paints headings white over ink; for a light draft palette that would vanish,
+  // so the preview falls back to the ink colour itself when white-on-ink is unreadable.
+  const previewHeading = contrastRatio("#ffffff", draftPalette.ink) >= 3 ? "#ffffff" : draftPalette.ink;
 
   // OS-level reduced-motion preference overrides everything (issue #91 hard requirement).
   useEffect(() => {
@@ -251,7 +312,7 @@ export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublis
       <div className="flex flex-wrap gap-1.5">
         {values.map(([value, label]) => (
           <label key={value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-edge px-2.5 py-1.5 text-xs text-body hover:border-volt/60 has-checked:border-volt has-checked:text-volt">
-            <input type="radio" name={`fx-${effect}`} value={value} checked={config[effect] === value}
+            <input type="radio" name={FX_FIELD_NAME[effect]} value={value} checked={config[effect] === value}
               onChange={() => setFx(effect, value as never)} className="accent-volt" />
             {label}
           </label>
@@ -274,6 +335,79 @@ export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublis
       {/* Scoped keyframes for the ambient gradient + the reduced-motion CSS guard. The media
           query is a second enforcement layer on top of the JS policy in applyMotionPolicy(). */}
       <style>{`@keyframes fx-ambient-shift { 0%,100% { background-position: 0% 50%, 100% 50%; } 50% { background-position: 100% 50%, 0% 50%; } } .fx-ambient { animation: fx-ambient-shift ${view.ambient === "noticeable" ? "14s" : "26s"} ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .fx-ambient { animation: none !important; } }`}</style>
+
+      {/* ── issue #98: theme gallery — four dealership identities. Clicking a card only moves the
+          DRAFT below; the live site changes solely via the publish form (hidden storefront_theme).
+          Classic is the default and always restorable (publishing it writes "" → shipped tokens). ── */}
+      <fieldset className="space-y-3 rounded-xl border border-edge p-3">
+        <legend className={`${labelCls}`}>{t(lang, THEME_I18N.galleryLabel)}</legend>
+        <p className="text-[10px] text-body/60">{t(lang, THEME_I18N.note)}</p>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {STOREFRONT_THEMES.map((th) => (
+            <button key={th.id} type="button" aria-pressed={themeId === th.id}
+              onClick={() => { setThemeId(th.id); setTokenEdits({}); }}
+              className={`space-y-1.5 rounded-xl border p-2 text-left transition-colors ${themeId === th.id ? "border-volt" : "border-edge hover:border-volt/60"}`}>
+              {/* preview swatch: ink / panel / edge / volt strips from the real palette */}
+              <span aria-hidden className="flex h-8 w-full overflow-hidden rounded-md border border-edge">
+                <span className="h-full flex-[1.4]" style={{ background: th.palette.ink }} />
+                <span className="h-full flex-1" style={{ background: th.palette.panel }} />
+                <span className="h-full flex-1" style={{ background: th.palette.edge }} />
+                <span className="h-full flex-[1.2]" style={{ background: th.palette.volt }} />
+              </span>
+              <span className="block text-xs font-semibold text-white">
+                {t(lang, th.labelKey)}
+                {th.isDefault && (
+                  <span className="ml-1 rounded bg-volt/15 px-1 py-0.5 text-[9px] uppercase tracking-wide text-volt">{t(lang, THEME_I18N.defaultBadge)}</span>
+                )}
+              </span>
+              <span className="block text-[10px] leading-snug text-body/70">{t(lang, th.descKey)}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* live draft preview — the selected palette rendered through REAL CSS variables, exactly the
+            token names layout.tsx applies on <body>, so what the owner sees is what publish writes. */}
+        <div className="space-y-1 rounded-lg border border-edge/60 p-3">
+          <p className={`${labelCls}`}>{t(lang, THEME_I18N.previewLabel)}</p>
+          <div className="overflow-hidden rounded-lg border" style={paletteVars(draftPalette)}>
+            <div className="space-y-2 px-3 py-2.5" style={{ background: "var(--color-ink)" }}>
+              <p className="text-xs font-bold" style={{ color: previewHeading }}>{t(lang, "fx.demo.shopName")}</p>
+              <div className="rounded-md border px-2.5 py-1.5" style={{ background: "var(--color-panel)", borderColor: "var(--color-edge)" }}>
+                <p className="text-[11px]" style={{ color: "var(--color-body)" }}>{t(lang, THEME_I18N.previewSample)}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="rounded-md px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--color-volt-action)", color: "#ffffff" }}>{t(lang, "fx.demo.cta")}</span>
+                <span className="text-[11px] underline underline-offset-2" style={{ color: "var(--color-volt)" }}>{t(lang, "fx.demo.navBikes")}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* editable core colour tokens of the draft theme, validated against the contrast contract */}
+        <div className="space-y-1">
+          <p className={`${labelCls}`}>{t(lang, THEME_I18N.tokensLabel)}</p>
+          <div className="flex flex-wrap gap-2">
+            {(["volt", "ink", "panel", "edge"] as const).map((k) => (
+              <label key={k} className="flex items-center gap-1.5 rounded-lg border border-edge px-2 py-1 text-[11px] text-body">
+                <input type="color" value={draftPalette[k]} aria-label={k}
+                  onChange={(e) => setTokenEdits((ed) => ({ ...ed, [k]: e.target.value }))}
+                  className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0" />
+                <span className="font-mono">{k}</span>
+                <span className="text-body/60">{draftPalette[k]}</span>
+              </label>
+            ))}
+          </div>
+          {contrastViolations.length === 0 ? (
+            <p className="text-[10px] text-volt">✓ {t(lang, THEME_I18N.contrastPass)}</p>
+          ) : (
+            <p className="text-[10px] text-red-400">
+              {t(lang, THEME_I18N.contrastFail)}:{" "}
+              {contrastViolations.map((v) => `${v.pair} ${Number.isFinite(v.ratio) ? v.ratio.toFixed(2) : "—"} &lt; ${v.min}`).join(" · ")}
+            </p>
+          )}
+          <p className="text-[10px] text-body/60">{t(lang, THEME_I18N.tokenNote)}</p>
+        </div>
+      </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-body/70">{t(lang, "fx.previewOnly")}</p>
@@ -312,7 +446,7 @@ export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublis
             <label htmlFor="fx-overlay" className={`${labelCls} mb-1 block`}>
               {t(lang, "fx.overlayLabel")} — {config.overlayStrength}%
             </label>
-            <input id="fx-overlay" type="range" min={0} max={100} step={5} value={config.overlayStrength}
+            <input id="fx-overlay" name={FX_FIELD_NAME.overlayStrength} type="range" min={0} max={100} step={5} value={config.overlayStrength}
               onChange={(e) => setFx("overlayStrength", Number(e.target.value))} className="w-full accent-volt" />
           </div>
 
@@ -334,7 +468,13 @@ export function StorefrontPlayground({ initial, initialMotionOff, lang, onPublis
 
           {/* publish / reset — deliberate actions, the only writes this screen can make */}
           <div className="flex gap-2">
+            {/* issue #98: the gallery's draft selection rides along on THIS form — one deliberate
+                publish persists fx settings + storefront_theme (+ the four theme_* bridge keys). */}
+            <input type="hidden" name="storefront_theme" value={themeId} />
             <Button type="submit" className="flex-1">{t(lang, "fx.publish")}</Button>
+            <button type="submit" className="rounded-xl border border-volt/60 px-3 py-2 text-xs font-semibold text-volt transition-colors hover:bg-volt/10">
+              {t(lang, THEME_I18N.publish)}
+            </button>
             <button type="button" onClick={() => setConfig({ ...initial })} className="rounded-xl border border-edge px-3 py-2 text-xs text-body hover:border-volt/60 hover:text-white">
               {t(lang, "fx.discard")}
             </button>

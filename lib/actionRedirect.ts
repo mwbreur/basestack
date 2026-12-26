@@ -14,8 +14,19 @@ import { absPath } from "./absPath";
  * Without this split, JS-enabled browsers get a DOUBLE basePath
  * (/unsloth/x/unsloth/x/admin…) → 404 after every form submit, while no-JS stays fine.
  */
+/** Append ?saved=1 (before any #hash) so the admin shell's SaveToast can confirm the write. */
+function withSavedFlag(target: string): string {
+  const hashAt = target.indexOf("#");
+  const base = hashAt >= 0 ? target.slice(0, hashAt) : target;
+  const hash = hashAt >= 0 ? target.slice(hashAt) : "";
+  return `${base}${base.includes("?") ? "&" : "?"}saved=1${hash}`;
+}
+
 export async function actionRedirect(target: string): Promise<never> {
   const h = await headers();
   const routerDispatched = h.get("next-router-state-tree") != null;
-  return redirect(routerDispatched ? target : absPath(target));
+  // Admin writes all land back inside the admin shell, which renders SaveToast on ?saved=1.
+  // Public-form redirects (contact/inkoop thank-you pages) stay untouched — customers get no flag.
+  const flagged = target.startsWith("/admin") && !target.includes("saved=") ? withSavedFlag(target) : target;
+  return redirect(routerDispatched ? flagged : absPath(flagged));
 }

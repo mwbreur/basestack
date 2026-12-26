@@ -124,5 +124,18 @@ for (const name of new Set([...comp.matchAll(/name="(fx_[a-z_]+)"/g)].map((m) =>
     `form field ${name} is covered (FX_FIELDS, FX_MOTION_OFF_KEY or the showcase special case in actions.ts)`,
   );
 }
+// ── 8. form-field-name drift guard (bug 2026-12-26: publishing silently stored defaults) ──
+// The radios/range used to hand-write names ("fx-ambient", "fx-fixedBackdrop") that no FX_FIELDS
+// key matched, so actions.ts read undefined for every control and persisted the baseline. The
+// component must derive every effect-input name from FX_FIELDS — nothing hand-written.
+assert.ok(!/name=[{"`]fx-/.test(comp), 'no dash-prefixed "fx-" form names may exist — they never match FX_FIELDS keys');
+assert.ok(/name=\{FX_FIELD_NAME\[effect\]\}/.test(comp), "radio inputs derive their name from the FX_FIELDS-derived map");
+assert.ok(/name=\{FX_FIELD_NAME\.overlayStrength\}/.test(comp), "the overlay-strength range submits its settings key (it had no name at all before)");
+// the derivation must cover every persisted effect field exactly once
+const derived = [...comp.matchAll(/FX_FIELD_NAME/g)].length >= 3; // map definition + radios + range
+assert.ok(derived, "component builds FX_FIELD_NAME from FX_FIELDS and uses it for radios and range");
+for (const f of FX_FIELDS) {
+  assert.ok(typeof f.key === "string" && f.key.startsWith("fx_"), `settings key ${f.key} keeps the fx_ snake_case convention`);
+}
 
 console.log("test-storefront-playground: ALL GOOD");

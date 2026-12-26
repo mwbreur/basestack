@@ -12,6 +12,7 @@ Because GitHub Pages and GitHub Wiki are unavailable on private repos on a free 
 | [Security & Abuse Controls](./security-and-abuse-controls.md) | Defense-in-depth auth, WebAuthn SQLite challenges, trusted proxy peer checks, circuit breakers |
 | [Deployment & Sub-path](./deployment-and-subpath.md) | Node LTS version, `BASE_PATH` sub-path mounts, `BASESTACK_TRUSTED_PROXY`, backups |
 | [Testing & CI](./testing-and-ci.md) | GitHub Actions workflow and all 8 live-server regression scripts |
+| [Custom Theme Guide](./custom-theme-guide.md) | Token contract, three theme layers (tokens / owner overrides / visitor presets), buttons · fields · layout · effects rules, contrast gates, AI generation workflow |
 
 ## Root Docs & GitHub Hubs
 

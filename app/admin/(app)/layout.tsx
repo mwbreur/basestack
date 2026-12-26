@@ -4,9 +4,12 @@ import { getUser, getAdminLang, getAdminDensity } from "@/lib/db";
 import { hasPerm, type Area } from "@/lib/permissions";
 import { t } from "@/lib/admin-i18n";
 import { setAdminLangAction, setAdminDensityAction } from "./shell-actions";
+import BrandLogo from "@/components/BrandLogo";
 import AdminLangSelect from "@/components/AdminLangSelect";
 import AdminDensitySelect from "@/components/AdminDensitySelect"; // Issue #24 §6: per-admin table density
 import AdminNavLink from "@/components/AdminNavLink"; // Issue #24 §2: active-state admin nav links
+import { SaveToast } from "@/components/SaveToast"; // owner request 2026-12-26: "saved" popup after every admin write
+import { PersistDisclosure } from "@/components/PersistDisclosure"; // owner request 2026-12-26: panels stay open after saves
 import { absPath } from "@/lib/absPath";
 import { logoutAction } from "@/app/admin/(auth)/login/actions";
 
@@ -16,7 +19,7 @@ import { logoutAction } from "@/app/admin/(auth)/login/actions";
 type NavItem = [string, string, Area | null];
 const NAV_GROUPS: { labelKey: string | null; items: NavItem[] }[] = [
   { labelKey: null, items: [["/admin", "nav.dashboard", null]] },
-  { labelKey: "navgroup.voorraad", items: [["/admin/bikes", "nav.bikes", "vehicles"], ["/admin/categories", "nav.categories", "vehicles"], ["/admin/inkoop", "nav.inkoop", "customers"]] },
+  { labelKey: "navgroup.voorraad", items: [["/admin/bikes", "nav.bikes", "vehicles"], ["/admin/categories", "nav.categories", "vehicles"], ["/admin/parts", "nav.parts", "inventory"], ["/admin/inkoop", "nav.inkoop", "customers"]] },
   { labelKey: "navgroup.klanten", items: [["/admin/crm", "nav.crm", "customers"], ["/admin/afspraken", "nav.appointments", "appointments"]] },
   { labelKey: "navgroup.workshop", items: [["/admin/service", "nav.service", "jobs"], ["/admin/templates", "nav.templates", "settings"], ["/admin/statuses", "nav.statuses", "settings"], ["/admin/job-fields", "nav.jobFields", "settings"]] },
   { labelKey: "navgroup.website", items: [["/admin/nieuws", "nav.nieuws", "settings"], ["/admin/blokken", "nav.blokken", "settings"], ["/admin/voorwaarden", "nav.voorwaarden", "settings"], ["/admin/uren", "nav.uren", "settings"], ["/admin/settings", "nav.settings", "settings"]] },
@@ -46,9 +49,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="h-screen flex overflow-hidden" data-density={liveDensity}>
+      <SaveToast label={t(liveLang, "shell.saved")} />
+      <PersistDisclosure />
       {/* Sidebar */}
       <aside className="hidden md:flex w-56 shrink-0 flex-col border-r border-edge bg-ink/95 p-4 gap-1">
-        <div className="font-display font-black text-lg mb-4 px-2">Moto<span className="text-volt">Schurink</span></div>
+        <BrandLogo className="font-display font-black text-lg mb-4 px-2" />
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1">{NAV_GROUPS.map((g) => {
           const items = g.items.filter(visible);
           if (!items.length) return null;
@@ -77,7 +82,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Mobile top bar */}
         <header className="md:hidden sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-ink/95 border-b border-edge">
-          <div className="font-display font-black">Moto<span className="text-volt">Schurink</span></div>
+          <BrandLogo className="font-display font-black" />
           <form action={logoutAction}>
             <button type="submit" className="text-sm text-red-300 px-3 py-1.5 rounded-lg border border-edge">{t(liveLang, "shell.logout")}</button>
           </form>

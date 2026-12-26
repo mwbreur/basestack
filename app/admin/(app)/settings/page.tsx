@@ -38,7 +38,9 @@ function Card({ title, hint, children, collapsible }: { title: string; hint?: st
   // Issue #24 §4 (progressive disclosure): non-essential groups collapse behind a
   // <details><summary> so required settings (contact, site identity) stay visible.
   if (collapsible) return (
-    <details className={cardCls}>
+    // data-persist: PersistDisclosure keeps this panel open across saves/reloads — the owner
+    // asked that saving never folds away the panel they are working in.
+    <details data-persist className={cardCls}>
       <summary className="cursor-pointer font-display font-semibold text-white hover:text-volt transition-colors select-none">{title}</summary>
       {hint && <p className="text-body text-xs mt-0.5">{hint}</p>}
       {children}
@@ -265,7 +267,8 @@ export default async function WebsiteSettingsPage() {
         <div className="grid sm:grid-cols-2 gap-4">
           <form action={saveBrandingAction} className="space-y-2">
             <label className={label}>Website naam</label>
-            <input name="site_name" defaultValue={site.name} className={input} />
+            <input name="site_name" defaultValue={site.name} placeholder="bijv. MotoSchurink of Lego" className={input} />
+            <p className="text-xs text-body/60">Deze naam verschijnt bovenin de admin-header, op de inlogpagina en in de browser-tab — vul hier de naam van wat je verkoopt in.</p>
             <Button>Naam opslaan</Button>
           </form>
           <form action={uploadLogoAction} className="space-y-2">
@@ -406,11 +409,12 @@ export default async function WebsiteSettingsPage() {
       </Card>
       {/* ── issue #91: storefront appearance playground (live preview, publish/reset) ── */}
       <Card title="Storefront appearance" hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
-        <div className="space-y-3">
+        <div id="fx" className="space-y-3">
           <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
           <StorefrontPlayground
             initial={fx.config}
             initialMotionOff={fx.motionOff}
+            initialTheme={getSetting("storefront_theme") ?? ""}
             lang={lang}
             onPublish={saveStorefrontFxAction}
           />

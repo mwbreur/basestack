@@ -26,6 +26,8 @@ body {
 /* purple glow used on primary CTAs / active states */
 .glow-volt { box-shadow: 0 0 24px -6px rgba(139, 92, 246, 0.55); }
 .glow-volt:hover { box-shadow: 0 0 32px -4px rgba(139, 92, 246, 0.75); }
+.glow-volt { box-shadow: 0 0 24px -6px color-mix(in srgb, var(--color-volt) 55%, transparent); }
+.glow-volt:hover { box-shadow: 0 0 32px -4px color-mix(in srgb, var(--color-volt) 75%, transparent); }
 
 /* thin scrollbars for admin tables */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
