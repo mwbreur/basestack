@@ -1,12 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { THEME_PRESETS, THEME_PRESET_KEY, type ThemePreset } from "@/lib/theme-presets";
+import { THEME_PRESETS, THEME_PRESET_KEY, applyPreset } from "@/lib/theme-presets";
 
-/** Issue #24 (§5) — visitor-facing accent palette picker. Persists the choice in localStorage
- *  (mirroring CookieNotice's consent pattern: state settles in a mount effect, never during SSR) and
- *  overrides --color-volt/--color-volt-dim on <html> so every bg-volt/text-volt utility follows live.
- *  app/layout.tsx replays the stored preset pre-hydration so reloads never flash the default palette. */
 export function ThemePresets() {
   const [active, setActive] = useState("default");
 
@@ -20,13 +16,10 @@ export function ThemePresets() {
   const choose = (id: string) => {
     setActive(id);
     try { localStorage.setItem(THEME_PRESET_KEY, id); } catch {}
-    const s = document.documentElement.style;
-    const p = THEME_PRESETS[id];
-    if (p) { s.setProperty("--color-volt", p.volt); s.setProperty("--color-volt-dim", p.voltDim); }
-    else { s.removeProperty("--color-volt"); s.removeProperty("--color-volt-dim"); }
+    applyPreset(document.documentElement, id);
   };
 
-  const btn = (id: string, label: string, swatch?: ThemePreset) => (
+  const btn = (id: string, label: string, swatch?: { volt: string; voltDim: string }) => (
     <button key={id} type="button" aria-pressed={active === id} onClick={() => choose(id)}
       className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${active === id ? "border-volt text-volt" : "border-edge text-body hover:border-volt/60"}`}>
       {swatch && (

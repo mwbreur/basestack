@@ -114,9 +114,12 @@ try {
 
   // 9. Showroom is strictly opt-in; real stock is shown and sold/hidden bikes are excluded.
   const insertBike = db.prepare("INSERT INTO bikes (slug, make, model, year, price_cents, mileage, status, hidden, created_at) VALUES (?, ?, 'Test', 2020, 745000, 31460, ?, ?, ?)");
-  insertBike.run("showroom-live", "SHOWROOM-LIVE", "available", 0, 4102444800);
-  insertBike.run("showroom-sold", "SHOWROOM-SOLD", "sold", 0, 4102444801);
-  insertBike.run("showroom-hidden", "SHOWROOM-HIDDEN", "available", 1, 4102444802);
+  // Future timestamps: the runner seeds demo bikes with created_at=Date.now(), and the home page
+  // featured slice is ORDER BY created_at DESC — an old constant would sink these rows out of it.
+  const soon = Date.now() + 86400000;
+  insertBike.run("showroom-live", "SHOWROOM-LIVE", "available", 0, soon);
+  insertBike.run("showroom-sold", "SHOWROOM-SOLD", "sold", 0, soon + 1);
+  insertBike.run("showroom-hidden", "SHOWROOM-HIDDEN", "available", 1, soon + 2);
   setRow("storefront_theme", "showroom");
   setRow("site_city", "Winterswijk");
   html = await getText();

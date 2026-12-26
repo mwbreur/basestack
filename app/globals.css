@@ -135,11 +135,13 @@ html { scroll-behavior: smooth; }
 .showroom-hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(10 9 14 / .94) 0%, rgb(10 9 14 / .70) 34%, transparent 76%);
+  background: linear-gradient(90deg, rgb(10 9 14 / .94) 0%, rgb(10 9 14 / .70) 34%, transparent 76%); /* fallback */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 94%, transparent) 0%, color-mix(in srgb, var(--color-ink) 70%, transparent) 34%, transparent 76%);
   z-index: -1;
 }
 .showroom-hero[data-overlay="subtle"] .showroom-hero-scrim {
-  background: linear-gradient(90deg, rgb(10 9 14 / .9), rgb(10 9 14 / .5) 40%, transparent 76%);
+  background: linear-gradient(90deg, rgb(10 9 14 / .9), rgb(10 9 14 / .5) 40%, transparent 76%); /* fallback */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 90%, transparent), color-mix(in srgb, var(--color-ink) 50%, transparent) 40%, transparent 76%);
 }
 .showroom-hero-content { width: 100%; max-width: 90rem; margin: auto; padding: 3rem clamp(1rem, 6vw, 5rem); }
 .showroom-hero-content h1, .showroom-section-title, .showroom-sell-banner h2 {
@@ -209,3 +211,4 @@ html { scroll-behavior: smooth; }
 }
 @media (max-width: 420px) { .showroom-nav a[href$="/motoren"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .showroom-contact, .showroom-button, .showroom-bike-card { transition: none; } }
+.showroom-contact:focus-visible, .showroom-button:focus-visible { outline: 2px solid var(--color-volt); outline-offset: 2px; }

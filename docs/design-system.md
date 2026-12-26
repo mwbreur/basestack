@@ -74,3 +74,9 @@ contrast scrim always remains on the Showroom hero. Other owner-managed home
 content and existing storefront routes remain intact. The original theme and
 visitor accent picker remain available; the Showroom palette is deliberately
 scoped to the public wrapper.
+
+The theme picker in Settings ▸ Websitekleuren additionally offers a **Showroom** full-palette preview
+(`showroom` in `lib/theme-presets.ts`): replayed pre-hydration by PRESET_BOOT, it swaps the same surface and
+text tokens site-wide while the storefront layout stays classic — the owner-controlled theme switch remains
+the only route to the Showroom layout. "Standaard" clears every preset variable (`PRESET_VARS`), so no
+override lingers after switching back.
