@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { BikeRow } from "@/lib/db";
-import { listBikes, bikePhotos } from "@/lib/db";
+import { groups } from "@/lib/bike-options";
+import { listBikes, bikePhotos, getBikeOptions } from "@/lib/db";
 import { site } from "@/lib/site";
 import { whatsappUrl } from "@/lib/site";
 import { mediaUrl } from "@/lib/urls";
@@ -19,6 +20,8 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
   const bike = listBikes().find((b) => b.slug === slug);
   if (!bike) notFound();
 
+  const selected = new Set(bike.hidden ? [] : getBikeOptions(bike.id));
+  const options = groups.flatMap(group => group.items.filter(([id]) => selected.has(id)));
   const photos = bikePhotos(bike.id);
   const spec = (label: string, value: string | number | null) =>
     value != null && value !== "" ? (
@@ -59,6 +62,20 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
         {(() => { const d = resolveLocalized(bike.description ?? "", "bikes", bike.id, "description", lang); return d ? (
           <div className="mt-6 prose prose-invert prose-sm text-body leading-relaxed whitespace-pre-line">{d}</div>
         ) : null; })()}
+
+        {options.length > 0 && (
+          <section aria-labelledby="bike-options" className="mt-6 border-t border-edge pt-5">
+            <h2 id="bike-options" className="font-display text-lg font-semibold">{t(lang, "detail.options")}</h2>
+            <ul className="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+              {options.map(([id,nl,en]) => (
+                <li key={id} className="flex items-start gap-2">
+                  <span className="font-bold text-volt" aria-hidden="true">✓</span>
+                  <span className="min-w-0 break-words">{lang === "en" ? en : nl}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Direct contact CTAs */}
         <div className="mt-8 space-y-3">

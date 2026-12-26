@@ -1,8 +1,9 @@
+import { BikeOptions } from "../../BikeOptions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import type { Metadata } from "next";
-import { db, listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation, getBikePurchasePrice, getAdminLang, listEntryNotes, listServiceJobs } from "@/lib/db";
+import { db, getBikeOptions, listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation, getBikePurchasePrice, getAdminLang, listEntryNotes, listServiceJobs } from "@/lib/db";
 import { collectBikeTimeline, type TimelineEvent, type TimelineReaders } from "@/lib/timeline"; // Issue #99: derived history, no new tables
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
@@ -102,6 +103,8 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
         <BikeCategoryFields categories={activeCategories().map((c) => ({ id: c.id, label: c.label }))}
           fieldsByCategory={Object.fromEntries(activeCategories().map((c) => [String(c.id), allCategoryFields(c.id).filter((f) => f.active).map((f) => ({ field_key: f.field_key, label: f.label, type: f.type, required: f.required, unit: f.unit, options: f.options, sort_order: f.sort_order }))]))}
           values={getBikeFieldValues(bike.id)} initialCategoryId={(bike as { category_id?: number }).category_id} />
+
+        <BikeOptions lang={lang} initial={getBikeOptions(bike.id)} />
 
         <label className="text-sm block"><span className="text-body">{t(lang, "bikes.descriptionLabel")}</span>
           <textarea name="description" rows={4} defaultValue={bike.description} className={inputCls + " resize-y"} />

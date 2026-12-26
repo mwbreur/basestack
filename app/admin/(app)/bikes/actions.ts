@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requirePerm } from "@/lib/auth";
-import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db, getAdminLang } from "@/lib/db";
+import { bikeOptionKeys } from "@/lib/bike-options";
+import { setBikeOptions, upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db, getAdminLang } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 import { t } from "@/lib/admin-i18n";
 
@@ -58,9 +59,13 @@ export async function saveBikeAction(formData: FormData) {
   const fieldErrors = validateCategoryFieldValues(categoryId, data);
   if (fieldErrors.length) return { error: fieldErrors.join("; ") };
 
+  const options = new Set(formData.getAll("bike_option").map(String));
+  for (const key of options) if (!bikeOptionKeys.has(key)) return {error:t(lang,"bikes.saveFailed")};
+
   const price_cents = Math.round(price_eur * 100);
+  let bikeId: number;
   try {
-    const bikeId = db.transaction(() => {
+    bikeId = db.transaction(() => {
       const savedId = upsertBike({
         id, make, model, year,
         price_cents, mileage,
@@ -68,6 +73,7 @@ export async function saveBikeAction(formData: FormData) {
         status, description, frame_number, kenteken,
         category_id: categoryId,
       });
+      if (formData.has("options_present")) setBikeOptions(savedId,options);
       if (purchasePriceRaw !== null) setBikePurchasePrice(savedId, purchaseEuros === null ? null : Math.round(purchaseEuros * 100));
       for (const [key, value] of Object.entries(data)) setBikeFieldValue(savedId, key, value === "" ? null : value);
       return savedId;
@@ -82,16 +88,16 @@ export async function saveBikeAction(formData: FormData) {
         addPhoto(bikeId, relPath);
       } catch { /* skip bad individual uploads but keep the bike */ }
     }
-    if (!id) redirect(`/admin/bikes/${bikeId}/edit?saved=1`);
-    revalidatePath("/admin/bikes");
-    revalidatePath(`/admin/bikes/${bikeId}/edit`);
-    revalidatePath(`/admin/bikes/${bikeId}`);
-    revalidatePath("/motoren");
-    return { ok: true };
   } catch (e) {
     console.error("[bikes/save]", e instanceof Error ? e.message : String(e));
     return { error: t(lang, "bikes.saveFailed") };
   }
+  if (!id) redirect(`/admin/bikes/${bikeId}/edit?saved=1`);
+  revalidatePath("/admin/bikes");
+  revalidatePath(`/admin/bikes/${bikeId}/edit`);
+  revalidatePath(`/admin/bikes/${bikeId}`);
+  revalidatePath("/motoren");
+  return { ok: true };
 }
 
 /** Quick status switch from the inventory list. */
