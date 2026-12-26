@@ -7,6 +7,7 @@ import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
 import ChunkRecovery from "@/components/ChunkRecovery";
+import ScrollToTop from "@/components/ScrollToTop";
 import { THEME_PRESETS, THEME_PRESET_KEY, PRESET_VARS } from "@/lib/theme-presets";
 import { resolveStorefrontFx, applyMotionPolicy } from "@/lib/storefront-playground";
 import { WIZPREVIEW_COOKIE, parseWizardPreview, sanitizeItemDisplay, sanitizeLayout, layoutVars, LAYOUT_KEYS } from "@/lib/storefront-wizard";
@@ -102,6 +103,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: PRESET_BOOT }} />
         <FxReveal reveal={effects.reveal} />
         <ChunkRecovery />
+        {/* Owner report 2026-12-26: App Router keeps scrollY across client nav — a marquee click while
+            scrolled opened detail pages mid-content. Reset to top on every route change. */}
+        <ScrollToTop />
         {children}
       </body>
     </html>
