@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getPublicLang, t } from "@/lib/public-i18n";
-import { listBikes, bikePhotos, listCategories } from "@/lib/db";
+import { getSetting, listBikes, bikePhotos, listCategories } from "@/lib/db";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
+import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { BikeCard } from "@/components/BikeParts";
 
 export const dynamic = "force-dynamic"; // inventory changes in the admin must show up immediately
@@ -15,6 +16,7 @@ const chip = (on: boolean) =>
 
 export default async function MotorenPage({ searchParams }: { searchParams: Promise<{ sort?: string; cat?: string }> }) {
   const lang = await getPublicLang();
+  const showroom = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
   const { sort, cat } = await searchParams;
   const valid = (SORTS as readonly string[]).includes(sort ?? "") ? sort : undefined;
   // Issue #24 §5: category chips (the #27 scoping plumbing was UI-less until now). An unknown or
@@ -55,7 +57,7 @@ export default async function MotorenPage({ searchParams }: { searchParams: Prom
         // "product-grid" is the wizard's column-count hook (layout_grid / layout_mobile_cols).
         <div className="product-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {bikes.map((b) => (
-            <BikeCard key={b.id} bike={b} thumb={b._thumb ? mediaUrl(thumbUrl(b._thumb)) : null} />
+            <BikeCard key={b.id} bike={b} thumb={b._thumb ? mediaUrl(thumbUrl(b._thumb)) : null} showroom={showroom} lang={lang} />
           ))}
         </div>
       )}

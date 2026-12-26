@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { marqueeBikes, bikePhotos, listNieuws, listPublicBlocks, resolveLocalized } from "@/lib/db";
+import { getSetting, marqueeBikes, bikePhotos, listNieuws, listPublicBlocks, resolveLocalized } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { BlockGallery } from "@/components/BlockGallery";
 import { getPublicLang, t } from "@/lib/public-i18n";
@@ -9,14 +9,17 @@ import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
 import { NewsCard } from "@/components/NewsCard";
+import { BikeCard } from "@/components/BikeParts";
+import { ShowroomHero, ShowroomSellBanner } from "@/components/ShowroomHero";
+import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
+import { site } from "@/lib/site";
+import { isModuleDisabled } from "@/lib/modules";
 import { presentation } from "@/lib/presentation";
 
 export const dynamic = "force-dynamic"; // featured inventory must reflect admin edits immediately
 
 const heroUpload = path.join(process.cwd(), "uploads", "hero.webp");
 const brandBanner = path.join(process.cwd(), "public", "banner.jpg");
-// prefer a custom-uploaded hero; otherwise fall back to the branded banner shipped in /public
-const heroUrl = fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null;
 
 /* Small inline SVG icons — no icon dependency needed. */
 const Icon = ({ d }: { d: string }) => (
@@ -35,12 +38,18 @@ export default async function Home() {
   const blocks = listPublicBlocks();
   // Issue #36: owner-curated hero presentation; every field falls back to the pre-#36 default.
   const present = presentation();
+  const showroom = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
+  const customHero = fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : null;
+  const heroUrl = customHero || (fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null);
+  const canSell = !isModuleDisabled("inkoop");
+  const featured = bikes.filter((bike) => bike.status !== "sold").slice(0, 3);
+  const displayBikes = showroom ? featured : bikes;
 
   return (
     <>
       {/* Hero - full-bleed banner scales proportionally with the viewport; CTAs scale with it */}
-      {/* "sf-hero"/"sf-hero-media" are the storefront-fx hooks (parallax + showcase hero). */}
-      <section className="sf-hero relative w-full overflow-hidden bg-ink">
+      {/* "sf-hero"/"sf-hero-media" are the storefront-fx hooks (parallax + showcase hero); showroom swaps in ShowroomHero. */}
+      {showroom ? <ShowroomHero image={customHero || absPath("/themes/showroom/hero.webp")} present={present} city={site.city} lang={lang} canSell={canSell} /> : <section className="sf-hero relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
           /* Issue #24 §5: full-bleed hero — 100vw by definition; priority keeps the pre-conversion
              eager load (LCP image) while next/image owns the loading/decoding attributes. */
@@ -72,23 +81,29 @@ export default async function Home() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
-      {/* "shell" is the wizard's container-width hook (layout_container → --site-container). */}
-      <div className="shell mx-auto max-w-6xl px-4 pb-16">
+      {/* "shell" is the wizard's container-width hook (layout_container → --site-container); showroom goes wide. */}
+      <div className={showroom ? "showroom-home mx-auto max-w-[90rem] px-4 md:px-8 pb-16" : "shell mx-auto max-w-6xl px-4 pb-16"}>
       {/* Featured inventory */}
-      <section className="mt-8 md:mt-14">
-        <div className="flex items-end justify-between mb-4">
-          <h2 className="font-display text-2xl font-bold">{t(lang, "home.recentTitle")} <span className="text-volt">{t(lang, "home.recentAccent")}</span> {t(lang, "home.recentSub")}</h2>
-          <Link href="/motoren" className="text-sm text-volt hover:underline whitespace-nowrap">{t(lang, "home.viewAll")} →</Link>
+      <section className={showroom ? "mt-7" : "mt-8 md:mt-14"}>
+        <div className={showroom ? "flex flex-wrap items-end justify-between gap-2 mb-4" : "flex items-end justify-between mb-4"}>
+          <h2 className={showroom ? "showroom-section-title" : "font-display text-2xl font-bold"}>{showroom ? t(lang, "showroom.inventory") : <>{t(lang, "home.recentTitle")} <span className="text-volt">{t(lang, "home.recentAccent")}</span> {t(lang, "home.recentSub")}</>}</h2>
+          <Link href="/motoren" className="text-sm text-volt hover:underline whitespace-nowrap">{showroom ? t(lang, "showroom.viewAll") : t(lang, "home.viewAll")} →</Link>
         </div>
-        {bikes.length === 0 ? (
-          <p className="text-body border border-edge rounded-xl p-8 text-center">{t(lang, "home.noBikes")}{" "}
-          <Link href="/inkoop" className="text-volt hover:underline">{t(lang, "home.sellIn")}</Link>.</p>
+        {displayBikes.length === 0 ? (
+          <p className="text-body border border-edge rounded-xl p-8 text-center">{showroom ? t(lang, "showroom.empty") : t(lang, "home.noBikes")}{" "}
+          {(!showroom || canSell) && <Link href="/inkoop" className="text-volt hover:underline">{t(lang, "home.sellIn")}</Link>}{(!showroom || canSell) && "."}</p>
+        ) : showroom ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((bike) => <BikeCard key={bike.id} bike={bike} thumb={bike.thumb ? mediaUrl(thumbUrl(bike.thumb)) : null} lang={lang} showroom />)}
+          </div>
         ) : (
           <SaleMarquee lang={lang} bikes={bikes.map((b) => ({ ...b, thumb: b.thumb ? mediaUrl(thumbUrl(b.thumb)) : null }))} />
         )}
       </section>
+
+      {showroom && canSell && <ShowroomSellBanner lang={lang} />}
 
       {/* News — managed at /admin/nieuws */}
       {nieuws.length > 0 && (

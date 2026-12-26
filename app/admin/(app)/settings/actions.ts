@@ -11,6 +11,7 @@ import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
+import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
 import { publishThemeVars, sanitizeStorefrontThemeId } from "@/lib/storefront-themes";
 import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
@@ -84,6 +85,17 @@ export async function savePresentationAction(formData: FormData): Promise<void> 
   setSetting("hero_cta1_href", safeAnnouncementHref(String(formData.get("hero_cta1_href") ?? "")) ?? "");
   setSetting("hero_cta2_href", safeAnnouncementHref(String(formData.get("hero_cta2_href") ?? "")) ?? "");
   revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
+/** Publish a public-only layout; the admin and all merchandising data are untouched. */
+export async function saveStorefrontThemeAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const theme = String(formData.get(STOREFRONT_THEME_KEY) ?? "");
+  if ((STOREFRONT_THEMES as readonly string[]).includes(theme)) {
+    setSetting(STOREFRONT_THEME_KEY, theme);
+    revalidateSite();
+  }
   await actionRedirect("/admin/settings");
 }
 

@@ -112,10 +112,41 @@ try {
   assert.equal(headerTag(html), '<header class="sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge">');
   assert.ok(html.includes("via-ink/70"), "default scrim is back after clearing all overrides");
   assert.ok(hasPathSuffix(html, "/motoren") && hasPathSuffix(html, "/inkoop"), "defaults resume after clearing all overrides");
+
+  // 9. Showroom is strictly opt-in; real stock is shown and sold/hidden bikes are excluded.
+  const insertBike = db.prepare("INSERT INTO bikes (slug, make, model, year, price_cents, mileage, status, hidden, created_at) VALUES (?, ?, 'Test', 2020, 745000, 31460, ?, ?, ?)");
+  // Future timestamps: the runner seeds demo bikes with created_at=Date.now(), and the home page
+  // featured slice is ORDER BY created_at DESC — an old constant would sink these rows out of it.
+  const soon = Date.now() + 86400000;
+  insertBike.run("showroom-live", "SHOWROOM-LIVE", "available", 0, soon);
+  insertBike.run("showroom-sold", "SHOWROOM-SOLD", "sold", 0, soon + 1);
+  insertBike.run("showroom-hidden", "SHOWROOM-HIDDEN", "available", 1, soon + 2);
+  setRow("storefront_theme", "showroom");
+  setRow("site_city", "Winterswijk");
+  html = await getText();
+  assert.ok(html.includes('data-storefront-theme="showroom"'));
+  assert.ok(html.includes("Jouw volgende motor begint hier."));
+  assert.ok(html.includes("Op afspraak in Winterswijk"));
+  assert.ok(html.includes("showroom-bike-card") && html.includes("SHOWROOM-LIVE"));
+  assert.ok(!html.includes("SHOWROOM-SOLD") && !html.includes("SHOWROOM-HIDDEN"));
+  assert.ok(!html.includes('class="marquee-track'));
+  assert.ok(html.includes("themes%2Fshowroom%2Fhero.webp") || html.includes("/themes/showroom/hero.webp"));
+  const english = await (await fetch(base + "/", { headers: { Cookie: "ms_locale=en" } })).text();
+  assert.ok(english.includes("Your next motorcycle starts here."));
+  setRow("hero_title", "SHOWROOM-OWNER-TITLE");
+  assert.ok((await getText()).includes("SHOWROOM-OWNER-TITLE"));
+  delRow("hero_title");
+  setRow("storefront_theme", "invalid");
+  html = await getText();
+  assert.ok(html.includes('data-storefront-theme="classic"'));
+  assert.ok(html.includes('class="marquee-track'));
+  delRow("storefront_theme");
+  delRow("site_city");
+  db.prepare("DELETE FROM bikes WHERE slug IN ('showroom-live','showroom-sold','showroom-hidden')").run();
 } finally {
   db?.close();
   server?.kill();
   fs.rmSync(cwd, { recursive: true, force: true });
 }
 
-console.log("presentation test: 10 / 10 checks passed");
+console.log("presentation and opt-in showroom checks passed");

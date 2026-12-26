@@ -9,6 +9,7 @@ import { getSetting } from "@/lib/db";
 import { mediaUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { getPublicLang } from "@/lib/public-i18n";
+import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { presentation } from "@/lib/presentation";
 import { MODULES, isModuleDisabled } from "@/lib/modules";
 
@@ -22,25 +23,27 @@ export default async function PublicLayout({ children }: { children: React.React
   const lang = await getPublicLang();
   // Issue #36: owner-curated header/hero presentation — resolved per request like announcements.
   const present = presentation();
+  const showroom = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
+  const customLogo = getSetting("brand_logo");
   // Issue #24 §5: chrome entries for admin-disabled modules are hidden (routes keep resolving —
   // only the nav/footer links disappear). Resolved per request so toggles apply immediately.
   const disabledModules = MODULES.filter((m) => isModuleDisabled(m));
   return (
-    <>
+    <div data-storefront-theme={showroom ? "showroom" : "classic"}>
       {/* Issue #38B: owner-managed announcement — rendered above the nav in normal flow so it
           pushes content down instead of overlaying the sticky header or the fixed mobile tab bar. */}
       <AnnouncementStrip lang={lang} />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
       {/* Wizard step 2: owner logo width (0/empty = round avatar default). */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} logoWidth={Number(getSetting("brand_logo_width")) || 0} />
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={customLogo ? mediaUrl(customLogo) : showroom ? null : absPath("/logo.jpeg")} showroom={showroom} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} logoWidth={Number(getSetting("brand_logo_width")) || 0} />
       <main className="min-h-screen pb-safe">{children}</main>
       <Footer lang={lang} disabledModules={disabledModules} />
-      <div className="h-16 md:hidden" /> {/* spacer so the fixed tab bar never covers footer content */}
-      <MobileTabBar lang={lang} disabledModules={disabledModules} />
+      <div className={showroom ? "h-16 lg:hidden" : "h-16 md:hidden"} /> {/* spacer so the fixed tab bar never covers footer content */}
+      <MobileTabBar showroom={showroom} lang={lang} disabledModules={disabledModules} />
       <CookieNotice lang={lang} />
       <FloatingWhatsApp lang={lang} />
       {/* Issue #38A: schema.org LocalBusiness identity on every public URL */}
       <LocalBusinessJsonLd />
-    </>
+    </div>
   );
 }

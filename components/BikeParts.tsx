@@ -13,7 +13,7 @@ export const fmtKm = (km: number, lang: PublicLang = "nl") => new Intl.NumberFor
 /** Colored dot + label for a bike status. */
 export function StatusBadge({ status, lang = "nl" }: { status: BikeRow["status"]; lang?: PublicLang }) {
   const map = {
-    available: ["BG-volt/15 text-emerald-400 border-emerald-500/30", t(lang, "bike.status.available")],
+    available: ["bg-volt/15 text-emerald-400 border-emerald-500/30", t(lang, "bike.status.available")],
     reserved: ["bg-amber-500/15 text-amber-400 border-amber-500/30", t(lang, "bike.status.reserved")],
     sold: ["bg-red-500/15 text-red-400 border-red-500/30", t(lang, "bike.status.sold")],
   } as const;
@@ -22,7 +22,20 @@ export function StatusBadge({ status, lang = "nl" }: { status: BikeRow["status"]
 }
 
 /** Inventory card used on the home page and the /motoren grid. Server component. */
-export function BikeCard({ bike, thumb, large = false, lang = "nl" }: { bike: BikeRow; thumb?: string | null; large?: boolean; lang?: PublicLang }) {
+export function BikeCard({ bike, thumb, large = false, lang = "nl", showroom = false }: { bike: BikeRow; thumb?: string | null; large?: boolean; lang?: PublicLang; showroom?: boolean }) {
+  if (showroom) return (
+    <Link href={`/motoren/${bike.slug}`} className="showroom-bike-card group">
+      <div className="showroom-bike-photo">
+        {thumb ? <img src={thumb} alt={`${bike.make} ${bike.model}`} loading="lazy" className="h-full w-full object-cover" /> :
+          <div className="flex h-full items-center justify-center text-sm text-body">{t(lang, "bike.photoPending")}</div>}
+      </div>
+      <div className="showroom-bike-info">
+        <StatusBadge status={bike.status} lang={lang} />
+        <div className="showroom-bike-title"><h3>{bike.make} {bike.model}</h3><span>{fmtPrice(bike.price_cents, lang)}</span></div>
+        <p>{t(lang, "detail.year")} {bike.year} <span aria-hidden="true">·</span> {fmtKm(bike.mileage, lang)}</p>
+      </div>
+    </Link>
+  );
   return (
     <Link href={`/motoren/${bike.slug}`}
       className="group rounded-xl overflow-hidden border border-edge bg-panel hover:border-volt/60 transition-colors">

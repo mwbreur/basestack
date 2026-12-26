@@ -13,6 +13,7 @@ import { isModuleDisabled } from "@/lib/modules";
 import {
   saveAnnouncementAction,
   saveBrandingAction,
+  saveStorefrontThemeAction,
   saveColorsAction,
   saveContactAction,
   saveSocialsAction,
@@ -32,6 +33,7 @@ import {
 import { StorefrontPlayground } from "@/components/StorefrontPlayground";
 import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
+import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
 import { WIZARD_CONFIG_KEY, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
 
@@ -210,6 +212,18 @@ export default async function WebsiteSettingsPage() {
           <div>
             <Button>Opslaan</Button>
           </div>
+        </form>
+      </Card>
+
+      <Card title={lang === "en" ? "Storefront theme" : "Websitethema"} hint={lang === "en" ? "Change the public storefront layout without changing your inventory or admin." : "Wijzig de uitstraling van de openbare site zonder je voorraad of beheer te wijzigen."}>
+        <form action={saveStorefrontThemeAction} className="space-y-3">
+          <label htmlFor="storefront-theme" className={label}>{lang === "en" ? "Layout" : "Ontwerp"}</label>
+          <select id="storefront-theme" name={STOREFRONT_THEME_KEY} defaultValue={resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY))} className={input}>
+            <option value="classic">{lang === "en" ? "Classic (current layout)" : "Klassiek (huidige indeling)"}</option>
+            <option value="showroom">MotoSchurink — Showroom</option>
+          </select>
+          <p className="text-sm text-body">{lang === "en" ? "Showroom: a cinematic hero, sporty typography, a static inventory grid and focused contact buttons. Your custom logo and hero upload still take priority." : "Showroom: een beeldvullende hero, sportieve typografie, een vast voorraadraster en duidelijke contactknoppen. Je eigen logo en banner blijven voorrang houden."}</p>
+          <Button>{lang === "en" ? "Publish theme" : "Thema publiceren"}</Button>
         </form>
       </Card>
 
