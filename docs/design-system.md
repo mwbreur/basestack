@@ -57,3 +57,20 @@ All are `"use client"`; import from `@/components/ui`.
 - Light/dark/system mode: tokens are centralized so a `data-theme` override layer
   is a globals.css-only change when brand direction lands.
 - Table density preference (compact/comfortable) per user.
+
+## MotoSchurink Showroom theme
+
+The owner can publish **MotoSchurink — Showroom** or switch back to **Classic**
+at `/admin/settings` → Storefront theme. The default is Classic; the setting is
+read on each public request, with no schema migration or deployment required to
+switch after this release. The admin interface is not restyled.
+
+The Showroom preset follows the supplied black/purple design concept with
+a cinematic background, italic Chakra Petch headings, a compact wordmark,
+a three-card grid using only public non-sold bikes, real inventory photos and prices,
+and a sell CTA. Custom hero text/links, uploaded logo and banner take priority;
+the default hero photo is illustrative, not a stock listing. The built-in
+contrast scrim always remains on the Showroom hero. Other owner-managed home
+content and existing storefront routes remain intact. The original theme and
+visitor accent picker remain available; the Showroom palette is deliberately
+scoped to the public wrapper.

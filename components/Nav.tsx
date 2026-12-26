@@ -20,16 +20,16 @@ const visibleTabs = (tabs: Tab[], disabledModules?: readonly string[]) =>
   disabledModules?.length ? tabs.filter((tab) => !tab.module || !disabledModules.includes(tab.module)) : tabs;
 
 /** Fixed bottom tab bar — visible on mobile only (md:hidden). */
-export function MobileTabBar({ lang, disabledModules }: { lang: PublicLang; disabledModules?: readonly string[] }) {
+export function MobileTabBar({ lang, disabledModules, showroom = false }: { lang: PublicLang; disabledModules?: readonly string[]; showroom?: boolean }) {
   const pathname = usePathname();
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-50 md:hidden border-t border-edge bg-ink/95 backdrop-blur border-t-edge">
-      <div className="grid grid-cols-5">
+    <nav className={`fixed bottom-0 inset-x-0 z-50 ${showroom ? "lg:hidden" : "md:hidden"} border-t border-edge bg-ink/95 backdrop-blur border-t-edge`}>
+      <div className={showroom ? "flex" : "grid grid-cols-5"}>
         {visibleTabs(TABS, disabledModules).map((tab) => {
           const active = tab.href === "/" ? pathname === "/" : pathname?.startsWith(tab.href);
           return (
             <Link key={tab.href} href={tab.href}
-              className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium min-h-[56px] justify-center
+              className={`flex ${showroom ? "flex-1" : ""} flex-col items-center gap-1 py-2.5 text-[10px] font-medium min-h-[56px] justify-center
                 ${active ? "text-volt" : "text-body"}`}>
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={tab.icon} /></svg>
               {t(lang, tab.key)}
@@ -42,7 +42,8 @@ export function MobileTabBar({ lang, disabledModules }: { lang: PublicLang; disa
 }
 
 /** Desktop top navigation bar. */
-export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass, disabledModules }: {
+export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass, scrollSolidClass, disabledModules, showroom = false }: {
+  showroom?: boolean;
   phone: string; siteName: string; logoSrc: string | null; lang: PublicLang; localeApi: string;
   /** Issue #36: server-resolved class set for the header (style + stickiness + contrast guard). */
   headerClass?: string;
@@ -74,25 +75,27 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
   const headerClassName = scrolled && scrollSolidClass ? scrollSolidClass : headerClass ?? "sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-edge";
   return (
     <header className={headerClassName}>
-      <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
+      <div className={showroom ? "showroom-nav mx-auto max-w-[90rem] px-4 md:px-8 min-h-16 flex items-center justify-between gap-3" : "mx-auto max-w-6xl px-4 h-16 flex items-center justify-between"}>
         <Link href="/" aria-label={`${siteName} — home`} className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoSrc ?? "/logo.jpeg"} alt="" className="h-11 w-11 rounded-full object-cover" />
+          {showroom ? (logoSrc ? <img src={logoSrc} alt="" className="max-w-40 sm:max-w-56 h-10 object-contain object-left" /> :
+            <span className="showroom-wordmark">{siteName.toLowerCase() === "motoschurink" ? <>MOTO<span className="text-volt">SCHURINK</span></> : siteName}</span>) :
+            <img src={logoSrc ?? "/logo.jpeg"} alt="" className="h-11 w-11 rounded-full object-cover" />}
         </Link>
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className={`${showroom ? "hidden lg:flex" : "hidden md:flex"} items-center gap-1`}>
           {visibleTabs(TABS.slice(1), disabledModules).map((tab) => (
             <Link key={tab.href} href={tab.href}
               className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(tab.href) ? "text-volt" : "text-body hover:text-white"}`}>
-              {t(lang, tab.key)}
+              {showroom && tab.href === "/inkoop" ? t(lang, "showroom.sell") : t(lang, tab.key)}
             </Link>
           ))}
-          <a href={`tel:${phone.replace(/\s/g, "")}`}
+          {showroom ? <Link href="/contact" className="showroom-contact">{t(lang, "showroom.contact")}</Link> : <a href={`tel:${phone.replace(/\s/g, "")}`}
             className="ml-2 px-4 py-2 text-sm rounded-lg bg-volt/10 text-volt border border-volt/30 hover:bg-volt/20 transition-colors">
             {phone}
-          </a>
+          </a>}
         </nav>
         <div className="flex items-center gap-2 md:ml-0 ml-auto">
-          <Link href="/motoren" className="md:hidden px-3 py-2 text-sm rounded-lg bg-volt-action text-white glow-volt font-semibold">
+          <Link href="/motoren" className={`${showroom ? "lg:hidden" : "md:hidden"} px-3 py-2 text-sm rounded-lg bg-volt-action text-white glow-volt font-semibold`}>
             {t(lang, "nav.mobileCta")}
           </Link>
           {/* Issue #40: visitor language switcher — reachable on desktop and mobile navigation */}
