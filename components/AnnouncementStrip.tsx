@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { announcementState } from "@/lib/announcement";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 /**
  * Issue #38B: owner-managed announcement strip, rendered ABOVE <TopNav> in
@@ -9,7 +10,7 @@ import { announcementState } from "@/lib/announcement";
  * strip is disabled or the text is empty. The destination is re-validated here,
  * so a bad DB row can never produce a javascript:/data: href.
  */
-export function AnnouncementStrip() {
+export function AnnouncementStrip({ lang }: { lang: PublicLang }) {
   const { enabled, text, href } = announcementState();
   if (!enabled || !text) return null;
 
@@ -22,7 +23,7 @@ export function AnnouncementStrip() {
   );
 
   return (
-    <section role="region" aria-label="Aankondiging" className="border-b border-volt/40 bg-volt/15 px-4 py-2.5 text-center">
+    <section role="region" aria-label={t(lang, "announcement.label")} className="border-b border-volt/40 bg-volt/15 px-4 py-2.5 text-center">
       <p className="mx-auto max-w-6xl text-sm leading-snug">{message}</p>
     </section>
   );

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 interface Entry { days: number[]; open: string; close: string }
 
 /** Live "NU GEOPEND / NU GESLOTEN" pill computed in the browser from the shop's schedule,
  *  so it stays correct regardless of when the page was rendered. */
-export function OpenStatus({ schedule }: { schedule: Entry[] }) {
+export function OpenStatus({ schedule, lang }: { schedule: Entry[]; lang: PublicLang }) {
   const [open, setOpen] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -27,11 +28,11 @@ export function OpenStatus({ schedule }: { schedule: Entry[] }) {
   if (open === null) return null;
   return open ? (
     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> NU GEOPEND
+      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> {t(lang, "openStatus.open")}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-body/70">
-      <span className="w-2 h-2 rounded-full bg-body/50" /> NU GESLOTEN
+      <span className="w-2 h-2 rounded-full bg-body/50" /> {t(lang, "openStatus.closed")}
     </span>
   );
 }

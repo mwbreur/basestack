@@ -47,7 +47,7 @@ export async function submitAppointment(
   const limit = await throttle("contact", 5, 60_000, { globalMax: 50 }); // issue #20: per-client buckets + form-wide circuit breaker
   if (!limit.ok)
     return {
-      error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.`,
+      error: t(lang, "form.rateLimit", { seconds: String(limit.retryAfterSec) }),
     };
   const answer = String(formData.get("answer") ?? "").trim();
   try {

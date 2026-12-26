@@ -58,7 +58,7 @@ export default async function ContactPage() {
         {/* Booking form */}
         <div className="rounded-xl border border-edge bg-panel/40 p-6">
           <h2 className="font-display text-xl font-bold mb-4">{t(lang, "contact.bookHeading")}</h2>
-          <AppointmentForm types={config.types} {...bounds(config.days)} />
+          <AppointmentForm types={config.types} {...bounds(config.days)} lang={lang} />
         </div>
       </div>
     </section>

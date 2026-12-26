@@ -49,7 +49,7 @@ export async function Footer({ lang, disabledModules }: { lang: PublicLang; disa
         </div>
         <div>
           <div className="font-display font-bold text-white mb-2">{t(lang, "footer.hours")}</div>
-          <div className="mb-2"><OpenStatus schedule={schedule} /></div>
+          <div className="mb-2"><OpenStatus schedule={schedule} lang={lang} /></div>
           <table className="text-body w-full max-w-56">
             <tbody>
               {hours.map((h) => (
@@ -64,7 +64,7 @@ export async function Footer({ lang, disabledModules }: { lang: PublicLang; disa
         <div className="rounded-xl border border-edge bg-panel/40 p-4">
           <div className="font-display font-bold text-white text-sm mb-2">{t(lang, "footer.newsletter")}</div>
           <p className="text-xs text-body mb-2">{t(lang, "footer.newsletterBlurb")}</p>
-          <NewsletterForm />
+          <NewsletterForm lang={lang} />
         </div>
       </div>
       <div className="border-t border-edge/60 py-4 text-center text-xs text-body/70">

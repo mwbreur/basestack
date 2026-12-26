@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 /**
  * Issue #37 — accessible lightbox for owner-managed gallery blocks.
  * Keyboard: Enter/Space on a tile opens (native button), Esc closes, ←/→ page
  * through images; focus returns to the opening tile on close. No dependencies.
  */
-export function BlockGallery({ items }: { items: { src: string; alt: string }[] }) {
+export function BlockGallery({ items, lang }: { items: { src: string; alt: string }[]; lang: PublicLang }) {
   const [open, setOpen] = useState<number | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -65,21 +66,21 @@ export function BlockGallery({ items }: { items: { src: string; alt: string }[] 
           className="fixed inset-0 z-50 bg-ink/90 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={items[open]?.alt || "beeld"}
+          aria-label={items[open]?.alt || t(lang, "photo.fallbackAlt")}
           onClick={(e) => { if (e.target === e.currentTarget) close(); }}
         >
           <button
             ref={closeRef}
             type="button"
             onClick={close}
-            aria-label="Sluiten"
+            aria-label={t(lang, "photo.close")}
             className="absolute top-4 right-4 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors"
           >✕</button>
           {items.length > 1 && (
             <>
-              <button type="button" onClick={() => step(-1)} aria-label="Vorige foto"
+              <button type="button" onClick={() => step(-1)} aria-label={t(lang, "photo.prev")}
                 className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors">‹</button>
-              <button type="button" onClick={() => step(1)} aria-label="Volgende foto"
+              <button type="button" onClick={() => step(1)} aria-label={t(lang, "photo.next")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors">›</button>
             </>
           )}

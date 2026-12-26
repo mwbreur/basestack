@@ -21,6 +21,7 @@ const CARDS: { href: string; label: string; desc: string; area: Area }[] = [
   { href: "/admin/afspraken", label: "dashboard.cardAppointments", desc: "dashboard.cardAppointmentsDesc", area: "appointments" },
   { href: "/admin/service", label: "dashboard.cardService", desc: "dashboard.cardServiceDesc", area: "jobs" },
   { href: "/admin/nieuws", label: "dashboard.cardNews", desc: "dashboard.cardNewsDesc", area: "settings" },
+  { href: "/admin/nieuwsbrief", label: "dashboard.cardNewsBrief", desc: "dashboard.cardNewsBriefDesc", area: "settings" },
   { href: "/admin/voorwaarden", label: "dashboard.cardTerms", desc: "dashboard.cardTermsDesc", area: "settings" },
   { href: "/admin/uren", label: "dashboard.cardHours", desc: "dashboard.cardHoursDesc", area: "settings" },
   { href: "/admin/settings", label: "dashboard.cardSettings", desc: "dashboard.cardSettingsDesc", area: "settings" },

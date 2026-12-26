@@ -83,7 +83,7 @@ export default async function Home() {
           <p className="text-body border border-edge rounded-xl p-8 text-center">{t(lang, "home.noBikes")}{" "}
           <Link href="/inkoop" className="text-volt hover:underline">{t(lang, "home.sellIn")}</Link>.</p>
         ) : (
-          <SaleMarquee bikes={bikes.map((b) => ({ ...b, thumb: b.thumb ? mediaUrl(thumbUrl(b.thumb)) : null }))} />
+          <SaleMarquee lang={lang} bikes={bikes.map((b) => ({ ...b, thumb: b.thumb ? mediaUrl(thumbUrl(b.thumb)) : null }))} />
         )}
       </section>
 
@@ -113,7 +113,7 @@ export default async function Home() {
       {blocks.gallery.some((b) => b.image_path) && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksGallery")}</h2>
-          <BlockGallery items={blocks.gallery.filter((b) => b.image_path).map((b) => ({ src: mediaUrl(b.image_path!)!, alt: b.title?.trim() || t(lang, "home.blocksImageAlt") }))} />
+          <BlockGallery lang={lang} items={blocks.gallery.filter((b) => b.image_path).map((b) => ({ src: mediaUrl(b.image_path!)!, alt: b.title?.trim() || t(lang, "home.blocksImageAlt") }))} />
         </section>
       )}
 

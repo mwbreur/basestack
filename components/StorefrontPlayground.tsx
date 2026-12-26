@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@/lib/admin-i18n";
 import type { AdminLang } from "@/lib/admin-i18n";
 import { Button } from "@/components/ui";
+import { HelpHint } from "@/components/HelpHint";
 import { labelCls } from "@/lib/ui";
 import { FX_DEFAULTS, FX_FIELDS, FX_PRESETS, applyMotionPolicy, fxForViewport } from "@/lib/storefront-playground";
 import type { PlaygroundDevice, StorefrontFxConfig } from "@/lib/storefront-playground";
@@ -306,9 +307,9 @@ export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, 
     setConfig((c) => ({ ...c, [key]: value }));
 
   /* ── control primitives (all native inputs → keyboard/screen-reader friendly) ────────── */
-  const intensityRow = (effect: keyof StorefrontFxConfig, legend: string, values: readonly [string, string][]) => (
+  const intensityRow = (effect: keyof StorefrontFxConfig, legend: string, values: readonly [string, string][], hintKey?: string) => (
     <fieldset>
-      <legend className={`${labelCls} mb-1`}>{legend}</legend>
+      <legend className={`${labelCls} mb-1`}>{legend}{hintKey && <HelpHint text={t(lang, hintKey)} />}</legend>
       <div className="flex flex-wrap gap-1.5">
         {values.map(([value, label]) => (
           <label key={value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-edge px-2.5 py-1.5 text-xs text-body hover:border-volt/60 has-checked:border-volt has-checked:text-volt">
@@ -437,26 +438,27 @@ export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, 
             </div>
           </fieldset>
 
-          {intensityRow("ambient", t(lang, "fx.ambientLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]])}
-          {intensityRow("fixedBackdrop", t(lang, "fx.backdropLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]])}
-          {intensityRow("parallax", t(lang, "fx.parallaxLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]])}
-          {intensityRow("layeredDepth", t(lang, "fx.depthLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]])}
+          {intensityRow("ambient", t(lang, "fx.ambientLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]], "help.fx.ambient")}
+          {intensityRow("fixedBackdrop", t(lang, "fx.backdropLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]], "help.fx.backdrop")}
+          {intensityRow("parallax", t(lang, "fx.parallaxLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]], "help.fx.parallax")}
+          {intensityRow("layeredDepth", t(lang, "fx.depthLabel"), [["off", t(lang, "fx.level.off")], ["subtle", t(lang, "fx.level.subtle")], ["noticeable", t(lang, "fx.level.noticeable")]], "help.fx.depth")}
 
           <div>
             <label htmlFor="fx-overlay" className={`${labelCls} mb-1 block`}>
               {t(lang, "fx.overlayLabel")} — {config.overlayStrength}%
+              <HelpHint text={t(lang, "help.fx.overlay")} />
             </label>
             <input id="fx-overlay" name={FX_FIELD_NAME.overlayStrength} type="range" min={0} max={100} step={5} value={config.overlayStrength}
               onChange={(e) => setFx("overlayStrength", Number(e.target.value))} className="w-full accent-volt" />
           </div>
 
-          {intensityRow("reveal" as never, t(lang, "fx.revealLabel"), [["off", t(lang, "fx.reveal.off")], ["fade", t(lang, "fx.reveal.fade")], ["fade-up", t(lang, "fx.reveal.fadeUp")], ["slide-in", t(lang, "fx.reveal.slideIn")]])}
-          {intensityRow("cardFeedback" as never, t(lang, "fx.cardLabel"), [["off", t(lang, "fx.level.off")], ["restrained", t(lang, "fx.card.restrained")], ["lively", t(lang, "fx.card.lively")]])}
+          {intensityRow("reveal" as never, t(lang, "fx.revealLabel"), [["off", t(lang, "fx.reveal.off")], ["fade", t(lang, "fx.reveal.fade")], ["fade-up", t(lang, "fx.reveal.fadeUp")], ["slide-in", t(lang, "fx.reveal.slideIn")]], "help.fx.reveal")}
+          {intensityRow("cardFeedback" as never, t(lang, "fx.cardLabel"), [["off", t(lang, "fx.level.off")], ["restrained", t(lang, "fx.card.restrained")], ["lively", t(lang, "fx.card.lively")]], "help.fx.card")}
 
           <div className="grid gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-xs text-body">
               <input type="checkbox" name="fx_showcase_hero" checked={config.showcaseHero} onChange={(e) => setFx("showcaseHero", e.target.checked)} className="h-4 w-4 accent-volt" />
-              {t(lang, "fx.heroLabel")}
+              {t(lang, "fx.heroLabel")} <HelpHint text={t(lang, "help.fx.hero")} />
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-body">
               <input type="checkbox" name="fx_motion_off" checked={motionOff} onChange={(e) => setMotionOff(e.target.checked)} className="h-4 w-4 accent-volt" />

@@ -26,16 +26,16 @@ export default async function OverPage() {
           {t(lang, "over.p3")}
         </div>
         <div className="grid gap-3 grid-cols-2">
-          <Placeholder label="Workshop floor photo" />
-          <Placeholder label="Owner portrait" />
-          <Placeholder label="Street shot" />
-          <Placeholder label="Detail shot" />
+          <Placeholder label={t(lang, "over.phWorkshop")} />
+          <Placeholder label={t(lang, "over.phOwner")} />
+          <Placeholder label={t(lang, "over.phStreet")} />
+          <Placeholder label={t(lang, "over.phDetail")} />
         </div>
       </div>
 
       {/* Stats / thatch */}
       <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
-        {[["10+", "years experience"], ["2.400+", "completed inspections"], ["4.9/5", "platform rating"], ["Dealer", "official parts partner"]].map(([n, l]) => (
+        {[["10+", t(lang, "over.stat.years")], ["2.400+", t(lang, "over.stat.inspections")], ["4.9/5", t(lang, "over.stat.rating")], ["Dealer", t(lang, "over.stat.partner")]].map(([n, l]) => (
           <div key={l} className="rounded-xl border border-edge bg-panel py-5">
             <div className="font-display text-2xl font-bold text-volt">{n}</div>
             <div className="text-xs text-body mt-1">{l}</div>

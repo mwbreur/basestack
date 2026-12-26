@@ -3,14 +3,17 @@ import { useEffect, useState } from "react";
 import { getSlots, submitAppointment } from "@/app/(public)/contact/actions";
 import type { Service } from "@/lib/scheduling";
 import { inputCls } from "@/lib/ui"; // issue #69: single source of primitives
+import { t, type PublicLang } from "@/lib/public-i18n";
 export function AppointmentForm({
   types,
   min,
   max,
+  lang,
 }: {
   types: Service[];
   min: string;
   max: string;
+  lang: PublicLang;
 }) {
   const [service, setService] = useState(types[0].name);
   const type = types.find((t) => t.name === service) ?? types[0];
@@ -31,7 +34,7 @@ export function AppointmentForm({
         .catch(() => {
           if (active) {
             setTimes([]);
-            setError("Ophalen mislukt. Kies opnieuw een datum.");
+            setError(t(lang, "appt.loadError"));
           }
         });
     else setTimes([]);
@@ -42,8 +45,9 @@ export function AppointmentForm({
   if (done)
     return (
       <div role="status" className="rounded-xl border border-volt p-6">
-        <strong>Aanvraag ontvangen</strong>
-        <p>{done} (Amsterdam)</p>De werkplaats moet je afspraak nog bevestigen.
+        <strong>{t(lang, "appt.doneTitle")}</strong>
+        <p>{done}</p>
+        <p>{t(lang, "appt.doneNote")}</p>
       </div>
     );
   return (
@@ -58,18 +62,18 @@ export function AppointmentForm({
           const result = await submitAppointment(data);
           if (result.ok)
             setDone(
-              service +
-                " · " +
-                date.split("-").reverse().join("-") +
-                " om " +
-                data.get("time"),
+              t(lang, "appt.summary", {
+                service,
+                date: date.split("-").reverse().join("-"),
+                time: String(data.get("time")),
+              }),
             );
           else {
-            setError(result.error || "Controleer je gegevens.");
+            setError(result.error || t(lang, "appt.checkData"));
             reload((i) => i + 1);
           }
         } catch {
-          setError("Geen verbinding. Probeer opnieuw.");
+          setError(t(lang, "appt.connectionError"));
         } finally {
           setBusy(false);
         }
@@ -84,7 +88,7 @@ export function AppointmentForm({
       />
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         <label>
-          Naam *
+          {t(lang, "appt.name")}
           <input
             className={"block mt-1 " + inputCls}
             name="name"
@@ -94,7 +98,7 @@ export function AppointmentForm({
           />
         </label>
         <label>
-          Telefoon *
+          {t(lang, "appt.phone")}
           <input
             className={"block mt-1 " + inputCls}
             name="phone"
@@ -104,7 +108,7 @@ export function AppointmentForm({
           />
         </label>
         <label className="sm:col-span-2">
-          E-mail *
+          {t(lang, "appt.email")}
           <input
             className={"block mt-1 " + inputCls}
             name="email"
@@ -114,7 +118,7 @@ export function AppointmentForm({
           />
         </label>
         <label className="sm:col-span-2">
-          Service *
+          {t(lang, "appt.serviceLabel")}
           <select
             className={"block mt-1 " + inputCls}
             name="service"
@@ -145,7 +149,7 @@ export function AppointmentForm({
           </label>
         )}
         <label>
-          Datum *
+          {t(lang, "appt.date")}
           <input
             type="date"
             name="date"
@@ -161,7 +165,7 @@ export function AppointmentForm({
           />
         </label>
         <label>
-          Tijd (Amsterdam) *
+          {t(lang, "appt.time")}
           <select
             className={"block mt-1 " + inputCls}
             required
@@ -171,12 +175,12 @@ export function AppointmentForm({
           >
             <option value="">
               {!date
-                ? "Kies een datum"
+                ? t(lang, "appt.pickDate")
                 : !times
-                  ? "Laden…"
+                  ? t(lang, "appt.loading")
                   : times.length
-                    ? "Kies een tijd"
-                    : "Geen plek"}
+                    ? t(lang, "appt.pickTime")
+                    : t(lang, "appt.noSlots")}
             </option>
             {times?.map((t) => (
               <option key={t}>{t}</option>
@@ -184,7 +188,7 @@ export function AppointmentForm({
           </select>
         </label>
         <label className="sm:col-span-2">
-          Bericht
+          {t(lang, "appt.message")}
           <textarea className={"block mt-1 " + inputCls} name="message" maxLength={2000} />
         </label>
       </fieldset>
@@ -197,7 +201,7 @@ export function AppointmentForm({
         disabled={busy || !times?.length}
         className="rounded-xl bg-volt-action px-6 py-3 font-semibold disabled:opacity-50"
       >
-        {busy ? "Bezig…" : "Afspraak aanvragen →"}
+        {busy ? t(lang, "appt.busy") : t(lang, "appt.submit")}
       </button>
     </form>
   );

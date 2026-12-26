@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { submitInkoop } from "@/app/(public)/inkoop/actions";
 import { inputCls } from "@/lib/ui"; // issue #69: single source of primitives
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 const MAX_PHOTOS = 6;
 
@@ -10,10 +11,10 @@ type Values = { name: string; phone: string; email: string; kenteken: string; ad
 const emptyValues: Values = { name: "", phone: "", email: "", kenteken: "", address: "", postcode: "", mileage: "", notes: "" };
 
 /** Kenteken field: forced uppercase, auto-inserted dashes (AB-12-C). Controlled — never drops typed characters. */
-function PlateField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+function PlateField({ value, onChange, error, label }: { value: string; onChange: (v: string) => void; error?: string; label: string }) {
   return (
     <div>
-      <label className="block text-sm text-body mb-1.5">Kenteken *</label>
+      <label className="block text-sm text-body mb-1.5">{label}</label>
       <input name="kenteken" value={value} placeholder="AB-12-C" inputMode="text"
         onChange={(e) => {
           const caps = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
@@ -41,7 +42,7 @@ function Field({ label, name, value, onChange, error, ...rest }: { label: string
 }
 
 /** Inkoop (sell your bike) intake form: contact details, plate, mileage, notes, up to 6 photos. */
-export function InkoopForm() {
+export function InkoopForm({ lang }: { lang: PublicLang }) {
   const [values, setValues] = useState<Values>(emptyValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -59,8 +60,8 @@ export function InkoopForm() {
   if (done) return (
     <div className="rounded-xl border border-volt/40 bg-volt/10 p-8 text-center">
       <div className="text-3xl mb-2 text-volt">✓</div>
-      <h2 className="font-display text-xl font-bold">Bedankt! Je aanvraag is verstuurd</h2>
-      <p className="text-body mt-1 text-sm">We nemen binnen één werkdag contact met je op.</p>
+      <h2 className="font-display text-xl font-bold">{t(lang, "inkoop.form.doneTitle")}</h2>
+      <p className="text-body mt-1 text-sm">{t(lang, "inkoop.form.doneBody")}</p>
     </div>
   );
 
@@ -100,25 +101,25 @@ export function InkoopForm() {
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Naam *" name="name" value={values.name} onChange={setValue("name")} error={errors.name} autoComplete="name" />
-        <Field label="Telefoon *" name="phone" value={values.phone} onChange={setValue("phone")} error={errors.phone} placeholder="06-…" inputMode="tel" />
+        <Field label={t(lang, "inkoop.form.name")} name="name" value={values.name} onChange={setValue("name")} error={errors.name} autoComplete="name" />
+        <Field label={t(lang, "inkoop.form.phoneLabel")} name="phone" value={values.phone} onChange={setValue("phone")} error={errors.phone} placeholder="06-…" inputMode="tel" />
       </div>
-      <Field label="E-mailadres *" name="email" value={values.email} onChange={setValue("email")} error={errors.email} inputMode="email" />
+      <Field label={t(lang, "inkoop.form.email")} name="email" value={values.email} onChange={setValue("email")} error={errors.email} inputMode="email" />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <PlateField value={values.kenteken} onChange={setValue("kenteken")} error={errors.kenteken} />
-        <Field label="Kilometerstand *" name="mileage" value={values.mileage} onChange={setValue("mileage")} error={errors.mileage} inputMode="numeric" placeholder="12.345" />
+        <PlateField value={values.kenteken} onChange={setValue("kenteken")} error={errors.kenteken} label={t(lang, "inkoop.form.kenteken")} />
+        <Field label={t(lang, "inkoop.form.mileage")} name="mileage" value={values.mileage} onChange={setValue("mileage")} error={errors.mileage} inputMode="numeric" placeholder="12.345" />
       </div>
 
       <div className="grid sm:grid-cols-[140px,1fr] gap-3">
-        <Field label="Postcode *" name="postcode" value={values.postcode} onChange={setValue("postcode")} error={errors.postcode} inputMode="text" placeholder="1234 AB" />
-        <Field label="Adres *" name="address" value={values.address} onChange={setValue("address")} error={errors.address} autoComplete="street-address" placeholder="Straat + huisnummer" />
+        <Field label={t(lang, "inkoop.form.postcode")} name="postcode" value={values.postcode} onChange={setValue("postcode")} error={errors.postcode} inputMode="text" placeholder="1234 AB" />
+        <Field label={t(lang, "inkoop.form.address")} name="address" value={values.address} onChange={setValue("address")} error={errors.address} autoComplete="street-address" placeholder={t(lang, "inkoop.form.addressPlaceholder")} />
       </div>
 
       <div>
-        <label className="block text-sm text-body mb-1.5">Conditie van de motor</label>
+        <label className="block text-sm text-body mb-1.5">{t(lang, "inkoop.form.condition")}</label>
         <textarea name="notes" rows={3} value={values.notes} onChange={(e) => setValue("notes")(e.target.value)}
-          placeholder="Schade, wijzigingen, historiecijfers, verhaaltjes…"
+          placeholder={t(lang, "inkoop.form.conditionPlaceholder")}
           className={inputCls} />
       </div>
 
@@ -127,21 +128,21 @@ export function InkoopForm() {
         <div className="grid grid-cols-3 gap-2">
           {previews.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt={`Foto ${i + 1}`} className="aspect-[4/3] object-cover rounded-lg border border-edge" />
+            <img key={i} src={src} alt={t(lang, "inkoop.form.photoAlt", { n: String(i + 1) })} className="aspect-[4/3] object-cover rounded-lg border border-edge" />
           ))}
         </div>
       )}
       {photoFiles.length < MAX_PHOTOS && (
         <label className="block w-full py-3 text-center rounded-xl border border-dashed border-edge text-body hover:border-volt/60 hover:text-volt cursor-pointer text-sm transition-colors">
-          📷 Foto&apos;s toevoegen ({photoFiles.length}/{MAX_PHOTOS}) — tap om te kiezen
+          {t(lang, "inkoop.form.addPhotos", { count: String(photoFiles.length), max: String(MAX_PHOTOS) })}
           <input type="file" accept="image/*" multiple className="hidden"
             onChange={(e) => { if (e.target.files) addPhotos(Array.from(e.target.files)); e.currentTarget.value = ""; }} />
         </label>
       )}
 
       <button type="submit" disabled={busy}
-        className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-volt-action hover:bg-volt-dim text-white font-semibold glow-volt transition-colors disabled:opacity-50">
-        {busy ? "Versturen…" : "Versturen →"}
+      >
+        {busy ? t(lang, "inkoop.form.sending") : t(lang, "inkoop.form.send")}
       </button>
     </form>
   );

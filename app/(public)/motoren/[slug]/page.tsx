@@ -35,6 +35,7 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
         <BikePhotoLightbox
           photos={photos.map((p) => ({ id: p.id, url: mediaUrl(p.path) }))}
           label={`${bike.make} ${bike.model}`}
+          lang={lang}
         />
       </div>
 

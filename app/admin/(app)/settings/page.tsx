@@ -5,6 +5,8 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 import { currencyCode } from "@/lib/format";
 import { getSetting, getAdminLang } from "@/lib/db";
+import { t } from "@/lib/admin-i18n";
+import { HelpHint } from "@/components/HelpHint";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
 import { isModuleDisabled } from "@/lib/modules";
@@ -120,7 +122,7 @@ export default async function WebsiteSettingsPage() {
             <input name="kvk_number" defaultValue={site.kvk.startsWith("KvK ") ? site.kvk.slice(4) : site.kvk} placeholder="82345678" className={input} />
           </div>
           <div>
-            <label className={label}>BTW-identificatienummer</label>
+            <label className={label}>BTW-identificatienummer <HelpHint text={t(lang, "help.btwId")} /></label>
             <input name="btw_id" defaultValue={site.btw.startsWith("BTW ") ? site.btw.slice(4) : site.btw} placeholder="NL123456789B01" className={input} />
           </div>
           <div className="sm:col-span-2">
@@ -311,9 +313,9 @@ export default async function WebsiteSettingsPage() {
             ["theme_ink", "Achtergrond"],
             ["theme_panel", "Kaartkleur"],
             ["theme_edge", "Randkleur"],
-          ] as const).map(([key, labelTxt]) => (
+          ] as const).map(([key, labelTxt], i) => (
             <div key={key}>
-              <label className={label}>{labelTxt}</label>
+              <label className={label}>{labelTxt} <HelpHint text={t(lang, ["help.colorAccent", "help.colorBackground", "help.colorCard", "help.colorEdge"][i])} /></label>
               <input type="color" name={key} defaultValue={theme(key, "#8b5cf6")}
                 className="h-10 w-full rounded-lg border border-edge bg-panel cursor-pointer p-1" />
             </div>
@@ -347,7 +349,7 @@ export default async function WebsiteSettingsPage() {
       <Card collapsible title="Standaardwaarden factuur" hint="Worden als standaardvalues in het factuurformulier op /admin/service geplaatst; laat leeg voor de huidige standaardgedraging.">
         <form action={saveBusinessDefaultsAction} className="grid sm:grid-cols-3 gap-3">
           <div>
-            <label className={label}>BTW-tarief (%)</label>
+            <label className={label}>BTW-tarief (%) <HelpHint text={t(lang, "help.vatRate")} /></label>
             <input name="default_vat_rate" type="number" min="0" max="100" step="0.1" defaultValue={getSetting("default_vat_rate") ?? ""} placeholder="21" className={input} />
           </div>
           <div>

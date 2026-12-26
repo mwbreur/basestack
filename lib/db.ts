@@ -288,6 +288,10 @@ export const setAdminDensity = (username: string, density: string): { ok: boolea
 
 /* newsletter */
 db.exec("CREATE TABLE IF NOT EXISTS newsletter_subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at INTEGER DEFAULT (strftime('%s','now')))");
+/** Unsubscribe by address (case-insensitive); false when nobody with that address was on the list. */
+export const deleteNewsletterByEmail = (email: string): boolean =>
+  db.prepare("DELETE FROM newsletter_subscribers WHERE lower(email) = lower(?)").run(String(email).trim()).changes > 0;
+
 /** Returns false when the e-mail is already on the list (UNIQUE constraint). */
 export const addNewsletter = (email: string): boolean => {
   try {
@@ -295,6 +299,21 @@ export const addNewsletter = (email: string): boolean => {
     return true;
   } catch { return false; }
 };
+
+/* Newsletter management (admin ▸ Nieuwsbrief). Search is case-insensitive on email. */
+export interface NewsletterSubscriber { id: number; email: string; created_at: number }
+export const listNewsletterSubscribers = (q?: string): NewsletterSubscriber[] => {
+  const needle = String(q ?? "").trim().toLowerCase();
+  if (!needle) return db.prepare("SELECT id, email, created_at FROM newsletter_subscribers ORDER BY email COLLATE NOCASE").all() as NewsletterSubscriber[];
+  // ESCAPE '\' makes the backslash-escaped % and _ literal — SQLite's LIKE has no default
+  // escape character, so without this clause a search for "%" or "_" matched nothing.
+  return db.prepare("SELECT id, email, created_at FROM newsletter_subscribers WHERE lower(email) LIKE ? ESCAPE '\\' ORDER BY email COLLATE NOCASE")
+    .all(`%${needle.replace(/[%_]/g, (c) => "\\" + c)}%`) as NewsletterSubscriber[];
+};
+export const countNewsletterSubscribers = (): number =>
+  (db.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").get() as { n: number }).n;
+export const deleteNewsletterSubscriber = (id: number): boolean =>
+  db.prepare("DELETE FROM newsletter_subscribers WHERE id = ?").run(id).changes > 0;
 
 /* site settings (key/value) — used for admin-editable things like opening hours */
 db.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");

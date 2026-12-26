@@ -29,7 +29,7 @@ export default async function PublicLayout({ children }: { children: React.React
     <>
       {/* Issue #38B: owner-managed announcement — rendered above the nav in normal flow so it
           pushes content down instead of overlaying the sticky header or the fixed mobile tab bar. */}
-      <AnnouncementStrip />
+      <AnnouncementStrip lang={lang} />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
       <TopNav phone={site.phone} siteName={site.name} logoSrc={(() => { const rel = getSetting("brand_logo"); return rel ? mediaUrl(rel) : absPath("/logo.jpeg"); })()} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} />
       <main className="min-h-screen pb-safe">{children}</main>

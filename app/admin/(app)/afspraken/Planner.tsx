@@ -23,15 +23,15 @@ export function Settings({ result, lang }: { result?: string; lang?: string }) {
         className="space-y-4 mt-4 [&_input]:block [&_input]:w-full [&_input]:rounded [&_input]:bg-panel [&_input]:border [&_input]:border-edge [&_input]:p-2"
       >
         <p>
-          Wekelijks rooster via{" "}
+          {t(lang, "afspraken.plannerIntro")}{" "}
           <Link href="/admin/uren" className="underline">
-            openingstijden
+            {t(lang, "afspraken.hoursLink")}
           </Link>
-          . Tijden in Amsterdam, per kwartier.
+          {t(lang, "afspraken.plannerIntroTail")}
         </p>
         <div className="grid gap-3 md:grid-cols-3">
           <label>
-            Gelijktijdige afspraken
+            {t(lang, "afspraken.capacityLabel")}
             <input
               name="capacity"
               type="number"
@@ -42,7 +42,7 @@ export function Settings({ result, lang }: { result?: string; lang?: string }) {
             />
           </label>
           <label>
-            Vooraf boeken (minuten)
+            {t(lang, "afspraken.leadLabel")}
             <input
               name="lead"
               type="number"
@@ -53,7 +53,7 @@ export function Settings({ result, lang }: { result?: string; lang?: string }) {
             />
           </label>
           <label>
-            Max. dagen vooruit
+            {t(lang, "afspraken.daysLabel")}
             <input
               name="days"
               type="number"
@@ -68,54 +68,53 @@ export function Settings({ result, lang }: { result?: string; lang?: string }) {
         {[
           ...config.types,
           { name: "", minutes: 60, buffer: 0, question: "" },
-        ].map((t, i) => (
+        ].map((svc, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-4">
             <label>
-              Naam
-              <input name="name" maxLength={80} defaultValue={t.name} />
+              {t(lang, "afspraken.serviceName")}
+              <input name="name" maxLength={80} defaultValue={svc.name} />
             </label>
             <label>
-              Duur (min)
+              {t(lang, "afspraken.minutesLabel")}
               <input
                 name="minutes"
                 type="number"
                 min={1}
                 max={1439}
-                defaultValue={t.minutes}
+                defaultValue={svc.minutes}
               />
             </label>
             <label>
-              Buffer (min)
+              {t(lang, "afspraken.bufferLabel")}
               <input
                 name="buffer"
                 type="number"
                 min={0}
                 max={1439}
-                defaultValue={t.buffer}
+                defaultValue={svc.buffer}
               />
             </label>
             <label>
-              Verplichte vraag (optioneel)
+              {t(lang, "afspraken.questionLabel")}
               <input
                 name="question"
                 maxLength={160}
-                defaultValue={t.question}
+                defaultValue={svc.question}
               />
             </label>
           </div>
         ))}
         <h2>
-          Uitzonderingen · Lege uren sluiten de dag. Wis de datum om te
-          verwijderen.
+          {t(lang, "afspraken.exceptionsHeading")}
         </h2>
         {[...Object.entries(config.exceptions), ["", ""]].map(([d, r], i) => (
           <div key={i} className="grid grid-cols-2 gap-3">
             <label>
-              Datum
+              {t(lang, "afspraken.dateLabel")}
               <input name="exception" type="date" defaultValue={d} />
             </label>
             <label>
-              Uren
+              {t(lang, "afspraken.hoursLabel")}
               <input
                 name="range"
                 placeholder={t(lang, "afspraken.hoursPlaceholder")}
@@ -124,7 +123,7 @@ export function Settings({ result, lang }: { result?: string; lang?: string }) {
             </label>
           </div>
         ))}
-        <button className="rounded bg-volt-action p-2">Planning opslaan</button>
+        <button className="rounded bg-volt-action p-2">{t(lang, "afspraken.plannerSave")}</button>
       </form>
     </details>
   );
@@ -140,11 +139,11 @@ export function Week({ date, rows, lang }: { date: string; rows: AppointmentRow[
     <section>
       <nav className="flex justify-between mb-3">
         <Link href={"?week=" + start.subtract({ days: 7 }).toString()}>
-          ← Vorige
+          {t(lang, "afspraken.prevWeek")}
         </Link>
         <Link href="/admin/afspraken">{t(lang, "afspraken.allAppointments")}</Link>
         <Link href={"?week=" + start.add({ days: 7 }).toString()}>
-          Volgende →
+          {t(lang, "afspraken.nextWeek")}
         </Link>
       </nav>
       <div className="grid md:grid-cols-7 gap-1">
@@ -171,7 +170,7 @@ export function Week({ date, rows, lang }: { date: string; rows: AppointmentRow[
                     href={"#a" + r.id}
                   >
                     {r.preferred_date.slice(11, 16)} {r.name} ·{" "}
-                    {r.state || "aanvraag"}
+                    {r.state || t(lang, "afspraken.stateDefault")}
                   </a>
                 ))}
             </div>

@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { subscribeAction } from "@/app/(public)/nieuwsbrief/actions";
+import { t, type PublicLang } from "@/lib/public-i18n";
 
 /** Footer newsletter signup. Client component so it can show an inline success state. */
-export function NewsletterForm() {
+export function NewsletterForm({ lang }: { lang: PublicLang }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (done) return <p className="text-sm text-volt">Bedankt! Je staat op de hoogte. ✓</p>;
+  if (done) return <p className="text-sm text-volt">{t(lang, "newsletter.done")}</p>;
 
   return (
     <form
@@ -22,7 +23,7 @@ export function NewsletterForm() {
         if (res?.error) setError(res.error);
         else setDone(true);
       }}>
-      <input required type="email" name="email" placeholder="jij@email.nl" inputMode="email"
+      <input required type="email" name="email" placeholder={t(lang, "newsletter.placeholder")} inputMode="email"
         className="min-w-0 flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-white placeholder:text-body/50 focus:border-volt outline-none" />
       {/* honeypot (issue #9): filled by bots, never visible to humans */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />

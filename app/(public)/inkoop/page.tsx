@@ -28,7 +28,7 @@ export default async function InkoopPage() {
         ))}
       </ol>
 
-      <InkoopForm />
+      <InkoopForm lang={lang} />
     </section>
   );
 }

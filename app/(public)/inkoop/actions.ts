@@ -41,16 +41,16 @@ export async function submitInkoop(formData: FormData): Promise<InkoopResult> {
   // Abuse controls (issue #9): honeypot, per-form rate limit, content-fingerprint dedup.
   if (isHoneypot(formData)) return { ok: true }; // bot trap — report success, write nothing
   const limit = await throttle("inkoop", 3, 120_000, { globalMax: 30 }); // issue #20: per-client buckets + form-wide circuit breaker
-  if (!limit.ok) return { error: `Te veel aanvragen — probeer over ${limit.retryAfterSec} seconden opnieuw.` };
+  if (!limit.ok) return { error: t(lang, "form.rateLimit", { seconds: String(limit.retryAfterSec) }) };
   if (isDuplicate("inkoop", { name, phone, email, kenteken, mileage: String(mileage), address, postcode }, 60_000)) return { ok: true }; // exact retry within window — idempotent, no second request record
 
   // Issue #11 (PR #14): photo count/aggregate caps enforced before any record is created.
   const photos = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  if (photos.length > MAX_PHOTOS) return { error: `Maximaal ${MAX_PHOTOS} foto's per aanvraag.` };
+  if (photos.length > MAX_PHOTOS) return { error: t(lang, "form.photoMax", { max: String(MAX_PHOTOS) }) };
   const totalBytes = photos.reduce((sum, f) => sum + f.size, 0);
   if (totalBytes > MAX_AGGREGATE_BYTES) {
     const mb = Math.round(totalBytes / (1024 * 1024));
-    return { error: `De totale foto-upload is ${mb}MB — maximum is ${MAX_AGGREGATE_BYTES / (1024 * 1024)}MB. Verklein de foto's en probeer het opnieuw.` };
+    return { error: t(lang, "form.photoSizeTooBig", { mb: String(mb), max: String(MAX_AGGREGATE_BYTES / (1024 * 1024)) }) };
   }
 
   let reqId: number;

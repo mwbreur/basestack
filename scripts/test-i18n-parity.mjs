@@ -43,7 +43,14 @@ assert.deepEqual(onlyEn, [], `keys missing from NL dictionary: ${onlyEn.slice(0,
 // untranslated — single words (Home, Contact, WhatsApp…) legitimately match.
 // Explicit exemptions: values that are intentionally identical in both locales
 // ("home" and "Contact &" are valid Dutch as-is; the rest would be forced Dutch).
-const EXEMPT = new Set(["nav.ariaHome", "contact.titlePre", "detail.contactOwner"]); // valid Dutch/loanwords, identical in both locales
+const EXEMPT = new Set([
+  "nav.ariaHome", "contact.titlePre", "detail.contactOwner",
+  // valid Dutch loanwords from the i18n audit — identical in nl and en on purpose:
+  "privacy.s4.title",     // "4. Cookies" — Cookies is the Dutch term
+  "onderhoud.waLink",     // "WhatsApp {site} →" — product name + arrow
+  "appt.serviceLabel",    // "Service *" — 'service' is used in Dutch too
+  "inkoop.form.postcode", // "Postcode *" — official Dutch term
+]); // valid Dutch/loanwords, identical in both locales
 let suspect = 0;
 for (const [k, v] of Object.entries(nl)) {
   if (!EXEMPT.has(k) && en[k] === v && v.trim().split(/\s+/).length >= 2 && /[a-z]{2,}/i.test(v)) {
