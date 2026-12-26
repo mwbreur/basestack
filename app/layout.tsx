@@ -12,7 +12,7 @@ import { THEME_PRESETS, THEME_PRESET_KEY, PRESET_VARS } from "@/lib/theme-preset
 const BOOT_PRESETS = Object.fromEntries(
   Object.entries(THEME_PRESETS).map(([k, p]) => [k, { v: p.volt, d: p.voltDim, p: p.palette }])
 );
-const PRESET_BOOT = `(function(){try{var id=localStorage.getItem(${JSON.stringify(THEME_PRESET_KEY)});if(!id)return;var P=${JSON.stringify(BOOT_PRESETS)};var K=${JSON.stringify(PRESET_VARS)};var s=document.documentElement.style;var e=P[id];if(e){s.setProperty("--color-volt",e.v);s.setProperty("--color-volt-dim",e.d);if(e.p)for(var k in e.p)s.setProperty(k,e.p[k]);}else{s.removeProperty("--color-volt");s.removeProperty("--color-volt-dim");K.forEach(function(k){s.removeProperty(k);});}}catch(e){}})();`;
+const PRESET_BOOT = `(function(){try{var id=localStorage.getItem(${JSON.stringify(THEME_PRESET_KEY)});if(!id)return;var P=${JSON.stringify(BOOT_PRESETS)};var K=${JSON.stringify(PRESET_VARS)};var s=document.documentElement.style;var e=P[id];if(e){s.setProperty("--color-volt",e.v,"important");s.setProperty("--color-volt-dim",e.d,"important");if(e.p)for(var k in e.p)s.setProperty(k,e.p[k],"important");}else{s.removeProperty("--color-volt");s.removeProperty("--color-volt-dim");K.forEach(function(k){s.removeProperty(k);});}}catch(e){}})();`;
 
 // Contact details and branding are edited live in admin, so the metadata must never be cached.
 export const dynamic = "force-dynamic";

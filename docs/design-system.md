@@ -79,4 +79,6 @@ The theme picker in Settings ▸ Websitekleuren additionally offers a **Showroom
 (`showroom` in `lib/theme-presets.ts`): replayed pre-hydration by PRESET_BOOT, it swaps the same surface and
 text tokens site-wide while the storefront layout stays classic — the owner-controlled theme switch remains
 the only route to the Showroom layout. "Standaard" clears every preset variable (`PRESET_VARS`), so no
-override lingers after switching back.
+override lingers after switching back. Preset vars are set with important-grade inline priority so a stored
+visitor preset always wins over the owner's body-level override vars; "Standaard" removes them and the owner
+palette (or stylesheet defaults) shows through again.

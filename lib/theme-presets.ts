@@ -55,7 +55,9 @@ export function applyPreset(el: HTMLElement, id: string): void {
     for (const v of PRESET_VARS) el.style.removeProperty(v);
     return;
   }
-  el.style.setProperty("--color-volt", p.volt);
-  el.style.setProperty("--color-volt-dim", p.voltDim);
-  for (const [k, v] of Object.entries(p.palette ?? {})) el.style.setProperty(k, v);
+  // "important" so the visitor choice beats the owner overrides that layout.tsx renders as inline
+  // --color-* vars on <body> — body-level declarations otherwise shadow html-level ones everywhere.
+  el.style.setProperty("--color-volt", p.volt, "important");
+  el.style.setProperty("--color-volt-dim", p.voltDim, "important");
+  for (const [k, v] of Object.entries(p.palette ?? {})) el.style.setProperty(k, v, "important");
 }
