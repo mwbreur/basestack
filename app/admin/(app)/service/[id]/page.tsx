@@ -241,41 +241,67 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
         )}
         {!issued&&<form action={saveInvoiceAction} className="rounded-xl border border-edge bg-panel/40 p-4 space-y-3">
           <input type="hidden" name="job_id" value={jobId} />
-          <div className="grid gap-2 md:grid-cols-2">
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblCustomerName")}</span>
-              <input name="customer_name" defaultValue={invoice?.customer_name ?? job.customer_name ?? ""} placeholder={t(lang, "service.phCustomerName")} maxLength={120} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblCustomerAddress")}</span>
-              <input name="customer_address" defaultValue={invoice?.customer_address ?? ""} placeholder={t(lang, "service.phCustomerAddress")} maxLength={200} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblInvoiceNumber")}</span>
-              <input name="invoice_number" defaultValue={invoice?.invoice_number ?? ""} placeholder={t(lang, "service.phInvoiceNumber")} maxLength={40} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblInvoiceDate")}</span>
-              <input name="invoice_date" type="date" defaultValue={invoice?.invoice_date ?? todayISO()} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblDelivery")}</span>
-              <input name="delivery_text" defaultValue={invoice?.delivery_text ?? ""} placeholder={t(lang, "service.phDelivery")} maxLength={120} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblVatRate")}</span>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <fieldset className="min-w-0 rounded-xl border border-edge bg-ink/40 p-4">
+              <legend className="px-2 text-sm font-semibold text-white">{t(lang, "service.customerDetails")}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblCustomerName")}</span>
+                  <input name="customer_name" defaultValue={invoice?.customer_name ?? job.customer_name ?? ""} placeholder={t(lang, "service.phCustomerName")} maxLength={120} className={inp} /></label>
+                <label className="min-w-0 space-y-1">
+                  <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_city")}</span>
+                  <input name="customer_city" defaultValue={invoice?.customer_city ?? ""} maxLength={80} className={inp} />
+                  </label>
+                <label className="min-w-0 space-y-1">
+                  <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_postcode")}</span>
+                  <input name="customer_postcode" defaultValue={invoice?.customer_postcode ?? ""} maxLength={16} className={inp} />
+                  </label>
+                <label className="min-w-0 space-y-1 sm:col-span-2">
+                  <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_street")}</span>
+                  <input name="customer_street" defaultValue={invoice?.customer_street ?? (invoice && !invoice.customer_city && !invoice.customer_postcode && !invoice.customer_house_number && !invoice.customer_addition ? invoice.customer_address ?? "" : "")} maxLength={200} className={inp} />
+                  </label>
+                <label className="min-w-0 space-y-1">
+                  <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_house_number")}</span>
+                  <input name="customer_house_number" defaultValue={invoice?.customer_house_number ?? ""} maxLength={12} className={inp} />
+                  </label>
+                <label className="min-w-0 space-y-1">
+                  <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_addition")}</span>
+                  <input name="customer_addition" defaultValue={invoice?.customer_addition ?? ""} maxLength={24} className={inp} />
+                  </label>
+              </div>
+            </fieldset>
+            <fieldset className="min-w-0 rounded-xl border border-edge bg-ink/40 p-4">
+              <legend className="px-2 text-sm font-semibold text-white">{t(lang, "service.companyDetails")}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblSellerName")}</span>
+                  <input name="seller_name" defaultValue={invoice?.seller_name ?? site.name} maxLength={120} className={inp} /></label>
+                <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblSellerAddress")}</span>
+                  <input name="seller_address" defaultValue={invoice?.seller_address ?? `${site.address.street}, ${site.address.zip} ${site.address.city}`} maxLength={200} className={inp} /></label>
+                <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblKvk")}</span>
+                  <input name="kvk_number" defaultValue={invoice?.kvk_number ?? site.kvk} maxLength={40} className={inp} /></label>
+                <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblBtwId")}</span>
+                  <input name="btw_id" defaultValue={invoice?.btw_id ?? site.btw} maxLength={60} className={inp} /></label>
+                <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">IBAN</span>
+                  <input name="iban" defaultValue={invoice?.iban ?? ""} placeholder="NL00 BANK 0000 0000 00" maxLength={40} className={inp} /></label>
+              </div>
+            </fieldset>
+          </div>
+          <div className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblInvoiceNumber")}</span>
+                <input name="invoice_number" defaultValue={invoice?.invoice_number ?? ""} placeholder={t(lang, "service.phInvoiceNumber")} maxLength={40} className={inp} /></label>
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblInvoiceDate")}</span>
+                <input name="invoice_date" type="date" defaultValue={invoice?.invoice_date ?? todayISO()} className={inp} /></label>
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblDelivery")}</span>
+                <input name="delivery_text" defaultValue={invoice?.delivery_text ?? ""} placeholder={t(lang, "service.phDelivery")} maxLength={120} className={inp} /></label>
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblVatRate")}</span>
                 <select name="vat_rate" defaultValue={String(invoice?.vat_rate ?? resolveVatRate())} className={inp}>
                 <option value="21">{t(lang, "service.vatStandard")}</option>
                 <option value="9">9%</option>
                 <option value="0">0%</option>
-              </select></label>
-          </div>
-          <div className="grid gap-2 md:grid-cols-4">
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblSellerName")}</span>
-              <input name="seller_name" defaultValue={invoice?.seller_name ?? site.name} maxLength={120} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblSellerAddress")}</span>
-              <input name="seller_address" defaultValue={invoice?.seller_address ?? `${site.address.street}, ${site.address.zip} ${site.address.city}`} maxLength={200} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblKvk")}</span>
-              <input name="kvk_number" defaultValue={invoice?.kvk_number ?? site.kvk} maxLength={40} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblBtwId")}</span>
-              <input name="btw_id" defaultValue={invoice?.btw_id ?? site.btw} maxLength={60} className={inp} /></label>
-          </div>
-          <div className="grid gap-2 md:grid-cols-3">
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">IBAN</span>
-              <input name="iban" defaultValue={invoice?.iban ?? ""} placeholder="NL00 BANK 0000 0000 00" maxLength={40} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblPaymentTerms")}</span>
-              <input name="payment_terms" defaultValue={invoice?.payment_terms ?? (resolveDefaultPaymentTerms() ?? "")} placeholder={t(lang, "service.phPaymentTerms")} maxLength={120} className={inp} /></label>
-            <label className="space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblReference")}</span>
-              <input name="reference" defaultValue={invoice?.reference ?? ""} placeholder={t(lang, "service.phReference")} maxLength={120} className={inp} /></label>
+                </select></label>
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblPaymentTerms")}</span>
+                <input name="payment_terms" defaultValue={invoice?.payment_terms ?? (resolveDefaultPaymentTerms() ?? "")} placeholder={t(lang, "service.phPaymentTerms")} maxLength={120} className={inp} /></label>
+            <label className="min-w-0 space-y-1"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblReference")}</span>
+                <input name="reference" defaultValue={invoice?.reference ?? ""} placeholder={t(lang, "service.phReference")} maxLength={120} className={inp} /></label>
           </div>
           <button type="submit" className="px-5 py-2 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors w-fit">
             {t(lang, "service.saveDraft")}

@@ -136,9 +136,19 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   const vatRaw = String(formData.get("vat_rate") ?? "").trim() || String(resolveVatRate());
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(vatRaw)||Number(vatRaw)>100)return
   const vatRate = Number(vatRaw);
+  const address = {
+    customer_city: text("customer_city", 80),
+    customer_postcode: text("customer_postcode", 16),
+    customer_street: text("customer_street", 200),
+    customer_house_number: text("customer_house_number", 12),
+    customer_addition: text("customer_addition", 24),
+  };
+  const street = [address.customer_street, address.customer_house_number, address.customer_addition].filter(Boolean).join(" ");
+  const city = [address.customer_postcode, address.customer_city].filter(Boolean).join(" ");
   saveInvoice(jobId, {
     customer_name: text("customer_name", 120),
-    customer_address: text("customer_address", 200),
+    ...address,
+    customer_address: [street, city].filter(Boolean).join(", ") || text("customer_address", 200),
     invoice_number: text("invoice_number", 40),
     invoice_date: text("invoice_date", 10),
     delivery_text: text("delivery_text", 120),

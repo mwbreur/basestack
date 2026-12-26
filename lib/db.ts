@@ -568,6 +568,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS invoices (
 /* Migration (2026-12-22): wettelijk verplichte factuurvelden. Added idempotently so
    existing databases keep their rows while gaining the new columns. */
 const INVOICE_EXTRA_COLUMNS: [string, string][] = [
+  ["customer_city", "TEXT"],
+  ["customer_postcode", "TEXT"],
+  ["customer_street", "TEXT"],
+  ["customer_house_number", "TEXT"],
+  ["customer_addition", "TEXT"],
   ["customer_address", "TEXT"], ["invoice_number", "TEXT"], ["invoice_date", "TEXT"],
   ["issued_at", "INTEGER"], ["issued_snapshot", "TEXT"],
   ["delivery_text", "TEXT"], ["vat_rate", "REAL"],
@@ -693,6 +698,12 @@ export const jobTotalCents = (jobId: number): number => {
 };
 
 export interface InvoiceRow {
+  customer_city?: string | null;
+  customer_postcode?: string | null;
+  customer_street?: string | null;
+  customer_house_number?: string | null;
+  customer_addition?: string | null;
+
   id: number; job_id: number; customer_name: string | null; total_cents: number; created_at: number;
   customer_address: string | null; invoice_number: string | null; invoice_date: string | null;
   delivery_text: string | null; vat_rate: number | null;
@@ -700,6 +711,12 @@ export interface InvoiceRow {
   iban: string | null; payment_terms: string | null; reference: string | null;
 }
 export interface InvoiceFields {
+  customer_city?: string | null;
+  customer_postcode?: string | null;
+  customer_street?: string | null;
+  customer_house_number?: string | null;
+  customer_addition?: string | null;
+
   customer_name?: string | null; customer_address?: string | null; invoice_number?: string | null;
   invoice_date?: string | null; delivery_text?: string | null; vat_rate?: number | null;
   seller_name?: string | null; seller_address?: string | null; kvk_number?: string | null; btw_id?: string | null;
@@ -709,16 +726,20 @@ export interface InvoiceFields {
 export const saveInvoice = (jobId: number, f: InvoiceFields): InvoiceRow => {
   const total = jobTotalCents(jobId);
   if (!getInvoiceForJob(jobId)) {
-    db.prepare(`INSERT INTO invoices (job_id, customer_name, customer_address, invoice_number, invoice_date, delivery_text, vat_rate,
+    db.prepare(`INSERT INTO invoices (job_id, customer_name, customer_address, customer_city, customer_postcode, customer_street, customer_house_number, customer_addition, invoice_number, invoice_date, delivery_text, vat_rate,
       seller_name, seller_address, kvk_number, btw_id, iban, payment_terms, reference, total_cents)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(jobId, f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(jobId, f.customer_name ?? null, f.customer_address ?? null,
+        f.customer_city ?? null, f.customer_postcode ?? null, f.customer_street ?? null, f.customer_house_number ?? null, f.customer_addition ?? null,
+        f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
         f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total);
   } else {
-    db.prepare(`UPDATE invoices SET customer_name=?, customer_address=?, invoice_number=?, invoice_date=?, delivery_text=?, vat_rate=?,
+    db.prepare(`UPDATE invoices SET customer_name=?, customer_address=?, customer_city=?, customer_postcode=?, customer_street=?, customer_house_number=?, customer_addition=?, invoice_number=?, invoice_date=?, delivery_text=?, vat_rate=?,
       seller_name=?, seller_address=?, kvk_number=?, btw_id=?, iban=?, payment_terms=?, reference=?, total_cents=? WHERE job_id=?`)
-      .run(f.customer_name ?? null, f.customer_address ?? null, f.invoice_number ?? null, f.invoice_date ?? null,
+      .run(f.customer_name ?? null, f.customer_address ?? null,
+        f.customer_city ?? null, f.customer_postcode ?? null, f.customer_street ?? null, f.customer_house_number ?? null, f.customer_addition ?? null,
+        f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
         f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total, jobId);
   }
