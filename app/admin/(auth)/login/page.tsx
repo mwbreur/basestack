@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
+import BrandLogo from "@/components/BrandLogo";
+import { site } from "@/lib/site";
 import { currentUser } from "@/lib/auth";
 import { absPath } from "@/lib/absPath";
 
-export const metadata: Metadata = { title: "Admin inloggen — MotoSchurink" };
+// The brand name is owner-configurable (site_name setting), so metadata must be
+// computed per request rather than frozen at build time.
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: `Admin inloggen — ${site.name}` };
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -15,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="font-display text-2xl font-black tracking-tight text-white">Moto<span className="text-volt">Schurink</span></div>
+          <BrandLogo className="font-display text-2xl font-black tracking-tight" />
           <div className="text-body text-sm mt-1">Beheer login</div>
         </div>
 

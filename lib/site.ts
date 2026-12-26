@@ -57,6 +57,25 @@ export const site = {
 
 export const waLink = (text = `Hallo, interesse in een motor bij ${site.name}`) => whatsappUrl(text);
 
+/**
+ * Split a brand name into two tones for the wordmark rendering.
+ * "Moto Schurink" → head "Moto ", accent "Schurink";
+ * camelCase "MotoSchurink" → head "Moto", accent "Schurink";
+ * a single word ("Lego") → head "Lego", accent "" (rendered whole, no split).
+ * Pure function so it is unit-testable without the DB.
+ */
+export function brandParts(name: string): { head: string; accent: string } {
+  const n = name.trim();
+  if (!n) return { head: "", accent: "" };
+  const spaceIdx = n.lastIndexOf(" ");
+  if (spaceIdx > 0 && spaceIdx < n.length - 1) {
+    return { head: n.slice(0, spaceIdx + 1), accent: n.slice(spaceIdx + 1).trim() };
+  }
+  const camel = /^(.*?[a-z])([A-Z].*)$/.exec(n);
+  if (camel && camel[1].length >= 2) return { head: camel[1], accent: camel[2] };
+  return { head: n, accent: "" };
+}
+
 /** WhatsApp click-to-chat link (digits-only number) */
 export function whatsappUrl(text: string) {
   return `https://wa.me/${site.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;

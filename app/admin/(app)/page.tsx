@@ -1,12 +1,17 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { listBikes, listInkoop, listAppointments, listAudit, listEnquiries } from "@/lib/db";
+import { site } from "@/lib/site";
 import { cardCls } from "@/lib/ui"; // Issue #24 §1 primitive — never re-declare locally (drift guard)
 import { currentUser } from "@/lib/auth"; // Issue #77: live-role reads for permission-aware rendering
 import { getUser, getAdminLang } from "@/lib/db";
 import { hasPerm, type Area } from "@/lib/permissions";
 import { t } from "@/lib/admin-i18n";
 
-export const metadata = { title: "Dashboard — MotoSchurink admin" };
+// Brand name is owner-configurable (site_name) → per-request metadata, never build-frozen.
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: `Dashboard — ${site.name} admin` };
+}
 
 const CARDS: { href: string; label: string; desc: string; area: Area }[] = [
   // Issue #77: `area` drives permission-aware rendering — cards for areas the viewer's
@@ -68,7 +73,7 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <header>
         <h1 className="font-display text-2xl md:text-3xl font-bold">{t(lang, "dashboard.title")}</h1>
-        <p className="text-body text-sm mt-1">{t(lang, "dashboard.subtitle")}</p>
+        <p className="text-body text-sm mt-1">{t(lang, "dashboard.subtitle").replace("{site}", site.name)}</p>
       </header>
 
       {/* Issue #24 §2: global quick actions — issue #77: area-gated per live role */}
