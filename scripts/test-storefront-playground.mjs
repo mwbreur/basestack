@@ -109,31 +109,34 @@ for (const [id, config] of [["elegant-depth", { fixedBackdrop: "subtle", overlay
   }
 }
 
-// ── 7. i18n completeness: every fx.* chrome key the component reads resolves in BOTH dicts ──
-const comp = readFileSync("components/StorefrontPlayground.tsx", "utf8");
-const chromeKeys = [...new Set([...comp.matchAll(/\bt\(lang,\s*"(fx\.[^"]+)"\)/g)].map((m) => m[1]))];
-assert.ok(chromeKeys.length >= 20, `playground chrome reads ${chromeKeys.length} distinct fx.* keys (expected 40+)`);
+// ── 7. Playground UI retired (owner decision 2026-12-26): component deleted, page free of references ──
+import { existsSync } from "node:fs";
+assert.ok(!existsSync("components/StorefrontPlayground.tsx"), "playground component is gone — owner retired the advanced sandbox");
+const settingsPage = readFileSync("app/admin/(app)/settings/page.tsx", "utf8");
+assert.ok(!settingsPage.includes("StorefrontPlayground") && !settingsPage.includes("playgroundTitle") && !settingsPage.includes("saveStorefrontFxAction"), "settings page has no playground references left");
+const actionsSrc = readFileSync("app/admin/(app)/settings/actions.ts", "utf8");
+assert.ok(!actionsSrc.includes("export async function saveStorefrontFxAction") && !actionsSrc.includes("export async function resetStorefrontFxAction"), "playground-only actions removed");
+// the wizard MUST stay wired — the owner explicitly kept it
+assert.ok(settingsPage.includes("<StorefrontWizard") && settingsPage.includes("saveStorefrontWizardAction") && settingsPage.includes("resetStorefrontWizardAction"), "storefront customizer (wizard) is still on the page");
+// fx storage stays: layout.tsx and the wizard both consume lib/storefront-playground + fx_* keys
+const layout = readFileSync("app/layout.tsx", "utf8");
+assert.ok(layout.includes("resolveStorefrontFx"), "public side still resolves published fx settings");
+// every fx.* dictionary key (wizard chrome) resolves in BOTH dicts — no silent fallback
+for (const key of ["fx.level.off"]) {
+  assert.notEqual(t("nl", key), key, `nl dictionary resolves ${key}`);
+  assert.notEqual(t("en", key), key, `en dictionary resolves ${key}`);
+}
+const wiz = readFileSync("components/StorefrontWizard.tsx", "utf8");
+const chromeKeys = [...new Set([...wiz.matchAll(/\bt\(lang,\s*"(fx\.[^"]+)"\)/g)].map((m) => m[1]))];
 for (const key of chromeKeys) {
   assert.notEqual(t("nl", key), key, `nl dictionary is missing ${key}`);
   assert.notEqual(t("en", key), key, `en dictionary is missing ${key}`);
 }
-// every literal checkbox the component renders must be persisted by the action or FX_FIELDS
-for (const name of new Set([...comp.matchAll(/name="(fx_[a-z_]+)"/g)].map((m) => m[1]))) {
-  assert.ok(
-    name === "fx_showcase_hero" || name === FX_MOTION_OFF_KEY || FX_FIELDS.some((f) => f.key === name),
-    `form field ${name} is covered (FX_FIELDS, FX_MOTION_OFF_KEY or the showcase special case in actions.ts)`,
-  );
-}
-// ── 8. form-field-name drift guard (bug 2026-12-26: publishing silently stored defaults) ──
-// The radios/range used to hand-write names ("fx-ambient", "fx-fixedBackdrop") that no FX_FIELDS
-// key matched, so actions.ts read undefined for every control and persisted the baseline. The
-// component must derive every effect-input name from FX_FIELDS — nothing hand-written.
-assert.ok(!/name=[{"`]fx-/.test(comp), 'no dash-prefixed "fx-" form names may exist — they never match FX_FIELDS keys');
-assert.ok(/name=\{FX_FIELD_NAME\[effect\]\}/.test(comp), "radio inputs derive their name from the FX_FIELDS-derived map");
-assert.ok(/name=\{FX_FIELD_NAME\.overlayStrength\}/.test(comp), "the overlay-strength range submits its settings key (it had no name at all before)");
-// the derivation must cover every persisted effect field exactly once
-const derived = [...comp.matchAll(/FX_FIELD_NAME/g)].length >= 3; // map definition + radios + range
-assert.ok(derived, "component builds FX_FIELD_NAME from FX_FIELDS and uses it for radios and range");
+
+// ── 8. form-field-name drift guard survives in the wizard (bug 2026-12-26: publishing silently stored defaults) ──
+// The wizard derives every hidden fx input name from FX_FIELDS — same single source of truth, nothing hand-written.
+assert.ok(!/name=[{"`]fx-/.test(wiz), 'no dash-prefixed "fx-" form names may exist — they never match FX_FIELDS keys');
+assert.ok(/FX_FIELDS\.map\(\(f\)/.test(wiz), "wizard iterates FX_FIELDS for its hidden inputs (names cannot drift from the storage layer)");
 for (const f of FX_FIELDS) {
   assert.ok(typeof f.key === "string" && f.key.startsWith("fx_"), `settings key ${f.key} keeps the fx_ snake_case convention`);
 }

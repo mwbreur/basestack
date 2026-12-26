@@ -132,19 +132,19 @@ for (const id of expectedIds) {
 }
 assert.deepEqual(publishThemeVars("garbage"), [], "unknown id publishes nothing");
 
-// ── 7. static wiring: component + action + i18n staging file stay in sync ────────────
-const comp = readFileSync("components/StorefrontPlayground.tsx", "utf8");
+// ── 7. static wiring: wizard (playground UI retired 2026-12-26) + action stay in sync ──
+const comp = readFileSync("components/StorefrontWizard.tsx", "utf8"); // the customizer inherited every publish responsibility
 const actions = readFileSync("app/admin/(app)/settings/actions.ts", "utf8");
 
 // the hidden storefront_theme input rides the SAME onPublish form and carries the draft selection
 assert.match(comp, /name="storefront_theme"/, "component posts the hidden storefront_theme field");
-assert.match(comp, /value=\{themeId\}/, "the hidden input carries the local draft theme id (never the live site)");
-// issue #91 drift guard must still hold: fx inputs keep deriving names from FX_FIELDS
-assert.match(comp, /name=\{FX_FIELD_NAME\[effect\]\}/, "fx radio names still derive from FX_FIELDS (not reverted)");
-assert.match(comp, /name=\{FX_FIELD_NAME\.overlayStrength\}/, "fx overlay range still submits its settings key");
+assert.match(comp, /value=\{config\.themeId\}/, "the hidden input carries the local draft theme id (never the live site)");
+// issue #91 drift guard must still hold: the wizard derives fx input names from FX_FIELDS (single source of truth)
+assert.ok(!/name=[{"`]fx-/.test(comp), 'no dash-prefixed "fx-" form names — they never match FX_FIELDS keys');
+assert.match(comp, /FX_FIELDS\.map\(\(f\)/, "wizard fx inputs iterate FX_FIELDS (names cannot drift from the storage layer)");
 // the action validates + stores the id and writes the bridge keys
 assert.match(actions, /sanitizeStorefrontThemeId/, "saveStorefrontFxAction sanitises storefront_theme");
-assert.match(actions, /setSetting\("storefront_theme", id\)/, "validated id is persisted");
+assert.match(actions, /const themeId = sanitizeStorefrontThemeId\(themeRaw\);[\s\S]{0,120}setSetting\("storefront_theme", themeId\)/, "wizard action validates the id, then persists it");
 assert.match(actions, /publishThemeVars/, "publish writes the four theme_* bridge keys");
 assert.match(actions, /for \(const \[key\] of publishThemeVars\("classic"\)\) setSetting\(key, ""\)/, "reset clears storefront_theme AND the bridge keys");
 
@@ -156,7 +156,11 @@ const refs = new Set([
   ...[...comp.matchAll(/"(fx\.theme\.[^"]+)"/g)].map((m) => m[1]),
   ...[...libThemes.matchAll(/"(fx\.theme\.[^"]+)"/g)].map((m) => m[1]),
 ]);
-assert.ok(refs.size >= 14, `gallery references ${refs.size} fx.theme.* keys (labels+descs+chrome)`);
+// The gallery UI moved into the wizard's theme step; labels are built dynamically
+// (`fx.theme.${id}.label`), so only chrome + lib references are statically greppable.
+// Every dictionary still carries the full set (parity guard enforces it) — this guard now
+// asserts the statically-referenced subset stays wired in BOTH dictionaries.
+assert.ok(refs.size >= 8, `theme lib + wizard reference ${refs.size} fx.theme.* keys statically`);
 const dicts = loadAdminDicts();
 for (const key of refs) {
   assert.ok(dicts.nl[key], `nl dictionary has ${key}`);

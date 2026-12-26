@@ -94,6 +94,10 @@ export async function saveStorefrontThemeAction(formData: FormData): Promise<voi
   const theme = String(formData.get(STOREFRONT_THEME_KEY) ?? "");
   if ((STOREFRONT_THEMES as readonly string[]).includes(theme)) {
     setSetting(STOREFRONT_THEME_KEY, theme);
+    // Keep the quick theme picker consistent with the customizer: the palette bridge keys
+    // (theme_volt/ink/panel/edge/accent) must follow the layout id, or a later wizard publish
+    // leaves a half-applied identity behind (audit 2026-12-26).
+    for (const [key, value] of publishThemeVars(theme)) setSetting(key, value);
     revalidateSite();
   }
   await actionRedirect("/admin/settings");
@@ -219,52 +223,10 @@ export async function saveModulesAction(formData: FormData): Promise<void> {
   await actionRedirect("/admin/settings");
 }
 
-/** Issue #91: persist the storefront-effect experiment. Publishing is deliberate — every
- * other control is local state until this form posts. Empty/unchecked inputs clear the
- * override so the default treatment shows again (same convention as setIfPresent above). */
-export async function saveStorefrontFxAction(formData: FormData): Promise<void> {
-  await requirePerm("settings");
-  const raw: Record<string, string | undefined> = {};
-  for (const f of FX_FIELDS) raw[f.key] = formData.get(f.key)?.toString();
-  const parsed = sanitizeFx(raw); // never throws — unknown/garbage values fall back to defaults
-  const values = parsed as unknown as Record<string, string | number>;
-  for (const f of FX_FIELDS) setSetting(f.key, String(values[f.effect]));
-  setSetting(FX_MOTION_OFF_KEY, formData.get(FX_MOTION_OFF_KEY) === "on" ? "on" : "");
-  // Special case outside FX_FIELDS: example H (bold showcase hero) is its own opt-in flag.
-  setSetting("fx_showcase_hero", formData.get("fx_showcase_hero") === "on" ? "on" : "");
-  // Issue #98 — theme gallery publish. The gallery posts a hidden storefront_theme=<id> through this
-  // same form; only validated ids are stored, unknown/garbage values are ignored entirely (the rest
-  // of the fx settings above still persist normally). DELIBERATE BRIDGE until PR #93's full
-  // storefront-theme system merges: app/layout.tsx renders exactly theme_volt/theme_ink/theme_panel/
-  // theme_edge as inline <body> vars, so a non-classic publish ALSO writes those four keys from the
-  // selected palette; classic publishes "" for all four so the globals.css defaults return. Do not
-  // "fix" this by touching layout.tsx — PR #93 replaces it with full-token persistence.
-  const themeRaw = formData.get("storefront_theme");
-  if (themeRaw !== null) {
-    const id = sanitizeStorefrontThemeId(themeRaw);
-    if (id) {
-      setSetting("storefront_theme", id);
-      for (const [key, value] of publishThemeVars(id)) setSetting(key, value);
-    }
-  }
-  revalidateSite();
-  await actionRedirect("/admin/settings#fx");
-}
-
-/** Issue #91: clear every playground override so the preview returns to baseline. */
-export async function resetStorefrontFxAction(): Promise<void> {
-  await requirePerm("settings");
-  for (const f of FX_FIELDS) setSetting(f.key, ""); // empty revision = applies the default
-  setSetting(FX_MOTION_OFF_KEY, "");
-  setSetting("fx_showcase_hero", "");
-  // Issue #98: reset also clears the theme choice and its four layout-rendered bridge keys, so the
-  // storefront returns fully to the shipped baseline (classic = defaults). Same bridge caveat as in
-  // saveStorefrontFxAction — PR #93 will supersede this with proper full-theme persistence.
-  setSetting("storefront_theme", "");
-  for (const [key] of publishThemeVars("classic")) setSetting(key, "");
-  revalidateSite();
-  await actionRedirect("/admin/settings#fx");
-}
+// saveStorefrontFxAction / resetStorefrontFxAction (Issue #91 playground) removed 2026-12-26:
+// the owner retired the playground UI; the wizard's publish/reset covers the same fx_* keys and
+// app/layout.tsx still consumes them. The fx storage layer (lib/storefront-playground.ts, FX_FIELDS,
+// sanitizeFx) stays — it is the single storage both entry points wrote to.
 
 /** Storefront Appearance Customizer — the guided wizard's single publish action. One form posts
  * every draft value; each field is validated here against its allowed set (garbage falls back to
@@ -272,7 +234,7 @@ export async function resetStorefrontFxAction(): Promise<void> {
  * entry points); structure rides the layout_* keys rendered by app/layout.tsx <body> attributes. */
 export async function saveStorefrontWizardAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
-  // Step 4 — effects (identical validation path as saveStorefrontFxAction).
+  // Step 4 — effects (same sanitizeFx validation path the playground action used before it was removed).
   const raw: Record<string, string | undefined> = {};
   for (const f of FX_FIELDS) raw[f.key] = formData.get(f.key)?.toString();
   const effects = sanitizeFx(raw);

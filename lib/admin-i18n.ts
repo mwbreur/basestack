@@ -723,7 +723,7 @@ const NL: Dict = {
   "wiz.back": "Terug",
   "wiz.next": "Volgende",
   "wiz.skip": "Stap overslaan",
-  "wiz.publish": "Publiceer uiterlijk",
+  "wiz.publish": "Concept publiceren",
   "wiz.reset": "Herstel standaardinstellingen",
   "wiz.undo": "Ongedaan maken",
   "wiz.redo": "Opnieuw",
@@ -836,9 +836,9 @@ const NL: Dict = {
   "settings.contactHint": "Deze gegevens verschijnen in de navigatiebalk, op de contactpagina en in de footer.",
   "settings.socialsHint": "Links die in de footer worden getoond — gebruik een volledige URL inclusief https://",
   "settings.runWizard": "Setupwizard starten",
-  "settings.resetDefaults": "Terug naar standaardwaarden",
+
   "settings.customizerTitle": "Storefront-weergave — customizer",
-  "settings.playgroundTitle": "Storefront-weergave — playground (geavanceerd)",
+
   // confirm dialogs that were hardcoded English
   "categories.deleteCatConfirm": "Categorie '{label}' verwijderen? Dit kan niet ongedaan worden gemaakt.",
   "categories.archiveFieldConfirm": "Veld '{label}' archiveren? Het veld wordt overal verborgen, maar opgeslagen waarden blijven bewaard — je kunt het terugzetten door het te activeren. Dit is niet-destructief.",
@@ -1552,7 +1552,7 @@ const EN: Dict = {
   "wiz.back": "Back",
   "wiz.next": "Next",
   "wiz.skip": "Skip step",
-  "wiz.publish": "Publish appearance",
+  "wiz.publish": "Publish concept",
   "wiz.reset": "Reset to defaults",
   "wiz.undo": "Undo",
   "wiz.redo": "Redo",
@@ -1659,9 +1659,9 @@ const EN: Dict = {
   "settings.contactHint": "This info shows in the nav bar, contact page and footer.",
   "settings.socialsHint": "Links shown in the footer — use a full URL including https://",
   "settings.runWizard": "Run setup wizard",
-  "settings.resetDefaults": "Reset to defaults",
+
   "settings.customizerTitle": "Storefront appearance — customizer",
-  "settings.playgroundTitle": "Storefront appearance — playground (advanced)",
+
   "categories.deleteCatConfirm": "Delete category '{label}'? This cannot be undone.",
   "categories.archiveFieldConfirm": "Archive field '{label}'? The field is hidden everywhere, but stored values are preserved — you can restore it by re-activating. This is non-destructive.",
   "categories.deleteFieldConfirm": "Delete field '{label}'? This cannot be undone. The field is only removable when no stored values exist (archive it instead).",

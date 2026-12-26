@@ -25,12 +25,9 @@ import {
   saveCurrencyAction,
   saveBusinessDefaultsAction,
   saveModulesAction,
-  saveStorefrontFxAction,
-  resetStorefrontFxAction,
   saveStorefrontWizardAction,
   resetStorefrontWizardAction,
 } from "./actions";
-import { StorefrontPlayground } from "@/components/StorefrontPlayground";
 import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
 import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
@@ -61,7 +58,7 @@ function Card({ title, hint, children, id }: { title: string; hint?: string; chi
 
 export default async function WebsiteSettingsPage() {
   const user = await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
-  const lang = getAdminLang(user.username); // Issue #62/#91: per-admin language for playground chrome
+  const lang = getAdminLang(user.username); // Issue #62/#91: per-admin language for the customizer chrome
   const logoRel = getSetting("brand_logo");
   const faviconRel = getSetting("brand_favicon");
   const announcementEnabled = getSetting("announcement_enabled") === "true";
@@ -73,7 +70,7 @@ export default async function WebsiteSettingsPage() {
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
   // Issue #23 slice 1: the currency selector shows the effective value (settings override, else EUR default)
   const currencySetting = currencyCode();
-  // Issue #91: resolved published fx state — experimenting never writes, only the publish form does
+  // Issue #91: resolved published fx state — only the wizard's publish action writes it
   const fx = resolveStorefrontFx(getSetting);
   // Storefront Appearance Customizer: stored JSON snapshot is the wizard baseline; garbage falls back to defaults.
   let wizardInitial = wizardDefaults();
@@ -82,8 +79,8 @@ export default async function WebsiteSettingsPage() {
     if (raw) wizardInitial = sanitizeWizardConfig(JSON.parse(raw));
   } catch { /* corrupt draft — start from defaults, never break the page */ }
   const storedThemeId = getSetting("storefront_theme");
-  if (storedThemeId) wizardInitial.themeId = storedThemeId; // theme choice also lives on its own key (playground writes it)
-  wizardInitial.effects = { ...fx.config, motionOff: fx.motionOff }; // playground-published effects are the wizard's starting point
+  if (storedThemeId) wizardInitial.themeId = storedThemeId; // theme choice also lives on its own key (quick picker + wizard write it)
+  wizardInitial.effects = { ...fx.config, motionOff: fx.motionOff }; // any previously published fx_* settings seed the wizard (the playground UI is gone — owner decision 2026-12-26)
   wizardInitial.display = sanitizeItemDisplay(getSetting("fx_display")); // item display lives on its own key (same pattern as theme)
 
   return (
@@ -107,7 +104,7 @@ export default async function WebsiteSettingsPage() {
             <input name="contact_phone" defaultValue={site.phone} placeholder="+31 6 12345678" className={input} />
           </div>
           <div>
-            <label className={label}>WhatsApp (cijfers only)</label>
+            <label className={label}>WhatsApp (alleen cijfers)</label>
             <input name="contact_whatsapp" defaultValue={site.whatsapp} placeholder="31612345678" className={input} />
           </div>
           <div>
@@ -256,7 +253,7 @@ export default async function WebsiteSettingsPage() {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-body/60 mt-1">Een doorzichtige header forceseert altijd minimaal een subtiel scrim — nooit completely blind over een felle foto.</p>
+            <p className="text-xs text-body/60 mt-1">Een doorzichtige header forceseert altijd minimaal een subtiel scrim — nooit volledig blind over een felle foto.</p>
           </fieldset>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
@@ -371,7 +368,7 @@ export default async function WebsiteSettingsPage() {
       </Card>
 
       {/* ── business defaults (issue #23 §1: pre-fill the invoice form on a fresh profile) ── */}
-      <Card title="Standaardwaarden factuur" hint="Worden als standaardvalues in het factuurformulier op /admin/service geplaatst; laat leeg voor de huidige standaardgedraging.">
+      <Card title="Standaardwaarden factuur" hint="Worden als standaardwaarde ingevuld in het factuurformulier op /admin/service; laat leeg voor het huidige standaardgedrag.">
         <form action={saveBusinessDefaultsAction} className="grid sm:grid-cols-3 gap-3">
           <div>
             <label className={label}>BTW-tarief (%) <HelpHint text={t(lang, "help.vatRate")} /></label>
@@ -447,26 +444,6 @@ export default async function WebsiteSettingsPage() {
           />
         </Card>
       </div>
-      {/* ── issue #91: storefront appearance playground (live preview, publish/reset). Now the advanced
-          sandbox under the wizard — data-persist keeps it open across saves per the owner's request. ── */}
-      <Card title={t(lang, "settings.playgroundTitle")} hint="Experimenteer met achtergrond, diepte en beweging — publiceren is een bewuste actie.">
-        <div id="fx" className="space-y-3">
-          <p className="text-xs text-body/70">{/* labels render through the playground's own t(lang,…) chrome */}</p>
-          <StorefrontPlayground
-            initial={fx.config}
-            initialMotionOff={fx.motionOff}
-            initialTheme={getSetting("storefront_theme") ?? ""}
-            lang={lang}
-            onPublish={saveStorefrontFxAction}
-            basePath={BASE_PATH}
-          />
-          <div className="border-t border-edge/60 pt-3">
-            <form action={resetStorefrontFxAction}>
-              <Button type="submit">{t(lang, "settings.resetDefaults")}</Button>
-            </form>
-          </div>
-        </div>
-      </Card>
     </div>
   );
 }
