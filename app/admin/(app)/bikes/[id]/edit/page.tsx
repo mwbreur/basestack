@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import type { Metadata } from "next";
-import { listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation, getBikePurchasePrice, getAdminLang } from "@/lib/db";
+import { db, listBikes, bikePhotos, activeCategories, allCategoryFields, getBikeFieldValues, getTranslation, getBikePurchasePrice, getAdminLang, listEntryNotes, listServiceJobs } from "@/lib/db";
+import { collectBikeTimeline, type TimelineEvent, type TimelineReaders } from "@/lib/timeline"; // Issue #99: derived history, no new tables
 import { BikeCategoryFields } from "@/components/BikeCategoryFields";
 import { PhotoManager } from "@/components/PhotoManager";
 import { saveBikeAction } from "../../actions";
@@ -14,8 +16,29 @@ export const metadata: Metadata = { title: "Motor bewerken — admin" };
 import { inputCls } from "@/lib/ui"; // Issue #24 §1: design-system primitives (single source of truth)
 import { t } from "@/lib/admin-i18n";
 
+const fmtAt = (isoTs: string) => new Date(isoTs).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short" });
+
+/** Issue #99: injected readers over existing records — derivation only, nothing is stored. */
+function dbTimelineReaders(): TimelineReaders {
+  return {
+    enquiries: () => db.prepare(`
+      SELECT 'inkoop' AS source, i.id, i.name, i.phone, i.email, i.kenteken AS topic, i.created_at AS received_at,
+             COALESCE(o.status,'nieuw') AS status, NULL AS reminder_sent
+      FROM inkoop_requests i LEFT JOIN enquiry_overlay o ON o.entity='inkoop' AND o.entity_id=i.id
+      UNION ALL
+      SELECT 'afspraak', a.id, a.name, a.phone, a.email, COALESCE(a.service, a.preferred_date), a.created_at,
+             COALESCE(o.status,'nieuw'), a.reminder_sent
+      FROM appointments a LEFT JOIN enquiry_overlay o ON o.entity='afspraak' AND o.entity_id=a.id
+    `).all() as ReturnType<TimelineReaders["enquiries"]>,
+    notesFor: (entity, entityId) => listEntryNotes(entity, entityId).map((n) => ({ entity, entity_id: entityId, note: n.note, created_at: n.created_at })),
+    jobs: () => listServiceJobs().map((j) => ({ id: j.id, bike_id: j.bike_id ?? null, customer_name: j.customer_name ?? null, description: j.description ?? "", created_at: j.created_at })),
+    invoices: () => db.prepare("SELECT job_id, customer_name, total_cents, invoice_number, issued_at, created_at FROM invoices").all() as ReturnType<TimelineReaders["invoices"]>,
+    credits: () => db.prepare("SELECT job_id, number, posted_at FROM invoice_documents WHERE kind='credit'").all() as ReturnType<TimelineReaders["credits"]>,
+  };
+}
+
 export default async function EditBikePage({ params }: { params: Promise<{ id: string }> }) {
-  const { username } = await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const { username, role } = await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const { id } = await params;
   const bikeId = Number(id);
@@ -100,6 +123,29 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
         <div className="mt-3">
           <PhotoManager bikeId={bike.id} currentPathIds={photos} />
         </div>
+      </details>
+
+      {/* Issue #99: derived timeline for this motorcycle — workshop jobs, invoices/credits and
+          trade-in enquiries naming the kenteken. Permission-filtered server-side; every event
+          links to the authoritative record. Auditability deferred (records stay immutable sources). */}
+      <details className="pt-2" open data-testid={`bike-timeline-${bike.id}`}>
+        <summary className="cursor-pointer text-sm text-body/70 hover:text-volt select-none">{t(lang, "timeline.cardTitle")}</summary>
+        {(() => {
+          const events = collectBikeTimeline(dbTimelineReaders(), bike.id, role, { kenteken: bike.kenteken });
+          if (events.length === 0) return <p className="mt-2 text-xs text-body/70">{t(lang, "timeline.empty")}</p>;
+          return (
+            <ul className="mt-3 space-y-1.5 border-l border-edge pl-3" data-testid="timeline-events">
+              {events.map((e: TimelineEvent, i: number) => (
+                <li key={`${e.kind}-${i}`} className="text-xs">
+                  <span className="text-body/70 mr-2">{fmtAt(e.at)}</span>
+                  <Link href={e.href} className="hover:text-volt underline decoration-edge">{t(lang, e.titleKey)}</Link>
+                  {e.summary && <span className="text-body ml-2">{e.summary}</span>}
+                  {e.restricted && <span className="text-body/50 ml-2">· {t(lang, "timeline.restrictedNote")}</span>}
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
       </details>
     </div>
   );

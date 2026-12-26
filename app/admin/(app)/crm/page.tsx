@@ -1,19 +1,61 @@
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth";
-import { ENQUIRY_STATUSES, listEnquiries } from "@/lib/db";
+import { db, ENQUIRY_STATUSES, getAdminLang, listEnquiries, listEntryNotes, listServiceJobs } from "@/lib/db";
+import { collectCustomerTimeline, type TimelineEvent, type TimelineReaders } from "@/lib/timeline"; // Issue #99: derived history, no new tables
+import { t } from "@/lib/admin-i18n";
 import { convertEnquiryAction, setEnquiryOwnerAction, setEnquiryStatusAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 
 export const metadata = { title: "CRM — aanvragen" };
 
 const fmt = (s: number) => new Date(s * 1000).toLocaleDateString("nl-NL");
+const fmtAt = (isoTs: string) => new Date(isoTs).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short" });
+
+/** Issue #99: injected readers over existing records — derivation only, nothing is stored. */
+function dbTimelineReaders(): TimelineReaders {
+  return {
+    enquiries: () => db.prepare(`
+      SELECT 'inkoop' AS source, i.id, i.name, i.phone, i.email, i.kenteken AS topic, i.created_at AS received_at,
+             COALESCE(o.status,'nieuw') AS status, NULL AS reminder_sent
+      FROM inkoop_requests i LEFT JOIN enquiry_overlay o ON o.entity='inkoop' AND o.entity_id=i.id
+      UNION ALL
+      SELECT 'afspraak', a.id, a.name, a.phone, a.email, COALESCE(a.service, a.preferred_date), a.created_at,
+             COALESCE(o.status,'nieuw'), a.reminder_sent
+      FROM appointments a LEFT JOIN enquiry_overlay o ON o.entity='afspraak' AND o.entity_id=a.id
+    `).all() as ReturnType<TimelineReaders["enquiries"]>,
+    notesFor: (entity, entityId) => listEntryNotes(entity, entityId).map((n) => ({ entity, entity_id: entityId, note: n.note, created_at: n.created_at })),
+    jobs: () => listServiceJobs().map((j) => ({ id: j.id, bike_id: j.bike_id ?? null, customer_name: j.customer_name ?? null, description: j.description ?? "", created_at: j.created_at })),
+    invoices: () => db.prepare("SELECT job_id, customer_name, total_cents, invoice_number, issued_at, created_at FROM invoices").all() as ReturnType<TimelineReaders["invoices"]>,
+    credits: () => db.prepare("SELECT job_id, number, posted_at FROM invoice_documents WHERE kind='credit'").all() as ReturnType<TimelineReaders["credits"]>,
+  };
+}
+
+/** Chronological event list with links back to the authoritative record; all filtering above
+ *  happened server-side — restricted data never reaches the client for roles without rights. */
+function TimelineList({ events, lang }: { events: TimelineEvent[]; lang: "nl" | "en" }) {
+  if (events.length === 0) return <p className="text-xs text-body/70">{t(lang, "timeline.empty")}</p>;
+  return (
+    <ul className="mt-2 space-y-1.5 border-l border-edge pl-3" data-testid="timeline-events">
+      {events.map((e, i) => (
+        <li key={`${e.kind}-${i}`} className="text-xs">
+          <span className="text-body/70 mr-2">{fmtAt(e.at)}</span>
+          <Link href={e.href} className="hover:text-volt underline decoration-edge">{t(lang, e.titleKey)}</Link>
+          {e.summary && <span className="text-body ml-2">{e.summary}</span>}
+          {e.restricted && <span className="text-body/50 ml-2">· {t(lang, "timeline.restrictedNote")}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Issue #28 — unified enquiry pipeline over de bestaande inkoop/afpraak-rows.
  * filtering is server-driven via searchParams so the page stays a server component.
  */
 export default async function CrmPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  await requireAreaPage("customers");
+  const { username, role } = await requireAreaPage("customers");
+  const lang = getAdminLang(username); // Issue #62 pattern: per-admin UI language
+  const readers = dbTimelineReaders();
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const status = (query.status ?? "").trim();
@@ -89,6 +131,15 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   <button className="text-xs px-3 py-1.5 rounded-lg border border-edge hover:border-volt/40">Wijs toe</button>
                 </form>
               </div>
+
+              {/* Issue #99: derived relationship timeline for this enquiry's customer.
+                  Server-side, permission-filtered; links point at the original records. */}
+              <details className="border-t border-edge pt-2">
+                <summary className="cursor-pointer text-xs text-body/70 hover:text-volt select-none" data-testid={`timeline-toggle-${e.source}-${e.id}`}>
+                  {t(lang, "timeline.cardTitle")} — {t(lang, "timeline.show")}
+                </summary>
+                <TimelineList events={collectCustomerTimeline(readers, { name: e.name, email: e.email, phone: e.phone }, role)} lang={lang} />
+              </details>
             </li>
           ))}
         </ul>
