@@ -77,12 +77,12 @@ function paletteVars(p: StorefrontThemePalette): React.CSSProperties {
   } as React.CSSProperties;
 }
 
-interface SampleStorefrontProps { view: StorefrontFxConfig; device: PlaygroundDevice; scrollTop: number; quiet: boolean; lang: AdminLang }
+interface SampleStorefrontProps { view: StorefrontFxConfig; device: PlaygroundDevice; scrollTop: number; quiet: boolean; lang: AdminLang; basePath?: string }
 
 /** The demo storefront the owner experiments on. Purely presentational: everything it renders
  * is derived from `view` (the resolved config for the current device + motion policy) and the
  * frame's scroll offset. */
-function SampleStorefront({ view, device, scrollTop, quiet, lang }: SampleStorefrontProps) {
+function SampleStorefront({ view, device, scrollTop, quiet, lang, basePath = "" }: SampleStorefrontProps) {
   const parallax = PARALLAX_RATE[view.parallax] ?? 0;
   const depth = DEPTH_RATE[view.layeredDepth] ?? 0;
   // Mobile renders the backdrop as a static in-flow image (background-attachment: fixed is
@@ -124,7 +124,7 @@ function SampleStorefront({ view, device, scrollTop, quiet, lang }: SampleStoref
           content scrolls over; mobile: static in-flow image (the required safe fallback). */}
       {!mobileBackdrop && view.fixedBackdrop !== "off" && (
         <div aria-hidden className="absolute inset-0 overflow-hidden">
-          <img src="/banner.jpg" alt="" loading="lazy"
+          <img src={`${basePath}/banner.jpg`} alt="" loading="lazy"
             className={`h-full w-full object-cover ${view.fixedBackdrop === "noticeable" ? "" : "opacity-70"}`}
             onError={(e) => { e.currentTarget.style.display = "none"; }} />
           {/* readability scrim — strength is owner-controlled so headings stay legible over any photo */}
@@ -160,14 +160,14 @@ function SampleStorefront({ view, device, scrollTop, quiet, lang }: SampleStoref
           {view.fixedBackdrop !== "off" && mobileBackdrop && (
             /* mobile static fallback for example B renders here, in the content flow */
             <div aria-hidden className="absolute inset-0 overflow-hidden">
-              <img src="/banner.jpg" alt="" loading="lazy" className="h-full w-full object-cover opacity-60" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              <img src={`${basePath}/banner.jpg`} alt="" loading="lazy" className="h-full w-full object-cover opacity-60" onError={(e) => { e.currentTarget.style.display = "none"; }} />
               <div className="absolute inset-0" style={{ background: `rgba(11,11,13,${(view.overlayStrength / 100) * 0.85})` }} />
             </div>
           )}
           {view.showcaseHero && (
             /* Example H — larger photographic hero with a restrained scroll-linked zoom on the media only */
             <div aria-hidden className="absolute inset-0 overflow-hidden">
-              <img src="/banner.jpg" alt="" loading="lazy"
+              <img src={`${basePath}/banner.jpg`} alt="" loading="lazy"
                 className="h-full w-full object-cover"
                 style={{ transform: `translateY(${scrollTop * parallax * 0.6}px) scale(${1 + Math.min(scrollTop / 4000, 0.12)})` }}
                 onError={(e) => { e.currentTarget.style.display = "none"; }} />
@@ -248,9 +248,12 @@ export interface StorefrontPlaygroundProps {
   lang: AdminLang;
   /** Server action that persists the current experiment (the only write path from this screen). */
   onPublish: (formData: FormData) => Promise<void>;
+  /** Deployment mount path (BASE_PATH). Plain <img src> strings are NOT auto-prefixed by Next,
+   * so a sub-path deployment must pass it explicitly or /banner.jpg 404s at the domain root. */
+  basePath?: string;
 }
 
-export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, lang, onPublish }: StorefrontPlaygroundProps) {
+export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, lang, onPublish, basePath = "" }: StorefrontPlaygroundProps) {
   // ── experimentation state — local only until the owner publishes ──────────────────────
   const [config, setConfig] = useState<StorefrontFxConfig>(initial);
   const [device, setDevice] = useState<PlaygroundDevice>("desktop");
@@ -487,7 +490,7 @@ export function StorefrontPlayground({ initial, initialMotionOff, initialTheme, 
         <div className="min-w-0">
           <div ref={frameRef} data-fx-frame
             className={`relative mx-auto overflow-hidden rounded-xl border border-edge bg-ink ${frameWidth} h-[560px]`}>
-            <SampleStorefront view={view} device={device} scrollTop={scrollTop} quiet={quiet} lang={lang} />
+            <SampleStorefront view={view} device={device} scrollTop={scrollTop} quiet={quiet} lang={lang} basePath={basePath} />
           </div>
           {quiet && <p className="mt-1 text-[10px] text-body/60">{t(lang, "fx.quietNote")}</p>}
         </div>

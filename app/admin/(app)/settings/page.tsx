@@ -28,6 +28,7 @@ import {
   resetStorefrontFxAction,
 } from "./actions";
 import { StorefrontPlayground } from "@/components/StorefrontPlayground";
+import { BASE_PATH } from "@/lib/absPath";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
 
 export const dynamic = "force-dynamic"; // always read live settings, never a build-time snapshot
@@ -419,6 +420,7 @@ export default async function WebsiteSettingsPage() {
             initialTheme={getSetting("storefront_theme") ?? ""}
             lang={lang}
             onPublish={saveStorefrontFxAction}
+            basePath={BASE_PATH}
           />
           <div className="border-t border-edge/60 pt-3">
             <form action={resetStorefrontFxAction}>
