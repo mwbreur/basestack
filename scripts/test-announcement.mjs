@@ -6,13 +6,14 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".announcement-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-announcement-test-"));
 const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID() };
 let server;
 let db;

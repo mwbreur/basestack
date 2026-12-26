@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { once } from "node:events";
@@ -10,7 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import Database from "better-sqlite3";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".invoice-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-invoice-test-"));
 const env = {
   ...process.env,
   BASE_PATH: "",

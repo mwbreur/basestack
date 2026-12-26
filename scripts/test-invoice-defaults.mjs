@@ -8,6 +8,7 @@
 //      trick from test-modules.mjs) and the ledger generator with/without an override prefix.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { register } from "node:module";
@@ -66,7 +67,7 @@ assert.match(serviceActions, /resolveVatRate\(\)/, "and use it when the form fie
 ok("service actions fall back to the business VAT default on blank input");
 
 // ── 2a. resolvers against a disposable install (fresh settings table) ───────────────────────
-const tmp = fs.mkdtempSync(path.join(root, ".defaults-test-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-defaults-test-"));
 process.chdir(tmp); // lib/db.ts resolves data/ against process.cwd() → throwaway DB inside tmp
 try {
   const mod = await import(pathToFileURL(path.join(root, "lib", "invoice-defaults.ts")).href);

@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".adminlang-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-adminlang-test-"));
 const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "demo1234" };
 let server;
 try {

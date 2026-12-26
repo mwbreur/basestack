@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".roles-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-roles-test-"));
 // Issue #68: pin DB access to this script's disposable install. The runner exports
 // BASESTACK_DB_FILE for the shared regression DB; scripts that build their own install
 // (mkdtemp + symlinked deps) override it so every child process resolves the same file.

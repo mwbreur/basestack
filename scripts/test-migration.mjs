@@ -29,10 +29,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".migration-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-migration-test-"));
 // Issue #68: this script simulates a legacy install inside its own disposable dir. The runner
 // exports BASESTACK_DB_FILE for the shared regression DB; pin it here (before the env snapshot
 // below) so every child process — including the lib/db.ts imports that run the migration —

@@ -12,10 +12,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".rebuild-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-rebuild-test-"));
 // Issue #68: pin DB access to this script's disposable install (the runner exports a shared
 // regression DB; the lib/db.ts boots below must see the legacy install this script builds).
 process.env.BASESTACK_DB_FILE = path.join(cwd, "data", "motoschurink.db");

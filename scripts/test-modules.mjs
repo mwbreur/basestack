@@ -7,6 +7,7 @@
 //      shared runner database is never touched (same trick as test-announcement.mjs).
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { register } from "node:module";
@@ -42,7 +43,7 @@ assert.match(modSrc, /import \{ getSetting \} from "\.\/db"/, "the reader resolv
 ok("lib/modules.ts is a per-call settings reader");
 
 // ── 2. behavior on a disposable install (fresh DB, empty settings table) ────────────
-const tmp = fs.mkdtempSync(path.join(root, ".modules-test-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-modules-test-"));
 process.chdir(tmp); // lib/db.ts resolves data/ against process.cwd() → throwaway DB inside tmp
 try {
   const { isModuleDisabled } = await import(pathToFileURL(path.join(root, "lib", "modules.ts")).href);

@@ -3,11 +3,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".categories-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-categories-test-"));
 let seedOk = false;
+// Issue #97: cleanup is unconditional — setup failures, seed failures and assertion
+// failures all remove the disposable root (it lives under os.tmpdir(), never in-repo).
+// The exit hook is a safety net for signal kills that skip finally blocks.
+process.on("exit", () => { try { fs.rmSync(cwd, { recursive: true, force: true }); } catch {} });
 try {
   // node_modules symlink so better-sqlite3 resolves inside the disposable install.
   for (const name of ["node_modules"])
@@ -28,6 +33,6 @@ try {
   assert.match(out, /ALL GOOD/);
 } finally {
   if (!seedOk) console.error("SEED FAILED");
-  else fs.rmSync(cwd, { recursive: true, force: true });
+  fs.rmSync(cwd, { recursive: true, force: true });
 }
 console.log("categories test OK");

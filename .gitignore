@@ -9,3 +9,6 @@ scripts/create-admin.mjs.out
 data/*.db-shm
 data/*.db-wal
 data/.secret
+# Issue #97: disposable test roots (mkdtemp leftovers like .categories-test-QYlEHU)
+# must never be tracked. Real fixtures live in versioned dirs, not hidden *-test-* roots.
+.*-test-*/

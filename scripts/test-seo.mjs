@@ -6,13 +6,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = process.cwd();
-const cwd = fs.mkdtempSync(path.join(root, ".seo-test-"));
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-seo-test-"));
 // The spawn env below forces BASE_PATH="" — that value wins over .env.local for server
 // routing (verified: with it set, the app serves at "/" regardless of the deploy mount),
 // so every route is fetched from the domain root. Only NEXT_PUBLIC_ORIGIN-driven absolute
