@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.5] — 2026-12-26
+
+Changes landed on `main` after [`v0.0.4`](https://github.com/mwbreur/basestack/releases/tag/v0.0.4):
+
+### Added
+- **Storefront Appearance Customizer (guided wizard)** — Admin ▸ Settings ▸ Website-instellingen gained a 5-step guided flow (base theme → brand assets → colors → motion & effects → layout) with a persistent stepper, live desktop/mobile preview canvas, undo/redo, localStorage draft autosave, WCAG contrast checks and a summary review drawer before publishing. One clean JSON snapshot (`storefront_wizard_config`) doubles as the re-load baseline.
+- **Showroom storefront theme (PR #93)** — opt-in MotoSchurink Showroom identity on the public site: cinematic hero with owner banner priority, italic display wordmark nav, wide inventory grid, sell-in banner and focused contact CTA; selectable per site without touching inventory or admin. Visitor accent presets now carry their full palette and outrank stale owner overrides (pre-hydration boot script).
+- **Newsletter administration** — admin subscriber list with status/filtering, Gmail app-password SMTP delivery setup (with guidance links) and tokenised unsubscribe; NL/EN i18n audit across the slice.
+
+### Fixed
+- **Storefront appearance settings now actually apply** — publishing wrote `fx_*`/palette keys nothing consumed on the public side. The root layout now resolves effects and layout per request onto `<body>` data attributes + CSS vars: grid column counts, container width, card corner radius, header variants (logo-left/centered/minimal), scroll-reveal entrances, ambient accent backdrop, card hover feedback and scroll-driven hero parallax — all additive, no-JS-safe and `prefers-reduced-motion`-aware.
+- **News articles expand on click** — cards larger than their tile open a full-article dialog (image + body) instead of silently truncating; NL/EN copy.
+- **Storefront playground banner images** respect the deployment base path.
+- **Atomic database restore** — restore now publishes via atomic rename and INSTALL.md documents the safe offline procedure (PR #94, closes the restore-data-loss footgun).
+
 ## [v0.0.4] — 2026-12-26
 
 Changes landed on `main` after [`v0.0.3`](https://github.com/mwbreur/basestack/releases/tag/v0.0.3):
