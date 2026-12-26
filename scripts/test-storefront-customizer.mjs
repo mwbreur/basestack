@@ -5,9 +5,11 @@
 // the step-navigation bar at full width (no 360px sticky column — the "stuck in mobile" bug), and
 // (4) the product-raster options are greyed out with a message while 'lopende band' (marquee) is
 // selected so a raster choice can never overwrite the band setting. Pure-function assertions on the
-// lib modules + static wiring checks against component/action/layout source. Re-execs itself under
-// scripts/ts-register.mjs when the host node lacks native TypeScript type-stripping, mirroring
-// scripts/test-storefront-themes.mjs. Does NOT touch run-regressions.mjs (auto-globbed).
+// lib modules + static wiring checks against component/action/layout source. ALWAYS re-execs itself
+// under scripts/ts-register.mjs so every node version takes one deterministic path — the "skip the
+// hook when node has native TS" shortcut is unsafe: native ESM never guesses extensions for
+// extensionless relative specifiers inside .ts files (lesson bug:ci-red-tmp-staging-extensionless-imports;
+// same fix as test-timeline.mjs). Does NOT touch run-regressions.mjs (auto-globbed).
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +17,7 @@ import { loadAdminDicts } from "./admin-dicts.mjs";
 
 const ROOT = process.cwd();
 
-if (!process.env.BS_TS_REGISTERED && !(process.features?.typescript)) {
+if (!process.env.BS_TS_REGISTERED) {
   const self = new URL(import.meta.url).pathname;
   try {
     const out = execFileSync(process.execPath, ["--import", "./scripts/ts-register.mjs", self], {
