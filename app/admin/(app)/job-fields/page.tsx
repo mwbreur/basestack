@@ -3,6 +3,7 @@ import { requireAreaPage } from "@/lib/auth";
 import { listJobFieldDefs, getAdminLang } from "@/lib/db";
 import { createFieldDefAction, deleteFieldDefAction } from "./actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
+import { Alert } from "@/components/ui"; // inline banner for failed writes (owner report 2026-12-26)
 import { t } from "@/lib/admin-i18n";
 
 export const metadata: Metadata = { title: "Jobvelden — admin" };
@@ -12,9 +13,10 @@ import { inputCls, cardCls } from "@/lib/ui"; // Issue #24 §1 design-system pri
 /** Issue #23 §2 tail: optional custom fields on job records. Definitions are data managed
  *  here (settings-gated); the values themselves are entered on each job's detail page
  *  (jobs-gated). Zero definitions = zero UI elsewhere (safe default, same as statuses). */
-export default async function JobFieldDefsPage() {
+export default async function JobFieldDefsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { username } = await requireAreaPage("settings"); // defense-in-depth: refuses to render even if middleware config drifts
   const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
+  const { error } = await searchParams; // failed writes redirect back with ?error= (actions never throw — see actions.ts docblock)
   const defs = listJobFieldDefs();
 
   return (
@@ -23,6 +25,9 @@ export default async function JobFieldDefsPage() {
       <p className="text-sm text-body/70">
         {t(lang, "jobFields.intro")}
       </p>
+
+      {/* Inline error banner for failed writes; validation messages come from lib/db.ts. */}
+      {error && <Alert tone="error">{error}</Alert>}
 
       {/* Create a definition */}
       <form action={createFieldDefAction} className={`${cardCls} space-y-3`}>

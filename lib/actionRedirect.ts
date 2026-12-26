@@ -32,6 +32,8 @@ export async function actionRedirect(target: string): Promise<never> {
   const routerDispatched = h.get("next-router-state-tree") != null || h.get("next-action") != null;
   // Admin writes all land back inside the admin shell, which renders SaveToast on ?saved=1.
   // Public-form redirects (contact/inkoop thank-you pages) stay untouched — customers get no flag.
-  const flagged = target.startsWith("/admin") && !target.includes("saved=") ? withSavedFlag(target) : target;
+  // error= targets are FAILED writes (owner report 2026-12-26: /admin/job-fields) — a failure must
+  // never carry the saved=1 confirmation toast. Successful admin writes keep getting flagged.
+  const flagged = target.startsWith("/admin") && !target.includes("saved=") && !target.includes("error=") ? withSavedFlag(target) : target;
   return redirect(routerDispatched ? flagged : absPath(flagged));
 }
