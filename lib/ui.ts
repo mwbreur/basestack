@@ -25,8 +25,7 @@ export const inputCls =
 export const labelCls = "text-xs text-body";
 
 /** Bordered anthracite section card. */
-/** The `ui-card` token is the density hook: admin compact mode tightens it via globals.css. */
-export const cardCls = "ui-card rounded-2xl border border-edge bg-card p-4 space-y-3";
+export const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3";
 
 /** Primary action button class string — the single source for links styled as
  *  buttons (the Button component in components/ui.tsx covers real <button>s;

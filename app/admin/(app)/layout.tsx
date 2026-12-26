@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { getUser, getAdminLang, getAdminDensity } from "@/lib/db";
+import { getUser, getAdminLang } from "@/lib/db";
 import { hasPerm, type Area } from "@/lib/permissions";
 import { t } from "@/lib/admin-i18n";
-import { setAdminLangAction, setAdminDensityAction } from "./shell-actions";
+import { setAdminLangAction } from "./shell-actions";
 import BrandLogo from "@/components/BrandLogo";
 import AdminLangSelect from "@/components/AdminLangSelect";
-import AdminDensitySelect from "@/components/AdminDensitySelect"; // Issue #24 §6: per-admin table density
 import AdminNavLink from "@/components/AdminNavLink"; // Issue #24 §2: active-state admin nav links
+
 import { SaveToast } from "@/components/SaveToast"; // owner request 2026-12-26: "saved" popup after every admin write
 import { PersistDisclosure } from "@/components/PersistDisclosure"; // owner request 2026-12-26: panels stay open after saves
 import { absPath } from "@/lib/absPath";
@@ -44,11 +44,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav = NAV_GROUPS.flatMap((g) => g.items).filter(visible);
   // Issue #41: per-account UI language — read live so a change shows on the next request.
   const liveLang = getAdminLang(user.username);
-  // Issue #24 §6: per-account table density — same live-read contract as the language preference.
-  const liveDensity = getAdminDensity(user.username);
 
   return (
-    <div className="h-screen flex overflow-hidden" data-density={liveDensity}>
+    <div className="h-screen flex overflow-hidden">
       <SaveToast label={t(liveLang, "shell.saved")} />
       <PersistDisclosure />
       {/* Sidebar */}
@@ -70,8 +68,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="px-3 pb-2 text-xs text-body truncate">{user.username} · {liveRole}</div>
           {/* Issue #41: language picker — client component so the auto-submit select's onChange stays inside a client boundary. */}
           <AdminLangSelect value={liveLang} action={setAdminLangAction} />
-          {/* Issue #24 §6: table-density switch — same auto-submit pattern as the language picker. */}
-          <AdminDensitySelect value={liveDensity} action={setAdminDensityAction} />
           <form action={logoutAction}>
             <button type="submit" className="w-full px-3 py-2 rounded-lg text-sm text-left text-red-300 hover:bg-red-500/10 transition-colors">{t(liveLang, "shell.logout")}</button>
           </form>

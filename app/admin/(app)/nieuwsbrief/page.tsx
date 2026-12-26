@@ -36,7 +36,7 @@ export default async function NieuwsbriefPage({
   const smtp = readSmtpConfig();
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6">
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="font-display text-xl font-bold">{t(lang, "nb.title")}</h1>
         <span className="text-xs text-muted border border-edge rounded-full px-2 py-0.5">

@@ -6,6 +6,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.7] — 2026-12-26
+
+Changes landed on `main` after [`v0.0.6`](https://github.com/mwbreur/basestack/releases/tag/v0.0.6):
+
+### Added
+- **Settings search & foldable sections** — Admin ▸ Settings gained a search field (NL/EN) that filters every settings entry, and each section is individually foldable with the open state persisted per admin browser (`localStorage`). Keyboard: ↑/↓ walks matches, Enter jumps to the entry and flash-highlights it; "Wis zoekopdracht"/"Clear search" resets.
+
+### Changed
+- **Admin pages unified to full width** — the comfortable/compact density toggle was removed (it only ever tightened two table pages and clashed with full-width layouts); all admin pages now render edge-to-edge inside the shell padding, including the settings page's former `max-w-6xl` cap. The remaining screen-comfort preference governs public storefront density only.
+
+### Fixed
+- **CI regression scripts read live admin dictionaries** — `test-storefront-themes.mjs` and `test-admin-i18n.mjs` staged key additions through `/tmp` files that CI runners never had, turning every push to `main` red (12 consecutive failures); both now merge the dictionaries in memory at runtime. Gates: tsc clean, build ok, 46/46 regression scripts green.
+
+## [v0.0.6] — 2026-12-26
+
+Changes landed on `main` after [`v0.0.5`](https://github.com/mwbreur/basestack/releases/tag/v0.0.5) (squashed into a single release commit):
+
+### Added / Fixed
+- **Published item display style (`fx_display`) honoured** — the home marquee now follows the wizard's step-4 choice instead of staying decorative.
+- **Wizard live preview** — real iframe preview via cookie transport; fixed dialog stacking and edge-token drift; basePath-aware iframe + open link.
+- **Storefront header & navigation fixes** — sticky brand header collapses to a slim bar on scroll (was 273px tall); "uploads beheren" scrolls to the Huisstijl section; login redirects no longer double-prefix under `BASE_PATH`.
+- **Density toggle** made visible across card and list surfaces (superseded in v0.0.7).
+
 ## [v0.0.5] — 2026-12-26
 
 Changes landed on `main` after [`v0.0.4`](https://github.com/mwbreur/basestack/releases/tag/v0.0.4):

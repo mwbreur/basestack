@@ -16,7 +16,7 @@ export default async function NewBikePage() {
   const { username } = await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">{t(lang, "bikes.newTitle")}</h1>
 
       <ActionForm action={saveBikeAction} className="space-y-4">

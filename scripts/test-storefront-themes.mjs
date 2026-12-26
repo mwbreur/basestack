@@ -7,6 +7,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadAdminDicts } from "./admin-dicts.mjs";
 
 const ROOT = process.cwd();
 
@@ -146,18 +147,19 @@ assert.match(actions, /setSetting\("storefront_theme", id\)/, "validated id is p
 assert.match(actions, /publishThemeVars/, "publish writes the four theme_* bridge keys");
 assert.match(actions, /for \(const \[key\] of publishThemeVars\("classic"\)\) setSetting\(key, ""\)/, "reset clears storefront_theme AND the bridge keys");
 
-// every fx.theme.* key referenced anywhere must exist in BOTH dictionaries of the staging file
-// (lib/admin-i18n.ts is owned by another agent — the merge happens from /tmp/i18n-add-98.json)
+// every fx.theme.* key referenced anywhere must exist in BOTH live dictionaries, parsed
+// straight from lib/admin-i18n.ts (the old /tmp/i18n-add-98.json staging file only existed on
+// the machine that prepared the merge — CI died with ENOENT on it, every run)
 const libThemes = readFileSync("lib/storefront-themes.ts", "utf8");
 const refs = new Set([
   ...[...comp.matchAll(/"(fx\.theme\.[^"]+)"/g)].map((m) => m[1]),
   ...[...libThemes.matchAll(/"(fx\.theme\.[^"]+)"/g)].map((m) => m[1]),
 ]);
 assert.ok(refs.size >= 14, `gallery references ${refs.size} fx.theme.* keys (labels+descs+chrome)`);
-const staging = JSON.parse(readFileSync("/tmp/i18n-add-98.json", "utf8"));
+const dicts = loadAdminDicts();
 for (const key of refs) {
-  assert.ok(staging.nl?.[key], `nl dictionary staging has ${key}`);
-  assert.ok(staging.en?.[key], `en dictionary staging has ${key}`);
+  assert.ok(dicts.nl[key], `nl dictionary has ${key}`);
+  assert.ok(dicts.en[key], `en dictionary has ${key}`);
 }
 // and every theme labelKey/descKey must be among the referenced keys (no dangling i18n refs)
 for (const t of STOREFRONT_THEMES) {

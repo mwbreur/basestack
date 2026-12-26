@@ -21,10 +21,7 @@ const ok = (name) => { checks++; console.log(`  ok ${name}`); };
 const ui = fs.readFileSync(path.join(root, "lib", "ui.ts"), "utf8");
 assert.match(ui, /export const inputCls =\n?\s*"w-full rounded-xl bg-panel border border-edge px-3 py-2 text-white placeholder:text-body\/50 focus:border-volt outline-none"/, "inputCls canonical");
 assert.match(ui, /export const labelCls = "text-xs text-body"/, "labelCls canonical");
-// 2026-12-26 (admin density): card primitive gained the ui-card hook — the
-// data-density CSS in globals.css targets it to contract padding under
-// compact mode. The rest of the canonical string is unchanged.
-assert.match(ui, /export const cardCls = "ui-card rounded-2xl border border-edge bg-card p-4 space-y-3"/, "cardCls canonical");
+assert.match(ui, /export const cardCls = "rounded-2xl border border-edge bg-card p-4 space-y-3"/, "cardCls canonical");
 ok("lib/ui.ts exports the three canonical primitives");
 
 // ── 2/3. No local re-declarations; migrated files import from @/lib/ui ─────

@@ -275,16 +275,7 @@ export const setAdminLang = (username: string, lang: string): { ok: boolean } =>
   db.prepare("UPDATE users SET admin_lang = ? WHERE username = ?").run(lang === "en" ? "en" : "nl", username);
   return { ok: true };
 };
-/** Issue #24 §6: per-administrator table-density preference. Same contract as admin_lang (#41):
- *  values outside the known set read back as the comfortable default, so a tampered or stale
- *  form value can never blank the UI. */
-export const getAdminDensity = (username: string): "comfortable" | "compact" =>
-  getUser(username)?.admin_density === "compact" ? "compact" : "comfortable";
-export const setAdminDensity = (username: string, density: string): { ok: boolean } => {
-  if (!getUser(username)) return { ok: false };
-  db.prepare("UPDATE users SET admin_density = ? WHERE username = ?").run(density === "compact" ? "compact" : "comfortable", username);
-  return { ok: true };
-};
+
 
 /* newsletter */
 db.exec("CREATE TABLE IF NOT EXISTS newsletter_subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at INTEGER DEFAULT (strftime('%s','now')))");
