@@ -10,7 +10,7 @@ export async function GET(req: Request): Promise<Response> {
   const q = url.searchParams.get("q") ?? "";
   const rows = listNewsletterSubscribers(q);
   // BOM so Excel opens UTF-8 correctly; CRLF per RFC 4180.
-  const csv = "\uFEFF" + ["email,signed_up", ...rows.map((r) => `${r.email},${new Date(r.created_at).toISOString()}`)].join("\r\n");
+  const csv = "\uFEFF" + ["email,signed_up", ...rows.map((r) => `${r.email},${new Date(r.created_at * 1000).toISOString()}`)].join("\r\n");
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

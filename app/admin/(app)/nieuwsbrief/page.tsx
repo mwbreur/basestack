@@ -88,7 +88,7 @@ export default async function NieuwsbriefPage({
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-edge/50 last:border-0">
                   <td className="py-2 break-all">{r.email}</td>
-                  <td className="py-2 text-muted whitespace-nowrap">{new Date(r.created_at).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB")}</td>
+                  <td className="py-2 text-muted whitespace-nowrap">{new Date(r.created_at * 1000).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB")}</td>
                   <td className="py-2 text-right">
                     <form action={deleteSubscriberAction}>
                       <input type="hidden" name="id" value={r.id} />
