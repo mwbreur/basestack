@@ -9,6 +9,7 @@ import { t } from "@/lib/admin-i18n";
 import { HelpHint } from "@/components/HelpHint";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
+import { isBrandMediaRel, listBrandMedia } from "@/lib/uploads";
 import { isModuleDisabled } from "@/lib/modules";
 import {
   saveAnnouncementAction,
@@ -20,7 +21,9 @@ import {
   resetBannerAction,
   uploadBannerAction,
   uploadFaviconAction,
+  uploadFooterAction,
   uploadLogoAction,
+  pickBrandMediaAction,
   savePresentationAction,
   saveCurrencyAction,
   saveBusinessDefaultsAction,
@@ -56,7 +59,8 @@ function Card({ title, hint, children, id }: { title: string; hint?: string; chi
   );
 }
 
-export default async function WebsiteSettingsPage() {
+export default async function WebsiteSettingsPage({ searchParams }: { searchParams?: Promise<{ brand?: string }> }) {
+  const sp = await searchParams;
   const user = await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(user.username); // Issue #62/#91: per-admin language for the customizer chrome
   const logoRel = getSetting("brand_logo");
@@ -67,6 +71,11 @@ export default async function WebsiteSettingsPage() {
   // Issue #36: resolved header/hero presentation flags drive the form's current-state controls
   const flags = presentationFlags();
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
+  // Huisstijl picker state: server images the owner can adopt; banner prefers a picked file over hero.webp.
+  const brandFiles = listBrandMedia();
+  const siteFiles = brandFiles.filter((r) => r.startsWith("site/"));
+  const heroPicked = getSetting("brand_hero") ?? "";
+  const currentHeroRel = isBrandMediaRel(heroPicked) ? heroPicked : hasCustomBanner ? "hero.webp" : null;
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
   // Issue #23 slice 1: the currency selector shows the effective value (settings override, else EUR default)
   const currencySetting = currencyCode();
@@ -286,45 +295,61 @@ export default async function WebsiteSettingsPage() {
         </form>
       </Card>
 
-      {/* ── branding: name, logo, favicon, banner ── */}
-      <Card id="branding-section" title="Huisstijl" hint="Elke upload hoort bij een eigen opslaanknop — wijzigen kan los van elkaar.">
-        <div className="grid sm:grid-cols-2 gap-4">
-          <form action={saveBrandingAction} className="space-y-2">
-            <label className={label}>Website naam</label>
-            <input name="site_name" defaultValue={site.name} placeholder="bijv. MotoSchurink of Lego" className={input} />
-            <p className="text-xs text-body/60">Deze naam verschijnt bovenin de admin-header, op de inlogpagina en in de browser-tab — vul hier de naam van wat je verkoopt in.</p>
-            <Button>Naam opslaan</Button>
-          </form>
-          <form action={uploadLogoAction} className="space-y-2">
-            <label className={label}>Logo (header en voettekst)</label>
-            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
-            {logoRel && <img src={mediaUrl(logoRel)} alt="Huidig logo" className="h-10 w-10 rounded-full object-cover border border-edge" />}
-            <Button>Logo uploaden</Button>
-          </form>
-          <form action={uploadFaviconAction} className="space-y-2">
-            <label className={label}>Favicon (browser tab)</label>
-            <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
-            {faviconRel && <img src={mediaUrl(faviconRel)} alt="Huidig favicon" className="h-10 w-10 rounded-full object-cover border border-edge" />}
-            <Button>Favicon uploaden</Button>
-          </form>
-          <div className="space-y-2">
-            <form action={uploadBannerAction} className="space-y-2">
-              <label className={label}>Bannervermelding (homepage)</label>
+
+      {/* ── branding: name + logo/favicon/banner, each pickable from the server OR uploadable ── */}
+      <Card id="branding-section" title={t(lang, "brand.title")} hint={t(lang, "brand.hint")}>
+        {sp?.brand === "error" && (
+          <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{t(lang, "brand.pickError")}</p>
+        )}
+        <form action={saveBrandingAction} className="space-y-2">
+          <label className={label}>{t(lang, "brand.nameLabel")}</label>
+          <input name="site_name" defaultValue={site.name} placeholder="bijv. MotoSchurink of Lego" className={input} />
+          <p className="text-xs text-body/60">{t(lang, "brand.nameHelp")}</p>
+          <Button>{t(lang, "brand.saveName")}</Button>
+        </form>
+        {(
+          [
+            { kind: "logo", titleTxt: t(lang, "brand.logoLabel"), currentRel: logoRel || null, options: siteFiles, uploadAction: uploadLogoAction },
+            { kind: "favicon", titleTxt: t(lang, "brand.faviconLabel"), currentRel: faviconRel || null, options: siteFiles, uploadAction: uploadFaviconAction },
+            { kind: "hero", titleTxt: t(lang, "brand.bannerLabel"), currentRel: currentHeroRel, options: brandFiles, uploadAction: uploadBannerAction },
+            { kind: "footer", titleTxt: t(lang, "brand.footerLabel"), currentRel: getSetting("brand_footer") || null, options: brandFiles, uploadAction: uploadFooterAction },
+          ] as { kind: string; titleTxt: string; currentRel: string | null; options: string[]; uploadAction: (fd: FormData) => Promise<void> }[]
+        ).map((row) => (
+          <div key={row.kind} className="rounded-xl border border-edge bg-panel/40 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className={label}>{row.titleTxt}</span>
+              {row.currentRel && <img src={mediaUrl(row.currentRel)} alt={row.titleTxt} className="h-10 w-10 rounded-lg object-cover border border-edge" />}
+            </div>
+            {row.options.length > 0 ? (
+              <form action={pickBrandMediaAction} className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="kind" value={row.kind} />
+                <select name="file" defaultValue={row.currentRel ?? ""} className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-panel px-2 text-sm">
+                  {row.options.map((rel) => (
+                    <option key={rel} value={rel}>
+                      {rel.split("/").pop()}{rel === row.currentRel ? ` ${t(lang, "brand.currentMark")}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <Button variant="secondary">{t(lang, "brand.select")}</Button>
+              </form>
+            ) : (
+              <p className="text-xs text-body/60">{t(lang, "brand.noFiles")}</p>
+            )}
+            <form action={row.uploadAction} className="flex flex-wrap items-center gap-2 border-t border-edge pt-2">
               <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
-              {hasCustomBanner && <p className="text-xs text-volt">Aangepaste bannervermelding actief</p>}
-              <Button>Banner uploaden</Button>
+              <Button>{t(lang, "brand.upload")}</Button>
             </form>
-            {hasCustomBanner ? (
+            {row.kind === "hero" && (row.currentRel ? (
               <form action={resetBannerAction}>
                 <button className="w-full px-4 py-2 rounded-xl bg-panel-dim border border-edge hover:border-volt/60 text-white text-sm transition-colors">
-                  Standaardbanner herstellen
+                  {t(lang, "brand.resetBanner")}
                 </button>
               </form>
             ) : (
-              <p className="text-xs text-body/60">Geen aangepaste bannervermelding — de standaardbanner wordt getoond.</p>
-            )}
+              <p className="text-xs text-body/60">{t(lang, "brand.bannerNone")}</p>
+            ))}
           </div>
-        </div>
+        ))}
       </Card>
 
       {/* ── colors ── */}

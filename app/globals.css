@@ -179,8 +179,9 @@ body[data-fx-depth="noticeable"] :is(.news-grid > *, .product-grid > *) {
 /* Example B — fixed backdrop: two-tone brand gradient anchored to the viewport (the playground's
    photographic demo becomes a token gradient on the real site). Mobile falls back to scroll
    attachment because background-attachment: fixed is unreliable on iOS. The owner-controlled overlay
-   strength rides in as --fx-scrim (0–100) and dims everything under it so text stays readable —
-   same semantics as the playground scrim (strength × 0.85). */
+   strength rides in as --fx-scrim (0–100). Since 2026-12-27 the scrim sits at z-index:-1 — BELOW all
+   content — so it tints the page background without dimming text or cards (it used to paint a ~47%
+   ink veil over everything: the "entire website looks dim" report). */
 body[data-fx-backdrop="subtle"], body[data-fx-backdrop="noticeable"] {
   background-image: linear-gradient(165deg, color-mix(in srgb, var(--color-panel) 45%, var(--color-ink)) 0%, var(--color-ink) 55%, color-mix(in srgb, var(--color-panel) 25%, var(--color-ink)) 100%);
 }
@@ -191,7 +192,7 @@ body[data-fx-backdrop="noticeable"] {
   body[data-fx-backdrop="subtle"], body[data-fx-backdrop="noticeable"] { background-attachment: fixed; }
 }
 body[data-fx-backdrop="subtle"]::after, body[data-fx-backdrop="noticeable"]::after {
-  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: color-mix(in srgb, var(--color-ink) calc(var(--fx-scrim, 55) * 0.85 * 1%), transparent);
 }
 

@@ -133,3 +133,39 @@ export function uploadStat(): { count: number; mb: number } {
   walk(UPLOAD_ROOT);
   return { count, mb: Math.round((bytes / 1024 / 1024) * 10) / 10 };
 }
+
+/* ── Branding picker (Huisstijl, 2026-12-27) ─────────────────────────────────
+ * The owner can adopt an ALREADY uploaded server image as logo/favicon/banner
+ * instead of re-uploading the same file. Candidates = non-thumb images under
+ * uploads/site plus the root hero.webp (the banner upload target). */
+const BRAND_EXT = new Set([".webp", ".png", ".jpg", ".jpeg"]);
+
+/** Relative-to-uploads/ paths of every image selectable in the branding picker, newest first. */
+export function listBrandMedia(): string[] {
+  const found: { rel: string; mtime: number }[] = [];
+  const push = (abs: string, rel: string) => {
+    try { found.push({ rel, mtime: fs.statSync(abs).mtimeMs }); } catch { /* vanished mid-scan */ }
+  };
+  const siteDir = path.join(UPLOAD_ROOT, "site");
+  try {
+    for (const f of fs.readdirSync(siteDir)) {
+      if (f.endsWith("-thumb.webp")) continue; // thumbnails are derivatives, never pickable
+      if (!BRAND_EXT.has(path.extname(f).toLowerCase())) continue;
+      push(path.join(siteDir, f), `site/${f}`);
+    }
+  } catch { /* no site dir yet — nothing selectable there */ }
+  const hero = path.join(UPLOAD_ROOT, "hero.webp");
+  if (fs.existsSync(hero)) push(hero, "hero.webp");
+  return found.sort((a, b) => b.mtime - a.mtime).map((f) => f.rel);
+}
+
+/** True when rel is a real image INSIDE uploads/ — the picker's tamper guard: no traversal,
+ *  no non-image targets, nothing outside the upload root. Used before any setSetting. */
+export function isBrandMediaRel(rel: string): boolean {
+  const clean = String(rel ?? "").trim();
+  if (!clean || clean.includes("\0")) return false;
+  const abs = path.resolve(UPLOAD_ROOT, clean);
+  if (!abs.startsWith(UPLOAD_ROOT + path.sep)) return false;
+  if (!BRAND_EXT.has(path.extname(abs).toLowerCase())) return false;
+  try { return fs.statSync(abs).isFile(); } catch { return false; }
+}

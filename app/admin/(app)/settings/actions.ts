@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
-import { saveUploadedFile } from "@/lib/uploads";
+import { isBrandMediaRel, saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
@@ -135,6 +135,15 @@ export async function uploadFaviconAction(formData: FormData): Promise<void> {
   await actionRedirect("/admin/settings");
 }
 
+export async function uploadFooterAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const file = await readImage(formData);
+  const { relPath } = await saveUploadedFile(file, "site");
+  setSetting("brand_footer", relPath);
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
 /** The hero prefers uploads/hero.webp when it exists (see app/(public)/page.tsx). */
 export async function uploadBannerAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
@@ -146,6 +155,7 @@ export async function uploadBannerAction(formData: FormData): Promise<void> {
   const out = path.join(process.cwd(), "uploads", "hero.webp");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, await img.webp({ quality: 82 }).toBuffer());
+  setSetting("brand_hero", ""); // a fresh upload outranks any earlier picker choice (home prefers the picked banner over hero.webp)
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
@@ -154,6 +164,26 @@ export async function resetBannerAction(): Promise<void> {
   await requirePerm("settings");
   const p = path.join(process.cwd(), "uploads", "hero.webp");
   if (fs.existsSync(p)) fs.unlinkSync(p);
+  setSetting("brand_hero", ""); // the picked banner is part of "custom" too — reset clears both sources
+  revalidateSite();
+  await actionRedirect("/admin/settings");
+}
+
+/** Huisstijl picker: adopt an already-uploaded server image as logo/favicon/banner. The owner
+ *  could only ever upload before — files already on the server were unreachable (and with the
+ *  playground retired there was no other surface). Never throws: tampered or missing input
+ *  redirects back with ?brand=error (golden rule b153463). */
+const BRAND_PICK_KEYS: Record<string, string> = { logo: "brand_logo", favicon: "brand_favicon", hero: "brand_hero", footer: "brand_footer" };
+
+export async function pickBrandMediaAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const key = BRAND_PICK_KEYS[String(formData.get("kind") ?? "")];
+  const rel = String(formData.get("file") ?? "").trim();
+  if (!key || !isBrandMediaRel(rel)) {
+    await actionRedirect("/admin/settings?brand=error");
+    return;
+  }
+  setSetting(key, rel);
   revalidateSite();
   await actionRedirect("/admin/settings");
 }

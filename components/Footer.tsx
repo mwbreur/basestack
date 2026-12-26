@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { site } from "@/lib/site";
+import { getSetting } from "@/lib/db";
+import { mediaUrl } from "@/lib/urls";
 import { OpenStatus } from "@/components/OpenStatus";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { getHours, getSchedule } from "@/lib/hours";
@@ -9,6 +11,7 @@ import { t, type PublicLang } from "@/lib/public-i18n";
 export async function Footer({ lang, disabledModules }: { lang: PublicLang; disabledModules?: readonly string[] }) {
   const hours = getHours();       // per-day rows, admin-editable via /admin/uren
   const schedule = getSchedule(); // parsed open/close pairs for the live pill
+  const footerImg = getSetting("brand_footer"); // Huisstijl picker: owner-chosen footer image (settings/page.tsx)
   /** Issue #24 §5: entries whose admin module is off are hidden from the footer, not removed —
    *  /inkoop (and the other routes) keep working for direct visitors. */
   const linkVisible = (mod?: string) => !mod || !(disabledModules ?? []).includes(mod);
@@ -16,6 +19,9 @@ export async function Footer({ lang, disabledModules }: { lang: PublicLang; disa
     <footer className="border-t border-edge bg-panel/40 mt-16">
       <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 md:grid-cols-3 text-sm">
         <div>
+          {footerImg ? (
+            <img src={mediaUrl(footerImg)} alt={site.name} className="h-12 w-auto rounded-lg object-contain border border-edge mb-2" />
+          ) : null}
           <div className="font-display font-bold text-lg mb-2">{site.name}</div>
           <p className="text-body leading-relaxed">
             {site.address.street}<br />{site.address.zip} {site.address.city}<br />{site.address.country}
