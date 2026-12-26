@@ -3,8 +3,8 @@
 /** Storefront Appearance Customizer — guided 5-step wizard (Admin ▸ Settings ▸ Website-instellingen).
  *
  * The owner walks five sequential steps (base theme → brand assets → color theme → motion &
- * effects → layout) while a live preview on the right renders the CURRENT draft config. Every
- * change is local React state; only the explicit publish form posts to the server, and a
+ * effects → layout) while the live preview BELOW the step-navigation bar renders the CURRENT draft
+ * config at full width. Every change is local React state; only the explicit publish form posts to the server, and a
  * separate reset-to-defaults form posts to onReset. Nothing writes until one of those two.
  *
  * State guarantees:
@@ -72,12 +72,12 @@ function readDraft(): DraftBlob | null {
 }
 
 /** Resolve the effective preview palette: custom colors when mode==='custom', else the selected
- * theme's palette ("" / unknown → classic). Custom palettes only carry the four proven tokens, so
+ * theme's palette ("" / unknown → classic). Custom palettes carry the five proven tokens, so
  * the remaining roles derive sensibly for the PREVIEW (the live site bridge is layout.tsx's job). */
 function resolvePalette(config: WizardConfig): StorefrontThemePalette {
   if (config.colors.mode === "custom") {
     const c = config.colors.custom;
-    return { ink: c.ink, panel: c.panel, card: c.panel, edge: c.edge, volt: c.volt, voltDim: c.volt, voltAction: c.volt, body: "#d4d4d8" };
+    return { ink: c.ink, panel: c.panel, card: c.panel, edge: c.edge, volt: c.volt, voltDim: c.volt, voltAction: c.accent, body: "#d4d4d8" };
   }
   const theme = themeById(config.themeId) ?? themeById("classic")!;
   return theme.palette;
@@ -112,12 +112,12 @@ function Segmented({ legend, hintKey, lang, values, current, onSelect }: {
 }
 
 /** One wireframe option card: a tiny div-drawn schematic + label. */
-function WireCard({ pressed, label, children, onSelect }: {
-  pressed: boolean; label: string; children: React.ReactNode; onSelect: () => void;
+function WireCard({ pressed, label, children, onSelect, disabled }: {
+  pressed: boolean; label: string; children: React.ReactNode; onSelect: () => void; disabled?: boolean;
 }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onSelect}
-      className={`space-y-1.5 rounded-xl border p-2 text-left transition-colors ${pressed ? "border-volt ring-1 ring-volt/40" : "border-edge hover:border-volt/60"}`}>
+    <button type="button" aria-pressed={pressed} onClick={onSelect} disabled={disabled}
+      className={`space-y-1.5 rounded-xl border p-2 text-left transition-colors ${pressed ? "border-volt ring-1 ring-volt/40" : "border-edge hover:border-volt/60"}${disabled ? " cursor-not-allowed opacity-40" : ""}`}>
       <span aria-hidden className="flex h-14 w-full flex-col gap-1 rounded-md border border-edge/60 bg-panel p-1.5">{children}</span>
       <span className={`block text-[11px] font-semibold ${pressed ? "text-volt" : "text-white"}`}>{label}</span>
     </button>
@@ -265,6 +265,10 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
 
   const activeTheme = themeById(config.themeId) ?? themeById("classic")!;
   const palette = resolvePalette(config);
+  // Step-5 guard: while the home page ships the scrolling band (lopende band), a product-raster
+  // choice would never render — grey the raster options out instead of letting them silently
+  // overwrite the band setting on publish.
+  const marqueeActive = config.display === "marquee";
   // Honest WCAG guardrail chips (contract pairs): body/white-on-ink ≥ 4.5 and volt-on-ink ≥ 3.0.
   const bodyRatio = contrastRatio("#ffffff", palette.ink);
   const voltRatio = contrastRatio(palette.volt, "#0b0b0d");
@@ -337,6 +341,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
         <input type="hidden" name="custom_panel" value={config.colors.custom.panel} />
         <input type="hidden" name="custom_edge" value={config.colors.custom.edge} />
         <input type="hidden" name="custom_volt" value={config.colors.custom.volt} />
+        <input type="hidden" name="custom_accent" value={config.colors.custom.accent} />
         <input type="hidden" name="brand_logo_width" value={String(config.assets.logoWidth)} />
         <input type="hidden" name="layout_header" value={config.layout.header} />
         <input type="hidden" name="layout_grid" value={String(config.layout.grid)} />
@@ -356,9 +361,9 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
           ))}
         </ol>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-          {/* ── controls column (left on desktop) ── */}
-          <div className="order-2 min-w-0 lg:order-1">
+        <div className="space-y-4">
+          {/* ── controls column ── */}
+          <div className="min-w-0 space-y-4">
             {/* STEP 1 — base theme gallery */}
             {step === 0 && (
               <section className="space-y-3">
@@ -444,7 +449,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
                 ) : (
                   <>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {([["ink", "wiz.colorInk"], ["panel", "wiz.colorPanel"], ["edge", "wiz.colorEdge"], ["volt", "wiz.colorVolt"]] as const).map(([key, labelKey]) => (
+                      {([["ink", "wiz.colorInk"], ["panel", "wiz.colorPanel"], ["edge", "wiz.colorEdge"], ["volt", "wiz.colorVolt"], ["accent", "wiz.colorAccent"]] as const).map(([key, labelKey]) => (
                         <div key={key} className="flex items-center gap-2 rounded-lg border border-edge px-2.5 py-2">
                           <input type="color" aria-label={t(lang, labelKey)} value={HEX_RE.test(config.colors.custom[key]) ? config.colors.custom[key] : "#000000"}
                             onChange={(e) => setCustomColor(key, e.target.value)}
@@ -544,15 +549,20 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
 
                 <fieldset>
                   <legend className={`${labelCls} mb-1`}>{t(lang, "wiz.gridLabel")}</legend>
+                  {marqueeActive && (
+                    <p className="mb-2 rounded-lg border border-volt/40 bg-volt/10 px-3 py-2 text-[11px] font-semibold text-volt" role="status">
+                      {t(lang, "wiz.gridMarqueeNote")}
+                    </p>
+                  )}
                   <div className="grid gap-2 sm:grid-cols-4">
                     {([2, 3, 4] as const).map((n) => (
-                      <WireCard key={n} pressed={config.layout.grid === n} label={`${n} ${t(lang, "wiz.columns")}`} onSelect={() => update((c) => ({ ...c, layout: { ...c.layout, grid: n } }))}>
+                      <WireCard key={n} disabled={marqueeActive} pressed={config.layout.grid === n} label={`${n} ${t(lang, "wiz.columns")}`} onSelect={() => update((c) => ({ ...c, layout: { ...c.layout, grid: n } }))}>
                         <span className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
                           {Array.from({ length: n * 2 }, (_, i) => <span key={i} className="rounded-sm bg-body/30" />)}
                         </span>
                       </WireCard>
                     ))}
-                    <WireCard pressed={config.layout.grid === "editorial"} label={t(lang, "wiz.editorial")} onSelect={() => update((c) => ({ ...c, layout: { ...c.layout, grid: "editorial" } }))}>
+                    <WireCard disabled={marqueeActive} pressed={config.layout.grid === "editorial"} label={t(lang, "wiz.editorial")} onSelect={() => update((c) => ({ ...c, layout: { ...c.layout, grid: "editorial" } }))}>
                       <span className="grid flex-1 grid-cols-3 gap-1">
                         <span className="row-span-2 rounded-sm bg-volt/40" />
                         {Array.from({ length: 4 }, (_, i) => <span key={i} className="rounded-sm bg-body/30" />)}
@@ -562,8 +572,8 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
                   <div className="mt-2 flex items-center gap-1.5">
                     <span className={`${labelCls}`}>{t(lang, "wiz.mobileColsLabel")}</span>
                     {([1, 2] as const).map((n) => (
-                      <button key={n} type="button" aria-pressed={config.layout.mobileCols === n} onClick={() => update((c) => ({ ...c, layout: { ...c.layout, mobileCols: n } }))}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${config.layout.mobileCols === n ? "border-volt text-volt" : "border-edge text-body hover:border-volt/60"}`}>
+                      <button key={n} type="button" aria-pressed={config.layout.mobileCols === n} disabled={marqueeActive} onClick={() => update((c) => ({ ...c, layout: { ...c.layout, mobileCols: n } }))}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${config.layout.mobileCols === n ? "border-volt text-volt" : "border-edge text-body hover:border-volt/60"}${marqueeActive ? " cursor-not-allowed opacity-40" : ""}`}>
                         {n} ×
                       </button>
                     ))}
@@ -605,7 +615,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
                   [t(lang, "wiz.step.assets"), `${config.assets.logoWidth} px`],
                   [t(lang, "wiz.step.colors"), config.colors.mode === "preset"
                     ? t(lang, activeTheme.labelKey)
-                    : `${config.colors.custom.ink} · ${config.colors.custom.panel} · ${config.colors.custom.edge} · ${config.colors.custom.volt}`],
+                    : `${config.colors.custom.ink} · ${config.colors.custom.panel} · ${config.colors.custom.edge} · ${config.colors.custom.volt} · ${config.colors.custom.accent}`],
                   [t(lang, "wiz.revealSegment"), revealLabel(config.effects.reveal)],
                   [t(lang, "wiz.ambientSegment"), t(lang, { off: "fx.level.off", subtle: "fx.level.subtle", noticeable: "fx.level.noticeable" }[config.effects.ambient] ?? "fx.level.off")],
                   [t(lang, "wiz.parallaxSegment"), t(lang, { off: "fx.level.off", subtle: "fx.level.subtle", noticeable: "fx.level.noticeable" }[config.effects.parallax] ?? "fx.level.off")],
@@ -648,8 +658,11 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
             </div>
           </div>
 
-          {/* ── preview column: above controls on mobile, sticky right column on desktop ── */}
-          <div className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-4 lg:self-start">
+          {/* ── live preview — full width BELOW the step-navigation/publish bar. It used to sit in a
+              360px sticky side column where every device choice rendered at phone width (the
+              "stuck in mobile" complaint); here desktop mode is genuinely wide and the device
+              toggle only caps the frame itself. ── */}
+          <div className="min-w-0">
             <p className={`${labelCls} mb-1`}>{t(lang, "wiz.previewLabel")}</p>
             <StorefrontPreview config={config} lang={lang} />
           </div>

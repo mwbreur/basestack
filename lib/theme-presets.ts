@@ -22,19 +22,20 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
   cyaan:   { label: "Cyaan",   volt: "#06b6d4", voltDim: "#0e7490" },
   rose:    { label: "Rose",    volt: "#f43f5e", voltDim: "#be123c" },
   fuchsia: { label: "Fuchsia", volt: "#d946ef", voltDim: "#a21caf" },
-  // Full-palette Showroom preview — same token values as the owner's showroom block. Surface and text
-  // tokens flip too; contrast verified (white on volt-action #7538dc ≈ 6.4:1, body #c1bec8 high).
+  // Full-palette Showroom preview — same token values as the owner's showroom block in
+  // lib/storefront-themes.ts + globals.css (electric sky-blue identity, distinct from classic's
+  // violet). Contrast verified: white on volt-action #0369a1 ≈ 5.9:1, body #b6c2cf high.
   showroom: {
     label: "Showroom",
-    volt: "#b98aff",
-    voltDim: "#6330c1",
+    volt: "#38bdf8",
+    voltDim: "#0284c7",
     palette: {
-      "--color-ink": "#0a090e",
-      "--color-panel": "#18171e",
-      "--color-card": "#18171e",
-      "--color-edge": "#35333e",
-      "--color-volt-action": "#7538dc",
-      "--color-body": "#c1bec8",
+      "--color-ink": "#0a0f16",
+      "--color-panel": "#121a24",
+      "--color-card": "#121a24",
+      "--color-edge": "#2b3d52",
+      "--color-volt-action": "#0369a1",
+      "--color-body": "#b6c2cf",
     },
   },
 };

@@ -28,13 +28,14 @@ export type LayoutRadius = (typeof LAYOUT_RADIUS_VALUES)[number];
 export const DISPLAY_VALUES = ["standard", "marquee", "customFx"] as const;
 export type ItemDisplay = (typeof DISPLAY_VALUES)[number];
 
-/** Custom palette (step 3, custom tab) — the four owner-override keys that already have a
- * proven live path through app/layout.tsx inline <body> vars. */
+/** Custom palette (step 3, custom tab) — the five owner-override keys with a proven live path
+ * through app/layout.tsx inline <body> vars (accent is the fifth bar: action-button colour). */
 export interface CustomPalette {
   ink: string;      // page background      → theme_ink    → --color-ink
   panel: string;    // card surface         → theme_panel  → --color-panel
   edge: string;     // borders              → theme_edge   → --color-edge
   volt: string;     // accent/links/focus   → theme_volt   → --color-volt
+  accent: string;   // action buttons       → theme_accent → --color-volt-action
 }
 
 export interface WizardLayoutConfig {
@@ -67,7 +68,7 @@ export function wizardDefaults(themeId = ""): WizardConfig {
   return {
     themeId,
     assets: { logoWidth: 160 },
-    colors: { mode: "preset", custom: { ink: "#0b0b0d", panel: "#16161a", edge: "#27272e", volt: "#8b5cf6" } },
+    colors: { mode: "preset", custom: { ink: "#0b0b0d", panel: "#16161a", edge: "#27272e", volt: "#8b5cf6", accent: "#7c3aed" } },
     effects: { ...FX_DEFAULTS, motionOff: false },
     display: "marquee",
     layout: { ...LAYOUT_DEFAULTS },
@@ -90,6 +91,7 @@ export function sanitizePalette(raw: unknown): CustomPalette {
     panel: HEX_RE.test(String(r.panel ?? "")) ? String(r.panel) : d.panel,
     edge: HEX_RE.test(String(r.edge ?? "")) ? String(r.edge) : d.edge,
     volt: HEX_RE.test(String(r.volt ?? "")) ? String(r.volt) : d.volt,
+    accent: HEX_RE.test(String(r.accent ?? "")) ? String(r.accent) : d.accent,
   };
 }
 

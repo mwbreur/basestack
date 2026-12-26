@@ -197,14 +197,14 @@ body[data-fx-backdrop="subtle"]::after, body[data-fx-backdrop="noticeable"]::aft
 
 /* ── MotoSchurink Showroom: opt-in public storefront only ─────────────── */
 [data-storefront-theme="showroom"] {
-  --color-ink: #0a090e;
-  --color-panel: #18171e;
+  --color-ink: #0a0f16;
+  --color-panel: #121a24;
   --color-card: var(--color-panel);
-  --color-edge: #35333e;
-  --color-volt: #b98aff;
-  --color-volt-action: #7538dc;
-  --color-volt-dim: #6330c1;
-  --color-body: #c1bec8;
+  --color-edge: #2b3d52;
+  --color-volt: #38bdf8;
+  --color-volt-action: #0369a1;
+  --color-volt-dim: #0284c7;
+  --color-body: #b6c2cf;
   background: var(--color-ink);
   color: #fff;
 }

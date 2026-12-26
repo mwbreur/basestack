@@ -14,12 +14,13 @@
  * clears 4.5 as well, so both readings hold).
  *
  * PUBLISH BRIDGE (deliberate, until PR #93's full storefront-theme system merges):
- * app/layout.tsx renders only four settings as inline <body> vars — theme_volt/theme_ink/
- * theme_panel/theme_edge → --color-volt/--color-ink/--color-panel/--color-edge. saveStorefrontFxAction
- * therefore writes those four keys from the selected palette (classic publishes "" for all four so the
- * globals.css defaults return). The remaining roles (volt-dim, volt-action, body, card) keep their
- * stylesheet defaults on the public site in this slice — PR #93 will persist/override the full token
- * set; do NOT edit layout.tsx to work around that here. */
+ * app/layout.tsx renders five settings as inline <body> vars — theme_volt/theme_ink/
+ * theme_panel/theme_edge/theme_accent → --color-volt/--color-ink/--color-panel/--color-edge/
+ * --color-volt-action. The publish path therefore writes those five keys from the selected palette
+ * (classic publishes "" for all five so the globals.css defaults return); the wizard's custom-colour
+ * mode writes theme_accent from the owner's fifth bar. The remaining roles (volt-dim, body, card)
+ * keep their stylesheet defaults on the public site in this slice — PR #93 will persist/override the
+ * full token set; do NOT edit layout.tsx to work around that here. */
 
 export interface StorefrontThemePalette {
   ink: string;
@@ -95,17 +96,18 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.showroom.label",
     descKey: "fx.theme.showroom.desc",
     isDefault: false,
-    // Showroom / Premium Sport — near-black, deep violet, electric purple. Mirrors the curated
-    // "showroom" entry in lib/theme-presets.ts (one source of truth for the accent pair).
+    // Showroom / Premium Sport — blue-black night garage, electric sky-blue accent. Deliberately
+    // distinct from classic's violet (owner 2026-12-26: the two read as the same scheme). Mirrors
+    // the curated "showroom" entry in lib/theme-presets.ts + the globals.css showroom block.
     palette: {
-      ink: "#0a090e",
-      panel: "#18171e",
-      card: "#18171e",
-      edge: "#35333e",
-      volt: "#b98aff",
-      voltDim: "#6330c1",
-      voltAction: "#7538dc", // white text ≈ 6.2:1
-      body: "#c1bec8",
+      ink: "#0a0f16",
+      panel: "#121a24",
+      card: "#121a24",
+      edge: "#2b3d52",
+      volt: "#38bdf8",
+      voltDim: "#0284c7",
+      voltAction: "#0369a1", // white text ≈ 5.9:1 (clears the stricter 4.5 rule)
+      body: "#b6c2cf",
     },
   },
   {
@@ -151,14 +153,14 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.minimal.label",
     descKey: "fx.theme.minimal.desc",
     isDefault: false,
-    // Minimal / Modern — white page, cool grey raised surfaces, navy accent. NOTE (bridge limit):
-    // the public site currently applies only volt/ink/panel/edge from settings, so body/volt-action
-    // keep their dark-theme defaults there until PR #93 lands; the draft preview renders the full
-    // palette honestly.
+    // Minimal / Modern — soft off-white page (NOT pure #fff — owner 2026-12-26: pure white read as
+    // "just white"), cool grey raised surfaces, navy accent. NOTE (bridge limit): the public site
+    // applies volt/ink/panel/edge/accent from settings, so body/volt-dim keep their dark-theme
+    // defaults there until PR #93 lands; the draft preview renders the full palette honestly.
     palette: {
-      ink: "#ffffff",
-      panel: "#f1f5f9",
-      card: "#f1f5f9",
+      ink: "#f8fafc",
+      panel: "#eef2f6",
+      card: "#eef2f6",
       edge: "#cbd5e1",
       volt: "#1e40af",
       voltDim: "#172554",
@@ -182,8 +184,8 @@ export function sanitizeStorefrontThemeId(raw: unknown): string | null {
   return THEME_IDS.includes(v) ? v : null;
 }
 
-/** The four settings keys layout.tsx renders as inline <body> vars, paired with the values a
- * publish must write. Classic writes "" for all four → stylesheet defaults return. This is the
+/** The five settings keys layout.tsx renders as inline <body> vars, paired with the values a
+ * publish must write. Classic writes "" for all five → stylesheet defaults return. This is the
  * deliberate bridge to PR #93 (see header comment); keep in sync with layout.tsx's override list. */
 export function publishThemeVars(id: string): readonly [string, string][] {
   const t = themeById(id);
@@ -194,6 +196,7 @@ export function publishThemeVars(id: string): readonly [string, string][] {
     ["theme_ink", clear ? "" : t.palette.ink],
     ["theme_panel", clear ? "" : t.palette.panel],
     ["theme_edge", clear ? "" : t.palette.edge],
+    ["theme_accent", clear ? "" : t.palette.voltAction],
   ];
 }
 

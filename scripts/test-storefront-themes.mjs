@@ -115,10 +115,11 @@ assert.equal(sanitizeStorefrontThemeId(null), null, "null field → rejected");
 assert.equal(themeById("nope"), undefined, "unknown id resolves to nothing (callers fall back)");
 
 // ── 6. publish bridge: layout.tsx renders exactly theme_volt/ink/panel/edge ──────────
-const LAYOUT_KEYS = ["theme_volt", "theme_ink", "theme_panel", "theme_edge"];
+// Five bridge keys since the customizer's fifth bar (accent → --color-volt-action); classic clears all.
+const LAYOUT_KEYS = ["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent"];
 for (const id of expectedIds) {
   const vars = Object.fromEntries(publishThemeVars(id));
-  assert.deepEqual(Object.keys(vars).sort(), [...LAYOUT_KEYS].sort(), `${id}: publishes exactly the four layout-rendered keys`);
+  assert.deepEqual(Object.keys(vars).sort(), [...LAYOUT_KEYS].sort(), `${id}: publishes exactly the five layout-rendered keys`);
   if (id === "classic") {
     for (const k of LAYOUT_KEYS) assert.equal(vars[k], "", `classic publish clears ${k} → shipped defaults return`);
   } else {

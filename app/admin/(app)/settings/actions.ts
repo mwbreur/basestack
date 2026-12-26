@@ -296,18 +296,20 @@ export async function saveStorefrontWizardAction(formData: FormData): Promise<vo
     }
   }
 
-  // Step 3 — custom palette writes the four override keys app/layout.tsx renders inline; preset mode
-  // keeps whatever the selected theme published above (or the shipped defaults when classic).
+  // Step 3 — custom palette writes the five override keys app/layout.tsx renders inline (accent is
+  // the fifth bar → --color-volt-action); preset mode keeps whatever the selected theme published
+  // above (or the shipped defaults when classic).
   const colorsMode = formData.get("colors_mode") === "custom" ? "custom" : "preset";
   const palette = sanitizePalette({
     ink: formData.get("custom_ink"), panel: formData.get("custom_panel"),
-    edge: formData.get("custom_edge"), volt: formData.get("custom_volt"),
+    edge: formData.get("custom_edge"), volt: formData.get("custom_volt"), accent: formData.get("custom_accent"),
   });
   if (colorsMode === "custom") {
     setSetting("theme_ink", palette.ink);
     setSetting("theme_panel", palette.panel);
     setSetting("theme_edge", palette.edge);
     setSetting("theme_volt", palette.volt);
+    setSetting("theme_accent", palette.accent);
   }
 
   // Step 5 — structure keys, each validated against the allowed value sets.

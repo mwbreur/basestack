@@ -48,21 +48,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // preview shows exactly what publishing would produce. Cosmetic only; garbage → published site.
   const preview = parseWizardPreview((await cookies()).get(WIZPREVIEW_COOKIE)?.value);
   // Owner-overridable palette (defaults live in globals.css). :root vars drive the whole theme.
-  const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge"] as const).map((key, i) => {
+  const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent"] as const).map((key, i) => {
     // Must be the @theme token names — Tailwind utilities resolve var(--color-*);
     // short names like --volt were never read by anything (override was a no-op).
-    const cssVar = ["--color-volt", "--color-ink", "--color-panel", "--color-edge"][i];
+    const cssVar = ["--color-volt", "--color-ink", "--color-panel", "--color-edge", "--color-volt-action"][i];
     return [cssVar, getSetting(key) || ""] as const;
   }).filter(([, val]) => val);
   const themeStyle = overrides.length ? (Object.fromEntries(overrides) as React.CSSProperties) : undefined;
   // A draft preview swaps the palette through the SAME bridge a publish uses: custom mode writes the
-  // four override vars directly; a theme id resolves via publishThemeVars (classic → "" everywhere →
+  // five override vars directly; a theme id resolves via publishThemeVars (classic → "" everywhere →
   // stylesheet defaults return). Unknown ids resolve to nothing → defaults, never a crash.
   const previewPaletteStyle = (() => {
     if (!preview) return themeStyle;
-    const varFor: Record<string, string> = { theme_volt: "--color-volt", theme_ink: "--color-ink", theme_panel: "--color-panel", theme_edge: "--color-edge" };
+    const varFor: Record<string, string> = { theme_volt: "--color-volt", theme_ink: "--color-ink", theme_panel: "--color-panel", theme_edge: "--color-edge", theme_accent: "--color-volt-action" };
     const pairs: readonly (readonly [string, string])[] = preview.colors.mode === "custom"
-      ? [["theme_volt", preview.colors.custom.volt], ["theme_ink", preview.colors.custom.ink], ["theme_panel", preview.colors.custom.panel], ["theme_edge", preview.colors.custom.edge]]
+      ? [["theme_volt", preview.colors.custom.volt], ["theme_ink", preview.colors.custom.ink], ["theme_panel", preview.colors.custom.panel], ["theme_edge", preview.colors.custom.edge], ["theme_accent", preview.colors.custom.accent]]
       : publishThemeVars(preview.themeId || "classic");
     const entries = pairs.filter(([, v]) => v).map(([k, v]) => [varFor[k], v] as [string, string]);
     return entries.length ? (Object.fromEntries(entries) as React.CSSProperties) : undefined;
