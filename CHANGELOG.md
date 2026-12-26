@@ -6,6 +6,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.4] — 2026-12-26
+
+Changes landed on `main` after [`v0.0.3`](https://github.com/mwbreur/basestack/releases/tag/v0.0.3):
+
+### Added
+- **Showroom theme + custom-theme guide** *(PR #93 groundwork)* — the visitor theme picker gained the MotoSchurink Showroom identity as a full-palette preset; `docs/custom-theme-guide.md` documents the token contract, contrast gates and an AI prompt template for authoring new identities.
+- **Universal admin branding** — configurable site name drives the admin wordmark, dashboard title and public metadata; logo/favicon/banner uploads wired through `BrandLogo`.
+- **Parts catalog / voorraad** — parts inventory module with VAT auto-calculation (excl/incl derivation from `default_vat_rate`), stock-on-issue on workshop jobs, per-article buy-VAT-inclusive flag, wholesaler link and notes; admin pages under Voorraad.
+- **Saved-confirmation toast + persistent panels** *(owner request)* — every admin save/apply now shows a small top-centre "Opgeslagen ✓" popup (`actionRedirect` flags `?saved=1`, consumed once, NL/EN); collapsible settings panels keep their open state across saves and reloads instead of folding shut.
+- **Upload hardening** *(issue #95)* — 1600×1600 bounding box preserving aspect ratio (tall panoramas can no longer exceed either axis), Sharp input-pixel limit rejecting crafted huge-dimension headers, EXIF orientation honoured, and atomic temp-file publish for full + thumbnail with rollback on every failure path; regression suite covers malformed files, injected thumb failures and parallel-upload concurrency.
+- **Streaming media route with private/public split** *(issue #96)* — `/api/media` streams from disk (no whole-file buffering), single-decode traversal validation, immutable public caching only for site/bikes/blocks/nieuws assets; everything else (trade-in photos, request uploads) is deny-by-default private and requires a staff session (`private, no-store`).
+- **Customer & motorcycle timelines** *(issue #99, derivation slice)* — chronological history derived entirely from existing enquiries, appointments, notes, workshop jobs and invoice/credit records; shown on the CRM enquiry cards and bike edit pages with server-side role-aware redaction (no financial detail without `invoices`, no contact details without `customers`), every event linking back to its authoritative record.
+- **Storefront theme gallery** *(issue #98 slice)* — four dealership identities (Showroom/Premium, Heritage/Classic default, Motorsport, Minimal/Modern) as swatch cards with draft live-preview and contrast-contract validation; publishing bridges into the live `theme_*` override layer until PR #93's full storefront-theme system merges; Classic always restores exactly the shipped tokens.
+- **Repo hygiene check** *(issue #97)* — new `scripts/test-repo-hygiene.mjs` flags tracked disposable test roots, machine-specific paths and stray databases under version control; runs in every regression pass.
+
+### Fixed
+- **Theme picker dead behind owner colors** — owner overrides rendered on `<body>` shadowed preset vars set on `<html>`, so every picker click and "Standaard" was invisible; presets now set vars with the `important` flag and clearing removes them (precedence: visitor preset > owner override > defaults).
+- **Storefront appearance publish stored nothing** — playground form inputs were hand-named (`fx-ambient`, `fx-fixedBackdrop`, …) while the action reads snake_case settings keys, so every lookup missed and publishing silently persisted defaults; field names now derive from `FX_FIELDS` with a drift guard in the regression suite.
+- **Tracked test artifacts removed** *(issue #97)* — three `.categories-test-*` disposable roots (with `node_modules` symlinks back into the repo) deleted from version control; all 17 affected suites now create their root under the OS temp dir with unconditional cleanup, verified on injected failure paths.
+- **Rewind-safe parts migrations** — the parts-catalog migrations ran unguarded `ALTER TABLE ADD/RENAME COLUMN`, which crashed boot of any install whose `user_version` was rewound below them (`duplicate column name`); every step is now conditional (column-existence checks + renamed-target awareness), so re-apply is a clean no-op as the restore suite demands.
+
+### Changed
+- **Test suite** — 32 → 39 suites: upload hardening, media route, repo hygiene, storefront themes, timelines, branding and parts catalog added; all disposable test roots standardized under OS temp dirs with guaranteed cleanup.
+
 ## [v0.0.3] — 2026-12-25
 
 Changes landed on `main` after [`v0.0.2`](https://github.com/mwbreur/basestack/releases/tag/v0.0.2):
