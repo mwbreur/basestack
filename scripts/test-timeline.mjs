@@ -2,16 +2,19 @@
 // Pure-function assertions on lib/timeline.ts with FAKE injected readers (no server, no db),
 // mirroring scripts/test-storefront-playground.mjs: chronological derivation, correct
 // customer/bike association, restricted-field stripping for roles without rights, and the
-// empty-history case. Re-execs itself under scripts/ts-register.mjs when the host node
-// lacks native TypeScript type-stripping.
+// empty-history case. ALWAYS re-execs under scripts/ts-register.mjs — even on nodes with
+// native type-stripping — because Node's native loader never resolves extensionless relative
+// specifiers ("./permissions") inside lib/*.ts sources; that is exactly how the CI matrix
+// (node 24/26 compile TS in) died with ERR_MODULE_NOT_FOUND. The shared hook gives every
+// node version the same resolution + transpile path.
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { loadAdminDicts } from "./admin-dicts.mjs";
 
 const ROOT = process.cwd();
 
-// ── re-exec under the TS register when this node can't strip types natively ──────────
-if (!process.env.BS_TS_REGISTERED && !(process.features?.typescript)) {
+// ── re-exec under the TS register (always — see header) ──────────────────────────────
+if (!process.env.BS_TS_REGISTERED) {
   const self = new URL(import.meta.url).pathname;
   try {
     const out = execFileSync(process.execPath, ["--import", "./scripts/ts-register.mjs", self], {
@@ -125,8 +128,10 @@ assert.deepEqual(collectCustomerTimeline(fakeReaders(), {}, "owner"), [], "ident
 assert.equal(formatAmount(25000), new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(250));
 assert.match(formatAmount(-150), /[-−]/, "credits/negatives render with a minus sign");
 
-// ── 6. every titleKey the module can emit exists in BOTH /tmp/i18n-add-99.json dicts ──
-const i18n = JSON.parse(readFileSync("/tmp/i18n-add-99.json", "utf8"));
+// ── 6. every titleKey the module can emit exists in BOTH live admin dictionaries ─────
+// (parsed straight from lib/admin-i18n.ts — the old /tmp/i18n-add-99.json staging file only
+//  existed on the machine that prepared the merge; CI died with ENOENT on every run)
+const i18n = loadAdminDicts();
 const emitted = new Set();
 for (const role of ["owner", "admin", "mechanic", "sales"]) {
   for (const e of [...collectCustomerTimeline(fakeReaders(), jan, role), ...collectBikeTimeline(fakeReaders(), 5, role, { kenteken: "12-ABC-3" })]) emitted.add(e.titleKey);
