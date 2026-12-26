@@ -35,6 +35,11 @@ const root = process.cwd();
 // ── disposable install (mirrors test-enquiries.mjs) ────────────────────────────────────────
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-jobfields-test-"));
 const env = { ...process.env, BASE_PATH: "", COOKIE_SECURE: "false", SESSION_SECRET: crypto.randomUUID(), BASESTACK_SEED_PASSWORD: "***" };
+// Isolation (lesson 2026-12-26): run-regressions exports BASESTACK_DB_FILE to every script, which
+// silently pointed this "disposable" install at the SHARED regression DB — where earlier scripts'
+// failed-login strikes/locks made the demo-owner login fail nondeterministically. Drop the variable:
+// lib/db.ts then defaults to <cwd>/data (inside the temp dir) → a fresh, untouched database.
+delete env.BASESTACK_DB_FILE;
 let server;
 try {
   for (const name of [".next", "public", "node_modules"]) fs.symlinkSync(path.join(root, name), path.join(cwd, name), "junction");

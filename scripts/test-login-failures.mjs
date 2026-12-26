@@ -34,9 +34,9 @@ const before = readState();
 if (!before) { console.error(`FAIL: user '${USER}' not found — run npm run seed first`); process.exit(1); }
 
 // Baseline independence (lesson 2026-12-26): other suite scripts POST failed logins against the
-// shared live DB, so a polluted baseline (failed=1) made delta≠N even when per-strike counting was
-// correct — red twice inside run-regressions before this reset existed. Zero the counters first;
-// step 4 still restores the pre-test state, so the script stays trace-less either way.
+// shared DB, so a polluted baseline (failed=1) made delta≠N even when per-strike counting was
+// correct — red three times inside run-regressions before this existed. Zero the counters first and
+// measure the delta AGAINST THE FORCED ZERO; `before` is kept only for the step-4 restore.
 db.prepare("UPDATE users SET failed = 0, locked_until = 0 WHERE username = ?").run(USER);
 
 // 2. Submit N wrong-password logins exactly like a no-JS browser form POST.
@@ -51,7 +51,7 @@ for (let i = 1; i <= N; i++) {
 
 // 3. Assert one strike per attempt and the lockout threshold behaviour.
 const after = readState();
-const delta = after.failed - before.failed;
+const delta = after.failed - 0; // baseline was forced to zero above, not `before.failed`
 let ok = true;
 if (delta !== N) { console.error(`FAIL: ${N} failed attempts changed 'failed' by ${delta}, expected exactly ${N} (double-counting regression?)`); ok = false; }
 if (N >= 5) {
@@ -70,5 +70,5 @@ if (N >= 5) {
 // 4. Restore the pre-test state so repeated runs don't accumulate strikes.
 db.prepare("UPDATE users SET failed = ?, locked_until = ? WHERE username = ?").run(before.failed, before.locked_until, USER);
 
-console.log((ok ? "PASS" : "FAIL") + `: ${N} wrong-password submissions for '${USER}' → failed ${before.failed}→${after.failed}, locked_until=${after.locked_until > Date.now() ? "set (locked)" : "not set"}`);
+console.log((ok ? "PASS" : "FAIL") + `: ${N} wrong-password submissions for '${USER}' → failed 0→${after.failed}, locked_until=${after.locked_until > Date.now() ? "set (locked)" : "not set"}`);
 process.exit(ok ? 0 : 1);
