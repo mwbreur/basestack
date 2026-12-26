@@ -21,7 +21,7 @@ export default async function PackagesPage() {
   const bikes = listBikes().map((b) => ({ id: b.id, label: `${b.make} ${b.model} (${b.year})` }));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">{t(lang, "packages.title")}</h1>
       <p className="text-sm text-body">
         {t(lang, "packages.intro")}

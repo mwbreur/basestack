@@ -68,19 +68,7 @@ html { scroll-behavior: smooth; }
   .no-print { display: none !important; }
 }
 
-/* Issue #24 §6: per-account table density (users.admin_density, read live by the admin shell and
-   rendered as data-density on its wrapper). "compact" tightens table cells, list rows AND card
-   surfaces (.ui-card = the cardCls hook in lib/ui.ts), plus the spacing between list items — so
-   switching is visible even on card/form pages that have no tables. Default "comfortable" adds
-   no rules. Unlayered so it outranks the utility classes without needing !important everywhere. */
-[data-density="compact"] main :is(td, th) { padding-top: 0.3rem; padding-bottom: 0.3rem; }
-[data-density="compact"] main ul > li { padding: 0.5rem 0.75rem; }
-/* list spacing: Tailwind v4 space-y-* applies margin-bottom to non-last items, so tighten that
-   side (margin-top on li+li was a no-op in practice). */
-[data-density="compact"] main ul > li:not(:last-child) { margin-bottom: 0.4rem; }
-/* :where keeps this at zero specificity so the tighter `ul > li` row rule wins for list items
-   that carry BOTH hooks (cardCls rows), while plain card surfaces still densify. */
-[data-density="compact"] main :where(.ui-card) { padding: 0.8rem 1rem; }
+
 
 /* ══ Storefront Appearance (wizard) — consumed from <body> data attributes + inline CSS vars
    set in app/layout.tsx. Everything here is additive: no attribute = no rules = stock look. */

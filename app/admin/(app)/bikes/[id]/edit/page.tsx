@@ -49,7 +49,7 @@ export default async function EditBikePage({ params }: { params: Promise<{ id: s
   const photos = bikePhotos(bike.id).map((p) => ({ id: p.id, path: p.path }));
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">{bike.make} {bike.model} · {bike.year}</h1>
 
       <ActionForm action={saveBikeAction} className="space-y-4">

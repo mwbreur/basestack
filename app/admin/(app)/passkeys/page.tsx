@@ -19,7 +19,7 @@ export default async function PasskeysPage() {
   const lang = getAdminLang(user.username);
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">{t(lang, "passkeys.title")}</h1>
 
       {hasPasskey ? (

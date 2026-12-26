@@ -36,7 +36,7 @@ export default async function SetupPage() {
   const dayNames = [t(lang, "setup.dayMon"), t(lang, "setup.dayTue"), t(lang, "setup.dayWed"), t(lang, "setup.dayThu"), t(lang, "setup.dayFri"), t(lang, "setup.daySat"), t(lang, "setup.daySun")] as const;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
       <header>
         <h1 className="font-display text-2xl md:text-3xl font-bold">{t(lang, "setup.title")}</h1>
         <p className="text-body text-sm mt-1">
