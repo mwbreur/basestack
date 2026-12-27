@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.9] — 2026-12-27
+
+Changes landed on `main` after [`v0.0.8`](https://github.com/mwbreur/basestack/releases/tag/v0.0.8):
+
+- **Dedicated invoices page (#109, PR #111)** — `/admin/invoices` lists every issued invoice and
+  credit note (search on customer/number) with print popup and mailto-resend, guarded by the
+  `invoices` area: the sales role finally has a complete invoice workflow **without any workshop
+  access** (owner decision: model 1 — dedicated read-only view; issuing/crediting/deleting stay on
+  the job page). New `listPosted()` projection over the immutable posted snapshots in
+  `lib/invoice-ledger.mjs`.
+- **Factuur print route hardened (#109)** — deny-by-default: reading any invoice now requires the
+  `invoices` or `jobs` area (mechanics unchanged via `jobs`); a role with neither is redirected to
+  login, and the ← Terug back-link is hidden without jobs access. Role matrix regression extended.
+
 ## [v0.0.8] — 2026-12-27
 
 Changes landed on `main` after [`v0.0.7`](https://github.com/mwbreur/basestack/releases/tag/v0.0.7):
