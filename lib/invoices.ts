@@ -81,10 +81,11 @@ export function post(
         version,
         resolveInvoicePrefix(),
       );
-      // Stock follows the sale: issuing deducts the job's catalog quantities once,
-      // a full credit restores them. Same transaction — a failed post (e.g. stale
-      // version) rolls back before any stock moves.
-      adjustCatalogStockForJob(jobId, credit);
+      // A stock movement is a consequence of a newly posted document, not of an
+      // attempted post. postDocument returns state/draft/stale/number for rejected
+      // attempts; moving stock for those results made retries deduct/restore twice.
+      // Keep the ledger write and the one corresponding stock movement atomic.
+      if (result === "ok") adjustCatalogStockForJob(jobId, credit);
       return result;
     })
     .immediate();
