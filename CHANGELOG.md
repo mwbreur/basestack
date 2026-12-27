@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.10] — 2026-12-27
+
+No functional changes landed on `main` after [`v0.0.9`](https://github.com/mwbreur/basestack/releases/tag/v0.0.9):
+the queue is empty (all issues #104–#109 closed, zero open PRs). This release records the repository-hygiene
+pass of 2026-12-27:
+
+- **Removed** stale remote branches `feat/motorcycle-options-checklist` and
+  `feat/service-invoice-address-fields` after verifying their content already lives on `main`
+  via earlier squash merges (#102; five-field invoice addresses) — only `main` remains on the remote.
+
 ## [v0.0.9] — 2026-12-27
 
 Changes landed on `main` after [`v0.0.8`](https://github.com/mwbreur/basestack/releases/tag/v0.0.8):
