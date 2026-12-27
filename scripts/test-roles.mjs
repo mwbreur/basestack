@@ -158,6 +158,7 @@ try {
     ["/admin/categories", "vehicles"],
     ["/admin/inkoop", "customers"],
     ["/admin/service", "jobs"],
+    ["/admin/invoices", "invoices"], // Issue #109: dedicated invoice page — sales included, mechanic denied
     ["/admin/nieuws", "settings"],
     ["/admin/nieuwsbrief", "settings"], // Issue #108: direct-URL read of subscriber data is settings-gated
     ["/admin/blokken", "settings"],

@@ -20,7 +20,7 @@ type NavItem = [string, string, Area | null];
 const NAV_GROUPS: { labelKey: string | null; items: NavItem[] }[] = [
   { labelKey: null, items: [["/admin", "nav.dashboard", null]] },
   { labelKey: "navgroup.voorraad", items: [["/admin/bikes", "nav.bikes", "vehicles"], ["/admin/categories", "nav.categories", "vehicles"], ["/admin/parts", "nav.parts", "inventory"], ["/admin/inkoop", "nav.inkoop", "customers"]] },
-  { labelKey: "navgroup.klanten", items: [["/admin/crm", "nav.crm", "customers"], ["/admin/afspraken", "nav.appointments", "appointments"]] },
+  { labelKey: "navgroup.klanten", items: [["/admin/crm", "nav.crm", "customers"], ["/admin/afspraken", "nav.appointments", "appointments"], ["/admin/invoices", "nav.invoices", "invoices"]] }, // Issue #109: dedicated invoice page for the 'invoices' area
   { labelKey: "navgroup.workshop", items: [["/admin/service", "nav.service", "jobs"], ["/admin/templates", "nav.templates", "settings"], ["/admin/statuses", "nav.statuses", "settings"], ["/admin/job-fields", "nav.jobFields", "settings"]] },
   { labelKey: "navgroup.website", items: [["/admin/nieuws", "nav.nieuws", "settings"], ["/admin/nieuwsbrief", "nav.nieuwsbrief", "settings"], ["/admin/blokken", "nav.blokken", "settings"], ["/admin/voorwaarden", "nav.voorwaarden", "settings"], ["/admin/uren", "nav.uren", "settings"], ["/admin/settings", "nav.settings", "settings"]] },
   { labelKey: "navgroup.beheer", items: [["/admin/users", "nav.users", "users"]] },
