@@ -159,6 +159,7 @@ try {
     ["/admin/inkoop", "customers"],
     ["/admin/service", "jobs"],
     ["/admin/nieuws", "settings"],
+    ["/admin/nieuwsbrief", "settings"], // Issue #108: direct-URL read of subscriber data is settings-gated
     ["/admin/blokken", "settings"],
     ["/admin/voorwaarden", "settings"],
     ["/admin/uren", "settings"],

@@ -6,6 +6,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.8] — 2026-12-27
+
+Changes landed on `main` after [`v0.0.7`](https://github.com/mwbreur/basestack/releases/tag/v0.0.7):
+
+- **Timeline identity hardening (#104)**: customer timeline records no longer merge on a
+  name-only match when stronger identifiers conflict — a same-name stranger with a different
+  e-mail or phone gets nothing on Jan's timeline. Rows without contact data (invoices, jobs)
+  still match on name, so legitimate cross-source discovery is unchanged.
+- **Stock idempotency regression (#105)**: new `scripts/test-invoice-stock.mjs` asserts catalog
+  stock moves exactly once per *successful* invoice/credit posting and never for rejected
+  outcomes (`state` / `stale` / `number` / `draft`) — the regression class PR #103 fixed.
+- **Nieuwsbrief guard (#108)**: `/admin/nieuwsbrief` (subscriber list + SMTP config) is now
+  guarded by the `settings` area permission via `requireAreaPage("settings")` — hiding the nav
+  item was not authorization; covered by `scripts/test-roles.mjs`.
+- **Regression DB cleanup (#107)**: `scripts/run-regressions.mjs` deletes
+  `data/regression-test.db` (+ WAL/SHM/journal sidecars) on EVERY exit path — success, failing
+  script, boot failure or interrupt; the server is fully stopped before deletion. CI fails if an
+  artifact remains in `data/`.
+- **Release metadata consistency (#106)**: README badge bumped to v0.0.8 (was stale at v0.0.3);
+  new `scripts/test-release-metadata.mjs` asserts package.json, README badge and the latest
+  CHANGELOG heading agree, so a stale badge can never ship unnoticed.
+
 ## [v0.0.7] — 2026-12-26
 
 Changes landed on `main` after [`v0.0.6`](https://github.com/mwbreur/basestack/releases/tag/v0.0.6):

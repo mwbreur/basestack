@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireAreaPage } from "@/lib/auth"; // Issue #108: page-level area guard
 import { getAdminLang, countNewsletterSubscribers, listNewsletterSubscribers } from "@/lib/db";
 import { t } from "@/lib/admin-i18n";
 import { absPath } from "@/lib/absPath";
@@ -26,9 +25,10 @@ function errText(lang: "nl" | "en", err: string): string {
 export default async function NieuwsbriefPage({
   searchParams,
 }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const user = await currentUser();
-  if (!user) redirect(absPath("/admin/login"));
-  const lang = getAdminLang(user.username);
+  // Issue #108: the subscriber list (e-mail addresses) and SMTP config are settings data —
+  // hiding the nav item is not authorization, so enforce the area on the route itself.
+  const { username } = await requireAreaPage("settings");
+  const lang = getAdminLang(username);
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const rows = listNewsletterSubscribers(q);
@@ -173,7 +173,7 @@ export default async function NieuwsbriefPage({
 
         {/* test mail to yourself */}
         <form action={sendTestMailAction} className="mt-4 flex items-center gap-2 flex-wrap border-t border-edge pt-3">
-          <input name="testTo" type="email" required defaultValue={user?.username ?? ""} placeholder="jij@zelf.nl" className={`${inputCls} max-w-xs`} />
+          <input name="testTo" type="email" required defaultValue={username ?? ""} placeholder="jij@zelf.nl" className={`${inputCls} max-w-xs`} />
           <button type="submit" className={ghostBtn}>{t(lang, "nb.testMail")}</button>
         </form>
       </details>

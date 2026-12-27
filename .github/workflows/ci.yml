@@ -64,6 +64,14 @@ jobs:
         # and fails if any of them exits non-zero. Same command as `npm test`.
         run: node scripts/run-regressions.mjs
 
+      - name: Disposable regression DB cleanup (issue #107)
+        # The runner must delete data/regression-test.db (+ WAL/SHM/journal sidecars)
+        # on every exit path. A leftover artifact here means the cleanup path broke.
+        run: |
+          for f in data/regression-test.db data/regression-test.db-wal data/regression-test.db-shm data/regression-test.db-journal; do
+            if [ -e "$f" ]; then echo "::error::regression artifact left behind: $f"; exit 1; fi
+          done
+
       - name: Backup/restore acceptance (issue #66)
         # Fresh-install → snapshot → upgrade → restore cycle against a disposable
         # /tmp copy; also proves the app boots from the restored database.
