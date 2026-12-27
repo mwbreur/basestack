@@ -25,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // resolve their DB through BASESTACK_DB_FILE, so test writes never touch the operator's live
 // data/motoschurink.db and no throttle/fingerprint state leaks between runs or into production.
 const REG_DB = path.join(ROOT, "data", "regression-test.db");
-for (const f of [REG_DB, REG_DB + "-wal", REG_DB + "-shm"]) { try { fs.unlinkSync(f); } catch {} }
+for (const f of [REG_DB, REG_DB + "-wal", REG_DB + "-shm", REG_DB + "-journal"]) { try { fs.unlinkSync(f); } catch {} }
 fs.mkdirSync(path.dirname(REG_DB), { recursive: true });
 process.env.BASESTACK_DB_FILE = REG_DB;
 
@@ -55,6 +55,42 @@ let serverLog = "";
 server.stdout.on("data", (d) => { serverLog += d; });
 server.stderr.on("data", (d) => { serverLog += d; });
 
+// Issue #107: the disposable DB and its SQLite sidecars are removed on EVERY exit path —
+// success, failing script, server boot failure or interrupt. The server is fully stopped
+// before deletion so SQLite has released the files. CI (.github/workflows/ci.yml) asserts
+// no artifact remains in data/ after the regression step.
+function cleanupRegDb() {
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+    try { fs.unlinkSync(REG_DB + suffix); } catch {}
+  }
+}
+let serverStopped = false;
+async function stopServer() {
+  if (serverStopped) return;
+  serverStopped = true;
+  if (server.exitCode !== null || server.signalCode !== null) return;
+  const exited = new Promise((resolve) => server.once("exit", resolve));
+  server.kill("SIGTERM");
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve("timeout"), 5_000); });
+  try {
+    if ((await Promise.race([exited, timeout])) === "timeout") {
+      server.kill("SIGKILL");
+      await exited;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// Interrupt path: best-effort synchronous cleanup so Ctrl-C / kill never leaves the DB behind.
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    try { server.kill("SIGKILL"); } catch {}
+    cleanupRegDb();
+    process.exit(1);
+  });
+}
+
 async function waitReady(timeoutMs = 90_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -70,7 +106,8 @@ async function waitReady(timeoutMs = 90_000) {
 const scripts = fs.readdirSync(path.join(ROOT, "scripts")).filter((f) => /^test-.*\.mjs$/.test(f)).sort();
 if (scripts.length === 0) {
   console.log("run-regressions: no scripts/test-*.mjs found — nothing to run.");
-  server.kill("SIGTERM");
+  await stopServer();
+  cleanupRegDb();
   process.exit(0);
 }
 
@@ -91,7 +128,8 @@ function resetAbuseState() {
 
 if (!(await waitReady())) {
   console.error(`run-regressions: server did not answer within 90s on ${BASE}\n--- server log ---\n${serverLog.slice(-2000)}`);
-  server.kill("SIGTERM");
+  await stopServer();
+  cleanupRegDb();
   process.exit(1);
 }
 
@@ -102,7 +140,8 @@ process.env.BASESTACK_SEED_PASSWORD = "demo1234";
 execFileSync(process.execPath, [path.join(ROOT, "scripts", "seed.mjs")], { cwd: ROOT, env: process.env, stdio: "ignore" });
 
 let failed = 0;
-for (const name of scripts) {
+try {
+  for (const name of scripts) {
   console.log(`\n=== ${name} ===`);
   resetAbuseState();
   const code = await new Promise((resolve) => {
@@ -118,7 +157,10 @@ for (const name of scripts) {
     console.error(`run-regressions: ${name} exited with code ${code}`);
   }
 }
+} finally {
+  await stopServer();
+  cleanupRegDb();
+}
 
-server.kill("SIGTERM");
 console.log(`\nrun-regressions: ${scripts.length - failed}/${scripts.length} scripts passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

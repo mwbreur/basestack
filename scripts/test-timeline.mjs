@@ -142,4 +142,33 @@ for (const key of emitted) {
   assert.ok(key in i18n.en, `en dictionary merge file has ${key}`);
 }
 
+// ── 7. identity conflict rules (issue #104): name alone never overrides stronger identifiers ──
+assert.equal(
+  matchesIdentity({ name: "Jan Jansen", email: "ander@example.nl", phone: null }, { name: "Jan Jansen", email: "jan@example.nl", phone: null }),
+  false,
+  "same name + conflicting e-mail must NOT match (two different people)",
+);
+assert.equal(
+  matchesIdentity({ name: "Jan Jansen", email: null, phone: "06-9999-9999" }, { name: "Jan Jansen", email: null, phone: "0611111111" }),
+  false,
+  "same name + conflicting phone must NOT match",
+);
+assert.equal(
+  matchesIdentity({ name: "Pietje Puls", email: null, phone: "0611111111" }, { name: "Jan Jansen", email: null, phone: "06-1111-1111" }),
+  true,
+  "a matching phone beats a differing name (same person, spelling variant)",
+);
+assert.equal(
+  matchesIdentity({ name: "Jan Jansen", email: null, phone: null }, { name: "Jan Jansen", email: "jan@example.nl", phone: "0611111111" }),
+  true,
+  "rows without contact data (invoices/jobs) still match on name — no conflict possible",
+);
+// End-to-end: a same-name stranger with conflicting e-mail gets nothing on Jan's timeline.
+const clashReaders = {
+  enquiries: () => [{ source: "inkoop", id: 42, name: "Jan Jansen", phone: "06-9999-9999", email: "ander@example.nl", topic: "CLASH-1", received_at: sec(1100), status: "nieuw" }],
+  notesFor: () => [], jobs: () => [], invoices: () => [], credits: () => [],
+};
+const clashEvents = collectCustomerTimeline(clashReaders, jan, "owner");
+assert.ok(!clashEvents.some((e) => e.kind === "enquiry"), "same-name stranger with conflicting e-mail leaks no enquiry into Jan's timeline");
+
 console.log("test-timeline: ALL GOOD");

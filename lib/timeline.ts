@@ -97,12 +97,21 @@ export function formatAmount(cents: number): string {
 }
 
 /** True when a record row belongs to the given identity. E-mail wins on exact match;
- * phone needs ≥7 digits to avoid noise; name matches on the normalized full string. */
+* phone needs ≥7 digits to avoid noise; name matches on the normalized full string. */
 export function matchesIdentity(row: { name?: string | null; email?: string | null; phone?: string | null }, id: TimelineIdentity): boolean {
   const email = normEmail(id.email);
   if (email && normEmail(row.email) === email) return true;
   const phone = normPhone(id.phone);
   if (phone.length >= 7 && normPhone(row.phone) === phone) return true;
+  // Issue #104: a name alone is NOT an identity key when stronger identifiers on both
+  // sides conflict — two unrelated people who happen to share a name must never have
+  // their enquiries/notes merged into one timeline. When one side lacks the field
+  // there is nothing to conflict with, so the name still decides (legitimate
+  // cross-source matches — e.g. invoice rows that carry no contact data — stay discoverable).
+  const rowEmail = normEmail(row.email);
+  if (email && rowEmail && rowEmail !== email) return false;
+  const rowPhone = normPhone(row.phone);
+  if (phone.length >= 7 && rowPhone.length >= 7 && rowPhone !== phone) return false;
   const name = normName(id.name);
   if (name && normName(row.name) === name) return true;
   return false;
