@@ -4,6 +4,8 @@ import type {InvoiceRow} from "@/lib/db";
 import {readInvoice} from "@/lib/invoices";
 import { PrintButton } from "@/components/PrintButton";
 import { currentUser } from "@/lib/auth";
+import { getUser } from "@/lib/db";
+import { hasPerm } from "@/lib/permissions";
 import { fmtAmount } from "@/lib/format";
 
 
@@ -21,6 +23,10 @@ export default async function FactuurPage({ params,searchParams }: { params: Pro
   // clean print pop-up is never reachable without logging in.
   const user = await currentUser();
   if (!user) redirect("/admin/login");
+  // Issue #109: deny-by-default — reading any invoice needs the invoices area (mechanics and the
+  // workshop keep access through jobs); a role with neither is sent back to the login page.
+  const role = getUser(user.username)?.role ?? "guest";
+  if (!hasPerm(role, "invoices") && !hasPerm(role, "jobs")) redirect("/admin/login");
   const { id } = await params;
   const jobId = Number(id);
   if (!Number.isFinite(jobId)) notFound();
@@ -32,7 +38,9 @@ export default async function FactuurPage({ params,searchParams }: { params: Pro
     <div className="space-y-4">
       <div className="no-print flex gap-2">
         <PrintButton />
-        <Link href={`/admin/service/${jobId}`} className="px-4 py-2 rounded-lg border border-edge text-body text-sm hover:text-white transition-colors">← Terug</Link>
+        {hasPerm(role, "jobs") && (
+          <Link href={`/admin/service/${jobId}`} className="px-4 py-2 rounded-lg border border-edge text-body text-sm hover:text-white transition-colors">← Terug</Link>
+        )}
       </div>
 
       <div className="bg-white text-black rounded-xl p-8 max-w-2xl mx-auto shadow-lg print:shadow-none print:rounded-none">

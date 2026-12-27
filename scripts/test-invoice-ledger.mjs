@@ -7,6 +7,7 @@ import {
   postDocument,
   digest,
   totals,
+  listPosted,
 } from "../lib/invoice-ledger.mjs";
 
 const db = new Database(":memory:");
@@ -86,6 +87,17 @@ assert.equal(
     .size,
   3,
 );
+// Issue #109: the admin invoices page reads posted documents through this projection.
+const listed = listPosted(db);
+assert.equal(listed.length, 3);
+const invoiceRow = listed.find((row) => row.job_id === 1 && row.kind === "invoice");
+const creditRow = listed.find((row) => row.job_id === 1 && row.kind === "credit");
+assert.ok(invoiceRow && creditRow);
+// The draft was renamed to 'Corrected' before posting — the projection must mirror the snapshot.
+assert.equal(invoiceRow.customer_name, "Corrected");
+assert.ok(invoiceRow.gross_cents > 0);
+assert.equal(creditRow.gross_cents, -182);
+assert.ok(listed.every((row) => typeof row.posted_at === "number" && !!row.number));
 const line = { qty: 1, unit_price_cents: 25 };
 assert.equal(totals([line, line], 21).vat_cents, 11);
 assert.equal(totals([line], 0).vat_cents, 0);
@@ -94,5 +106,5 @@ assert.throws(() => totals([line], 21.123));
 assert.throws(() => totals([{ ...line, qty: Number.MAX_SAFE_INTEGER }], 21));
 db.close();
 console.log(
-  "Invoice migration, draft, VAT, issue, reprint, protection and credit passed",
+  "Invoice migration, draft, VAT, issue, reprint, protection, credit and listing passed",
 );
