@@ -14,6 +14,11 @@ Changes landed on `main` after [`v0.0.6`](https://github.com/mwbreur/basestack/r
   `brand/logo`, `brand/favicon`, `brand/banner`, `brand/footer` — and each picker row shows ONLY
   its own category (bike photos stay in `bikes/<id>/`, news in `nieuws/`, blocks in `blocks/`).
   Uploads land in the slot's folder; a tampered cross-category pick redirects with an error.
+- **Huisstijl instant apply + delete**: picking a server image applies it on a single thumbnail
+  click (no buttons anywhere), and choosing a new file uploads AND applies it immediately — the
+  "Uploaden" button is gone. Every tile carries a delete ✕ (with confirmation) that removes the
+  image, its thumbnail and name sidecar from disk; deleting the current pick clears the slot so
+  no dead reference can survive (`scripts/check-media-integrity.mjs` re-run: zero dead links).
   Also fixes a dead-pick bug: the picked banner (`brand_hero`) was written but never read by the
   public home page — it now wins over legacy `hero.webp`. New ops tool
   `scripts/check-media-integrity.mjs` verifies every DB image reference exists (zero dead links).

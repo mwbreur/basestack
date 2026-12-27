@@ -9,6 +9,7 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const uploads = read("lib/uploads.ts");
 const actions = read("app/admin/(app)/settings/actions.ts");
 const page = read("app/admin/(app)/settings/page.tsx");
+const controls = read("components/BrandMediaControls.tsx");
 const dicts = read("lib/admin-i18n.ts");
 const css = read("app/globals.css");
 
@@ -48,11 +49,30 @@ assert.ok(actions.slice(resetIdx, resetIdx + 400).includes('setSetting("brand_he
 
 // 4 — page: every part shows VISUAL thumbnails of ITS OWN category AND an upload form
 assert.ok(page.includes("pickBrandMediaAction"), "page must wire the pick action");
+assert.ok(page.includes("deleteBrandMediaAction"), "page must wire the delete action");
 assert.ok(page.includes("listBrandMedia(row.kind)"), "each row must list only its own category dir");
 assert.ok(page.includes('type="submit" name="file" value={c.rel}'), "each candidate thumbnail must be a submit button carrying its rel");
 assert.ok(page.includes("mediaUrl(c.thumb ?? c.rel)"), "candidate cards must render the (thumb)nail image");
 assert.ok(page.includes('type="hidden" name="kind"'), "the kind discriminator must ride the form");
 assert.ok(page.includes('sp?.brand === "error"'), "the ?brand=error notice must be rendered");
+assert.ok(page.includes('sp?.brand === "deleted"'), "the ?brand=deleted confirmation must be rendered");
+// 4b — owner request 2026-12-27: instant upload on file pick (no Uploaden button) + delete ✕ per tile
+assert.ok(!page.includes('t(lang, "brand.upload")'), "the old Uploaden submit button must be gone");
+assert.ok(page.includes("BrandAutoUpload"), "upload rows must use the auto-submit control");
+assert.ok(page.includes("BrandDeleteButton"), "every tile must carry a delete ✕");
+assert.ok(controls.includes("requestSubmit()"), "picking a file must submit immediately (no button)");
+assert.ok(controls.includes("window.confirm(confirmText)"), "delete must confirm before destroying an image");
+assert.ok(controls.includes('name="file"'), "the delete form must carry the target rel");
+// 4c — delete action: perm-gated, category-isolated, never leaves a dead pick behind
+const delIdx = actions.indexOf("deleteBrandMediaAction");
+assert.ok(delIdx > -1, "deleteBrandMediaAction must exist");
+const delBody = actions.slice(delIdx, delIdx + 1200);
+assert.ok(delBody.indexOf('requirePerm("settings")') < delBody.indexOf("unlinkSync"), "permission check must precede the deletion");
+assert.ok(delBody.includes("isBrandMediaRel(rel)"), "delete must validate via isBrandMediaRel");
+assert.ok(delBody.includes("startsWith(`${BRAND_DIRS[kind]}/`)"), "delete obeys category isolation (own dir only)");
+assert.ok(delBody.includes("resolveUpload(rel)"), "the resolved path must stay inside uploads/");
+assert.ok(delBody.includes('-thumb.webp'), "the thumbnail derivative must be removed too");
+assert.ok(/if \(getSetting\(key\) === rel\) setSetting\(key, ""\)/.test(delBody), "deleting the current pick must clear the slot (no dead link)");
 assert.match(page, /const currentHeroRel = isBrandMediaRel\(heroPicked\)/, "hero prefers a valid picked file over hero.webp");
 for (const kind of ["logo", "favicon", "hero", "footer"]) {
   assert.ok(page.includes(`kind: "${kind}"`), `picker row for ${kind} must exist`);

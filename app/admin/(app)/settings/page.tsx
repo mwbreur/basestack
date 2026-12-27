@@ -24,6 +24,7 @@ import {
   uploadFooterAction,
   uploadLogoAction,
   pickBrandMediaAction,
+  deleteBrandMediaAction,
   savePresentationAction,
   saveCurrencyAction,
   saveBusinessDefaultsAction,
@@ -41,6 +42,7 @@ export const dynamic = "force-dynamic"; // always read live settings, never a bu
 
 import { inputCls as input, labelCls as label, btnCls, fileBtnCls, cardCls } from "@/lib/ui"; // issue #69: cardCls now canonical too
 import { Button } from "@/components/ui";
+import { BrandAutoUpload, BrandDeleteButton } from "@/components/BrandMediaControls";
 import { ThemePresets } from "@/components/ThemePresets";
 import { SettingsSearch } from "@/components/SettingsSearch";
 
@@ -300,6 +302,9 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         {sp?.brand === "error" && (
           <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{t(lang, "brand.pickError")}</p>
         )}
+        {sp?.brand === "deleted" && (
+          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{t(lang, "brand.deleted")}</p>
+        )}
         <form action={saveBrandingAction} className="space-y-2">
           <label className={label}>{t(lang, "brand.nameLabel")}</label>
           <input name="site_name" defaultValue={site.name} placeholder="bijv. MotoSchurink of Lego" className={input} />
@@ -322,28 +327,31 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
               {row.currentRel && <img src={mediaUrl(row.currentRel)} alt={row.titleTxt} className="h-10 w-10 rounded-lg object-cover border border-edge" />}
             </div>
             {rowFiles.length > 0 ? (
-              <form action={pickBrandMediaAction}>
-                <input type="hidden" name="kind" value={row.kind} />
-                {/* Visual chooser: this category's images as clickable thumbnails. */}
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {rowFiles.map((c) => (
-                    <button key={c.rel} type="submit" name="file" value={c.rel} title={`${c.label} — ${c.rel}`}
-                      className={`rounded-xl border p-1.5 text-left transition-colors ${c.rel === row.currentRel ? "border-volt bg-volt/10" : "border-edge bg-panel/60 hover:border-volt/50"}`}>
-                      <img src={mediaUrl(c.thumb ?? c.rel)} alt={c.label} loading="lazy" className="h-16 w-full rounded-lg object-cover border border-edge" />
-                      <span className="mt-1 block truncate text-[11px] text-body">
-                        {c.label}{c.rel === row.currentRel ? ` · ${t(lang, "brand.currentMark")}` : ""}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </form>
+              /* Visual chooser: clicking a thumbnail adopts it instantly — one tiny form per tile
+                 (no wrapping form, so the delete ✕ can post beside it), plus its own delete ✕. */
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                {rowFiles.map((c) => (
+                  <div key={c.rel} className="relative">
+                    <form action={pickBrandMediaAction}>
+                      <input type="hidden" name="kind" value={row.kind} />
+                      <button type="submit" name="file" value={c.rel} title={`${c.label} — ${c.rel}`}
+                        className={`w-full rounded-xl border p-1.5 text-left transition-colors ${c.rel === row.currentRel ? "border-volt bg-volt/10" : "border-edge bg-panel/60 hover:border-volt/50"}`}>
+                        <img src={mediaUrl(c.thumb ?? c.rel)} alt={c.label} loading="lazy" className="h-16 w-full rounded-lg object-cover border border-edge" />
+                        <span className="mt-1 block truncate text-[11px] text-body">
+                          {c.label}{c.rel === row.currentRel ? ` · ${t(lang, "brand.currentMark")}` : ""}
+                        </span>
+                      </button>
+                    </form>
+                    <BrandDeleteButton action={deleteBrandMediaAction} kind={row.kind} rel={c.rel}
+                      confirmText={t(lang, "brand.deleteConfirm")} label={t(lang, "brand.delete")} />
+                  </div>
+                ))}
+              </div>
             ) : (
               <p className="text-xs text-body/60">{t(lang, "brand.noFiles")}</p>
             )}
-            <form action={row.uploadAction} className="flex flex-wrap items-center gap-2 border-t border-edge pt-2">
-              <input type="file" name="file" accept="image/png, image/jpeg, image/webp" className={fileBtnCls} />
-              <Button>{t(lang, "brand.upload")}</Button>
-            </form>
+            {/* No Uploaden button: choosing a file uploads AND applies it immediately. */}
+            <BrandAutoUpload action={row.uploadAction} hint={t(lang, "brand.autoUpload")} inputCls={fileBtnCls} />
             {row.kind === "hero" && (row.currentRel ? (
               <form action={resetBannerAction}>
                 <button className="w-full px-4 py-2 rounded-xl bg-panel-dim border border-edge hover:border-volt/60 text-white text-sm transition-colors">

@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
-import { BRAND_DIRS, isBrandMediaRel, saveUploadedFile } from "@/lib/uploads";
+import { BRAND_DIRS, isBrandMediaRel, resolveUpload, saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
@@ -182,6 +182,33 @@ export async function pickBrandMediaAction(formData: FormData): Promise<void> {
   setSetting(key, rel);
   revalidateSite();
   await actionRedirect("/admin/settings");
+}
+
+/** Huisstijl delete: removes ONE image from its own category directory (plus its -thumb.webp
+ *  derivative and .meta.json sidecar). Deleting the currently-picked image clears that slot,
+ *  so a deleted file can never linger as a dead reference. Same isolation rules as the pick —
+ *  tampered or foreign rels redirect back with ?brand=error (golden rule b153463). */
+export async function deleteBrandMediaAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const kind = String(formData.get("kind") ?? "");
+  const key = BRAND_PICK_KEYS[kind];
+  const rel = String(formData.get("file") ?? "").trim();
+  if (!key || !rel.startsWith(`${BRAND_DIRS[kind]}/`) || !isBrandMediaRel(rel)) {
+    await actionRedirect("/admin/settings?brand=error");
+    return;
+  }
+  const abs = resolveUpload(rel); // exists AND inside uploads/ — traversal impossible
+  if (!abs) {
+    await actionRedirect("/admin/settings?brand=error");
+    return;
+  }
+  const base = abs.replace(/\.[^.]+$/, ""); // strip extension → sibling thumb + sidecar names
+  for (const p of [abs, `${base}-thumb.webp`, `${base}.meta.json`]) {
+    try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch { /* already gone — delete is idempotent */ }
+  }
+  if (getSetting(key) === rel) setSetting(key, ""); // never leave a dead pick behind
+  revalidateSite();
+  await actionRedirect("/admin/settings?brand=deleted");
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
