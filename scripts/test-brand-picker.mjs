@@ -12,15 +12,19 @@ const page = read("app/admin/(app)/settings/page.tsx");
 const dicts = read("lib/admin-i18n.ts");
 const css = read("app/globals.css");
 
-// 1 — lib/uploads: picker listing (WHOLE tree, readable labels) + tamper guard
-assert.match(uploads, /export function listBrandMedia\(\): BrandCandidate\[\]/, "listBrandMedia must export candidates");
+// 1 — lib/uploads: per-category listing + readable labels + tamper guard
+assert.match(uploads, /export const BRAND_DIRS/, "BRAND_DIRS (kind → uploads dir) must be exported");
+assert.ok(/logo: "brand\/logo", favicon: "brand\/favicon", hero: "brand\/banner", footer: "brand\/footer"/.test(uploads), "each kind needs its OWN directory");
+assert.match(uploads, /export function listBrandMedia\(kind: string\): BrandCandidate\[\]/, "listBrandMedia must be category-scoped");
+assert.ok(uploads.includes("BRAND_DIRS[kind]"), "the listing must read exactly the kind's directory");
 assert.match(uploads, /export interface BrandCandidate \{ rel: string; label: string; thumb: string \| null \}/, "candidates carry rel + human label + thumb");
-assert.match(uploads, /walk\(UPLOAD_ROOT, 1\)/, "the scan must cover the WHOLE uploads tree, not just site/");
 assert.ok(/-thumb\\\.webp\$\/i\.test\(e\.name\)/.test(uploads), "thumbnails must never be candidates");
 assert.ok(/-thumb\\\.webp\$\/i\.test\(abs\)/.test(uploads), "isBrandMediaRel must reject thumb targets");
 assert.ok(uploads.includes("${id}.meta.json"), "uploads must record the original filename (sidecar)");
 assert.match(uploads, /meta\.name/, "labels must prefer the recorded original name");
 assert.ok(uploads.includes("abs.startsWith(UPLOAD_ROOT + path.sep)"), "path-traversal guard required before any setSetting");
+const serving = read("lib/media-serving.ts");
+assert.ok(serving.includes('"brand"'), "brand/ must be a PUBLIC media category (logo/favicon/banner are public branding)");
 
 // 2 — action: perm-gated, validated, never throws
 assert.match(actions, /export async function pickBrandMediaAction\(formData: FormData\)/, "pickBrandMediaAction must exist");
@@ -28,16 +32,23 @@ const pickBody = actions.slice(actions.indexOf("pickBrandMediaAction"));
 assert.ok(pickBody.indexOf('requirePerm("settings")') < pickBody.indexOf("setSetting"), "permission check must precede the write");
 assert.ok(pickBody.includes("isBrandMediaRel(rel)"), "the action must validate via isBrandMediaRel");
 assert.ok(pickBody.includes("/admin/settings?brand=error"), "invalid picks redirect back with ?brand=error (golden rule b153463)");
+assert.ok(pickBody.includes("startsWith(`${BRAND_DIRS[kind]}/`)"), "a row may only adopt images from ITS OWN directory (category isolation)");
 assert.ok(/logo: "brand_logo", favicon: "brand_favicon", hero: "brand_hero", footer: "brand_footer"/.test(actions), "all four kinds must map to their setting keys");
+for (const [kind, dir] of [["logo", "logo"], ["favicon", "favicon"], ["footer", "footer"]]) {
+  assert.ok(actions.includes(`saveUploadedFile(file, BRAND_DIRS.${dir})`), `${kind} upload must land in BRAND_DIRS.${dir}`);
+}
 
-// 3 — banner upload/reset clear the picked banner so the two sources never disagree
+// 3 — banner: upload lands in brand/banner and BECOMES the pick; reset clears the pick
 const bannerIdx = actions.indexOf("uploadBannerAction");
-assert.ok(actions.slice(bannerIdx, actions.indexOf("resetBannerAction")).includes('setSetting("brand_hero", "")'), "banner upload must clear brand_hero");
+const bannerBody = actions.slice(bannerIdx, actions.indexOf("resetBannerAction"));
+assert.ok(bannerBody.includes("saveUploadedFile(file, BRAND_DIRS.hero)"), "banner upload must land in BRAND_DIRS.hero");
+assert.ok(bannerBody.includes('setSetting("brand_hero", relPath)'), "a fresh banner upload must become the picked banner (not a dead file)");
 const resetIdx = actions.indexOf("resetBannerAction");
 assert.ok(actions.slice(resetIdx, resetIdx + 400).includes('setSetting("brand_hero", "")'), "banner reset must clear brand_hero");
 
-// 4 — page: every part shows VISUAL thumbnails of ALL server images AND an upload form
+// 4 — page: every part shows VISUAL thumbnails of ITS OWN category AND an upload form
 assert.ok(page.includes("pickBrandMediaAction"), "page must wire the pick action");
+assert.ok(page.includes("listBrandMedia(row.kind)"), "each row must list only its own category dir");
 assert.ok(page.includes('type="submit" name="file" value={c.rel}'), "each candidate thumbnail must be a submit button carrying its rel");
 assert.ok(page.includes("mediaUrl(c.thumb ?? c.rel)"), "candidate cards must render the (thumb)nail image");
 assert.ok(page.includes('type="hidden" name="kind"'), "the kind discriminator must ride the form");
@@ -64,5 +75,10 @@ assert.ok(!/z-index: 0; pointer-events: none/.test(css.slice(css.indexOf("[data-
 const footer = read("components/Footer.tsx");
 assert.match(footer, /getSetting\("brand_footer"\)/, "Footer must read brand_footer");
 assert.match(footer, /mediaUrl\(footerImg\)/, "Footer must render the picked image with a prefixed URL");
+
+// 8 — the PUBLIC home actually uses the picked banner (it used to be written but never read)
+const home = read("app/(public)/page.tsx");
+assert.match(home, /getSetting\("brand_hero"\)/, "home must read the picked banner");
+assert.ok(/fs\.existsSync\(path\.join\(process\.cwd\(\), "uploads", heroPick\)\)/.test(home), "the pick must be validated against disk before use (no dead hero)");
 
 console.log("test-brand-picker: ALL GOOD");

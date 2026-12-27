@@ -40,7 +40,12 @@ export default async function Home() {
   // Issue #36: owner-curated hero presentation; every field falls back to the pre-#36 default.
   const present = presentation();
   const showroom = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
-  const customHero = fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : null;
+  // Banner priority: the picked banner (brand_hero, any category dir) wins, then legacy root
+  // hero.webp, then the shipped public/banner.jpg. Before this the picker wrote brand_hero but
+  // NOTHING read it publicly — a picked banner was a dead photo.
+  const heroPick = getSetting("brand_hero");
+  const pickedHero = heroPick && /^[\w-]+\/(?:[\w.-]+\/)?[\w.-]+\.(webp|png|jpe?g)$/i.test(heroPick) && fs.existsSync(path.join(process.cwd(), "uploads", heroPick)) ? mediaUrl(heroPick) : null;
+  const customHero = pickedHero || (fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : null);
   const heroUrl = customHero || (fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null);
   const canSell = !isModuleDisabled("inkoop");
   const featured = bikes.filter((bike) => bike.status !== "sold").slice(0, 3);

@@ -4,12 +4,10 @@ import fs from "node:fs";
 import { actionRedirect } from "@/lib/actionRedirect";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import sharp from "sharp";
 import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
-import { isBrandMediaRel, saveUploadedFile } from "@/lib/uploads";
+import { BRAND_DIRS, isBrandMediaRel, saveUploadedFile } from "@/lib/uploads";
 import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
@@ -120,7 +118,7 @@ async function readImage(formData: FormData): Promise<File> {
 export async function uploadLogoAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
   const file = await readImage(formData);
-  const { relPath } = await saveUploadedFile(file, "site");
+  const { relPath } = await saveUploadedFile(file, BRAND_DIRS.logo); // brand/logo — its own category dir
   setSetting("brand_logo", relPath);
   revalidateSite();
   await actionRedirect("/admin/settings");
@@ -129,7 +127,7 @@ export async function uploadLogoAction(formData: FormData): Promise<void> {
 export async function uploadFaviconAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
   const file = await readImage(formData);
-  const { relPath } = await saveUploadedFile(file, "site");
+  const { relPath } = await saveUploadedFile(file, BRAND_DIRS.favicon); // brand/favicon
   setSetting("brand_favicon", relPath);
   revalidateSite();
   await actionRedirect("/admin/settings");
@@ -138,24 +136,19 @@ export async function uploadFaviconAction(formData: FormData): Promise<void> {
 export async function uploadFooterAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
   const file = await readImage(formData);
-  const { relPath } = await saveUploadedFile(file, "site");
+  const { relPath } = await saveUploadedFile(file, BRAND_DIRS.footer); // brand/footer
   setSetting("brand_footer", relPath);
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
 
-/** The hero prefers uploads/hero.webp when it exists (see app/(public)/page.tsx). */
+/** Banner upload lands in brand/banner and becomes the picked banner (home prefers the pick,
+ *  then legacy root hero.webp, then public/banner.jpg — see app/(public)/page.tsx). */
 export async function uploadBannerAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
   const file = await readImage(formData);
-  const buf = Buffer.from(await file.arrayBuffer());
-  let img = sharp(buf).rotate();
-  const meta = await img.metadata();
-  if (meta.width && meta.width > 1920) img = img.resize(1920);
-  const out = path.join(process.cwd(), "uploads", "hero.webp");
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, await img.webp({ quality: 82 }).toBuffer());
-  setSetting("brand_hero", ""); // a fresh upload outranks any earlier picker choice (home prefers the picked banner over hero.webp)
+  const { relPath } = await saveUploadedFile(file, BRAND_DIRS.hero); // brand/banner — same pipeline as every other image (full + thumb + name sidecar)
+  setSetting("brand_hero", relPath); // a fresh upload outranks any earlier picker choice
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
@@ -177,9 +170,12 @@ const BRAND_PICK_KEYS: Record<string, string> = { logo: "brand_logo", favicon: "
 
 export async function pickBrandMediaAction(formData: FormData): Promise<void> {
   await requirePerm("settings");
-  const key = BRAND_PICK_KEYS[String(formData.get("kind") ?? "")];
+  const kind = String(formData.get("kind") ?? "");
+  const key = BRAND_PICK_KEYS[kind];
   const rel = String(formData.get("file") ?? "").trim();
-  if (!key || !isBrandMediaRel(rel)) {
+  // Category isolation: a row may only adopt images from ITS OWN directory — bike photos and
+  // news images can't be submitted into the logo slot by tampering with the form.
+  if (!key || !rel.startsWith(`${BRAND_DIRS[kind]}/`) || !isBrandMediaRel(rel)) {
     await actionRedirect("/admin/settings?brand=error");
     return;
   }

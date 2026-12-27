@@ -10,6 +10,13 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.6`](https://github.com/mwbreur/basestack/releases/tag/v0.0.6):
 
+- **Huisstijl per-category directories**: every branding slot now has its own uploads folder —
+  `brand/logo`, `brand/favicon`, `brand/banner`, `brand/footer` — and each picker row shows ONLY
+  its own category (bike photos stay in `bikes/<id>/`, news in `nieuws/`, blocks in `blocks/`).
+  Uploads land in the slot's folder; a tampered cross-category pick redirects with an error.
+  Also fixes a dead-pick bug: the picked banner (`brand_hero`) was written but never read by the
+  public home page — it now wins over legacy `hero.webp`. New ops tool
+  `scripts/check-media-integrity.mjs` verifies every DB image reference exists (zero dead links).
 - **Admin → Website-instellingen → Huisstijl**: the pick-from-server choosers became a visual
   thumbnail grid — every image anywhere in `uploads/` (site, news, bikes, blocks, inkoop, hero)
   is offered to ALL four slots (logo, favicon, banner, footer), each card showing the actual

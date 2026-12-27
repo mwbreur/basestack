@@ -9,7 +9,7 @@ import { t } from "@/lib/admin-i18n";
 import { HelpHint } from "@/components/HelpHint";
 import { presentationFlags } from "@/lib/presentation";
 import { mediaUrl } from "@/lib/urls";
-import { isBrandMediaRel, listBrandMedia } from "@/lib/uploads";
+import { BRAND_DIRS, isBrandMediaRel, listBrandMedia } from "@/lib/uploads";
 import { isModuleDisabled } from "@/lib/modules";
 import {
   saveAnnouncementAction,
@@ -71,8 +71,8 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
   // Issue #36: resolved header/hero presentation flags drive the form's current-state controls
   const flags = presentationFlags();
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
-  // Huisstijl picker state: server images the owner can adopt; banner prefers a picked file over hero.webp.
-  const brandFiles = listBrandMedia(); // every image on the server — usable for any slot
+  // Huisstijl picker state: each row offers ONLY its own category directory (brand/<slot>);
+  // bike/news/block photos stay in their own dirs and are not branding candidates.
   const heroPicked = getSetting("brand_hero") ?? "";
   const currentHeroRel = isBrandMediaRel(heroPicked) ? heroPicked : hasCustomBanner ? "hero.webp" : null;
   const theme = (key: string, fallback: string) => getSetting(key) || fallback;
@@ -313,19 +313,20 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             { kind: "hero", titleTxt: t(lang, "brand.bannerLabel"), currentRel: currentHeroRel, uploadAction: uploadBannerAction },
             { kind: "footer", titleTxt: t(lang, "brand.footerLabel"), currentRel: getSetting("brand_footer") || null, uploadAction: uploadFooterAction },
           ] as { kind: string; titleTxt: string; currentRel: string | null; uploadAction: (fd: FormData) => Promise<void> }[]
-        ).map((row) => (
+        ).map((row) => {
+          const rowFiles = listBrandMedia(row.kind); // category-isolated: only this slot's dir
+          return (
           <div key={row.kind} className="rounded-xl border border-edge bg-panel/40 p-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <span className={label}>{row.titleTxt}</span>
               {row.currentRel && <img src={mediaUrl(row.currentRel)} alt={row.titleTxt} className="h-10 w-10 rounded-lg object-cover border border-edge" />}
             </div>
-            {brandFiles.length > 0 ? (
+            {rowFiles.length > 0 ? (
               <form action={pickBrandMediaAction}>
                 <input type="hidden" name="kind" value={row.kind} />
-                {/* Visual chooser: every server image as a clickable thumbnail — the owner sees
-                    WHAT they are picking instead of decoding hash filenames. */}
+                {/* Visual chooser: this category's images as clickable thumbnails. */}
                 <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {brandFiles.map((c) => (
+                  {rowFiles.map((c) => (
                     <button key={c.rel} type="submit" name="file" value={c.rel} title={`${c.label} — ${c.rel}`}
                       className={`rounded-xl border p-1.5 text-left transition-colors ${c.rel === row.currentRel ? "border-volt bg-volt/10" : "border-edge bg-panel/60 hover:border-volt/50"}`}>
                       <img src={mediaUrl(c.thumb ?? c.rel)} alt={c.label} loading="lazy" className="h-16 w-full rounded-lg object-cover border border-edge" />
@@ -353,7 +354,8 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
               <p className="text-xs text-body/60">{t(lang, "brand.bannerNone")}</p>
             ))}
           </div>
-        ))}
+          );
+        })}
       </Card>
 
       {/* ── colors ── */}

@@ -140,32 +140,36 @@ export function uploadStat(): { count: number; mb: number } {
 }
 
 /* ── Branding picker (Huisstijl, 2026-12-27) ─────────────────────────────────
- * The owner can adopt an ALREADY uploaded server image for ANY branding slot.
- * Candidates = every non-thumb image in the WHOLE uploads/ tree (site uploads,
- * news, blocks, purchase requests, bike galleries, root hero.webp) — earlier
- * versions only saw uploads/site, so gallery/news uploads were unreachable and
- * "only 2 of my 4 uploads showed". Labels: the ORIGINAL filename when recorded
- * at upload time (.meta.json sidecar), else the upload date — hash names like
- * "3e24f79ab92f69a0.webp" help nobody. */
+ * One image directory PER branding slot: logo uploads land in brand/logo, the banner
+ * in brand/banner, etc., and each picker row shows ONLY its own category. Bike photos
+ * stay in bikes/<id>/, news images in nieuws/, blocks in blocks/ — nothing mixes.
+ * Labels: the ORIGINAL filename when recorded at upload time (.meta.json sidecar),
+ * else the upload date — hash names like "3e24f79ab92f69a0.webp" help nobody. */
 const BRAND_EXT = new Set([".webp", ".png", ".jpg", ".jpeg"]);
 const BRAND_MAX = 80; // sane cap so a huge gallery can't drown the picker
 
+/** The uploads/ sub-directory that belongs to each branding kind (form discriminator → dir). */
+export const BRAND_DIRS: Readonly<Record<string, string>> = {
+  logo: "brand/logo", favicon: "brand/favicon", hero: "brand/banner", footer: "brand/footer",
+};
+
 export interface BrandCandidate { rel: string; label: string; thumb: string | null }
 
-/** Every image on the server selectable in the branding picker, newest first. */
-export function listBrandMedia(): BrandCandidate[] {
+/** Images of ONE branding category (newest first) — a picker row never sees other dirs. */
+export function listBrandMedia(kind: string): BrandCandidate[] {
+  const dirRel = BRAND_DIRS[kind];
+  if (!dirRel) return [];
+  let entries: fs.Dirent[];
+  try { entries = fs.readdirSync(path.join(UPLOAD_ROOT, dirRel), { withFileTypes: true }); } catch { return []; }
   const found: { rel: string; label: string; thumb: string | null; mtime: number }[] = [];
-  const walk = (dir: string, depth: number) => {
-    let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      const abs = path.join(dir, e.name);
-      if (e.isDirectory()) { if (depth < 3) walk(abs, depth + 1); continue; }
+  for (const e of entries) {
+    if (!e.isFile()) continue;
+    const abs = path.join(UPLOAD_ROOT, dirRel, e.name);
       if (!BRAND_EXT.has(path.extname(e.name).toLowerCase())) continue;
       if (/-thumb\.webp$/i.test(e.name)) continue; // derivatives are never pickable
       let mtime = 0;
       try { mtime = fs.statSync(abs).mtimeMs; } catch { continue; } // vanished mid-scan
-      const rel = path.relative(UPLOAD_ROOT, abs);
+      const rel = `${dirRel}/${e.name}`;
       let label = "";
       try {
         const meta = JSON.parse(fs.readFileSync(abs.replace(/\.webp$/, ".meta.json"), "utf8")) as { name?: string };
@@ -178,9 +182,7 @@ export function listBrandMedia(): BrandCandidate[] {
       }
       const thumbRel = rel.replace(/\.webp$/, "-thumb.webp");
       found.push({ rel, label, thumb: fs.existsSync(path.join(UPLOAD_ROOT, thumbRel)) ? thumbRel : null, mtime });
-    }
-  };
-  walk(UPLOAD_ROOT, 1);
+  }
   return found.sort((a, b) => b.mtime - a.mtime).slice(0, BRAND_MAX)
     .map(({ rel, label, thumb }) => ({ rel, label, thumb }));
 }

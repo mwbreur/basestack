@@ -14,7 +14,7 @@
  * segment, no directory) are operator-placed intentional assets (e.g. hero.webp) and
  * count as public; saveUploadedFile never writes there, so that placement is deliberate.
  */
-export const PUBLIC_CATEGORIES: readonly string[] = ["bikes", "site", "blocks", "nieuws"];
+export const PUBLIC_CATEGORIES: readonly string[] = ["bikes", "site", "blocks", "nieuws", "brand"];
 
 export type MediaVisibility = "public" | "private";
 
