@@ -95,11 +95,11 @@ any single-trade dealership; MotoSchurink is the reference installation, never a
 
 ## 5. Testing guidelines
 
-The suite is the project's immune system: **44 regression scripts**, auto-discovered by
+The suite is the project's immune system: **50 regression scripts**, auto-discovered by
 `scripts/run-regressions.mjs`. One command runs the whole gate:
 
 ```bash
-npm test   # typecheck → production build → 44 regression scripts → restore test
+npm test   # typecheck → production build → 50 regression scripts → restore test
 ```
 
 ### 5.1 The gate ladder (run in order, all must pass)
@@ -153,7 +153,7 @@ After gates pass, prove against a real production build:
 | i18n NL/EN parity, placeholder leaks | `test-i18n-parity`, `test-dict-placeholders`, `admin-dicts.mjs` |
 | Design tokens / presentation | `test-design-tokens`, `test-header-presentation` |
 | Storefront themes, wizard, customizer | `test-storefront-themes`, `test-storefront-customizer`, CSS block assertions |
-| Invoicing + NL compliance | `test-invoice-ledger`, `test-invoice-snapshot`, `test-invoice-defaults` |
+| Invoicing + NL compliance | `test-invoice-ledger`, `test-invoice-snapshot`, `test-invoice-defaults`, `test-invoice-mail` (SMTP send, snapshot-frozen recipient, mailto fallback) |
 | Auth & abuse control | `test-passkey-challenges`, `test-login-failures`, `test-form-throttle` |
 | Data integrity | `test-restore.sh`, `backup-restore.mjs`, `test-migration`, `test-rebuild-atomic` |
 | Media & uploads | `test-media-route` (public 200+immutable, private 401, traversal 404) |

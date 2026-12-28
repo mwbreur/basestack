@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.10-8b5cf6?style=for-the-badge" />
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.11-8b5cf6?style=for-the-badge" />
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
-  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-32%20suites-22c55e?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-50%20suites-22c55e?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -54,7 +54,8 @@
 | **Inventory** | `/admin/bikes` | Full CRUD, photo uploads via `sharp`, pricing, status, plus admin-only `frame_number` and `kenteken` fields |
 | **Trade-in Inbox** | `/admin/inkoop` | Review incoming trade-in requests, approve/reject, update stock |
 | **Appointments** | `/admin/afspraken` | Configurable service types, durations, buffers, capacity checks, DST-safe `Europe/Amsterdam` quarter-hour slots, cancellation capacity release, optional reminder emails |
-| **Service & Invoices** | `/admin/service` | Work orders, parts/labor lines, concept review, immutable invoice issuance, and full credit notes |
+| **Service & Invoices** | `/admin/service` | Work orders, parts/labor lines, concept review, immutable invoice issuance, e-mail the factuur (SMTP or mailto fallback), and full credit notes |
+| **Invoices** | `/admin/invoices` | Search, print, and mail-resend every issued invoice and credit note — guarded by the `invoices` area, so sales roles get a complete invoice workflow without workshop access |
 | **News** | `/admin/nieuws` | Publish updates with resized image uploads |
 | **Opening Hours** | `/admin/uren` | Weekly schedule driving live open/closed indicators |
 | **Terms** | `/admin/voorwaarden` | Edit public terms & conditions without redeploying |
@@ -145,6 +146,7 @@ flowchart LR
 - **Drafts track the work order** — save changes and review the concept printout before issuing.
 - **Issuance freezes an immutable snapshot** — invoice number, customer data, seller details, logo, line items, and integer-cent totals (VAT rounded once on subtotal, halves up) are written into `invoice_documents` and can no longer drift when a job is edited later.
 - **Unified ledger & credit notes** — `lib/invoice-ledger.mjs` governs issuance, normalized uppercase unique numbering across invoices and credit notes, and full credit-note reversals. Replacement invoices use a new work order; issued jobs cannot be deleted.
+- **E-mail the factuur** — `lib/invoice-mail.ts` sends the posted invoice over the SMTP config from Admin ▸ Nieuwsbrief (shared by the job page and `/admin/invoices`); the recipient is frozen into the immutable snapshot at posting time, with a pre-filled `mailto:` fallback when no address or SMTP is configured.
 - **Safe legacy migration** — existing `issued_snapshot` records are imported once into `invoice_documents`, while legacy unissued rows remain drafts and reserve their numbers in `invoice_legacy`.
 
 See **[DEPLOY.md#invoice-snapshots](./DEPLOY.md#invoice-snapshots)** for full backup and upgrade steps.
@@ -172,16 +174,19 @@ npm test             # typecheck + build + full regression suite (scripts/test-*
 ```
 
 <details>
-<summary><strong>Regression test suites (<code>scripts/test-*.mjs</code>)</strong></summary>
+<summary><strong>Regression test suites (50 scripts, auto-discovered by <code>scripts/run-regressions.mjs</code>)</strong></summary>
 
 1. `test-client-address.mjs` — trusted proxy socket peer validation
 2. `test-form-throttle.mjs` — per-client HMAC buckets, concurrency, and circuit breakers
 3. `test-inkoop-uploads.mjs` — multi-photo trade-in body limits and aggregate caps
 4. `test-invoice-ledger.mjs` — unified ledger math, normalized unique numbering, credit reversals
 5. `test-invoice-snapshot.mjs` — immutable issuance, legacy import, edit/delete guards
-6. `test-login-failures.mjs` — exact single-count failed login and durable lockout
-7. `test-passkey-challenges.mjs` — SQLite passkey challenge persistence, expiry, consume-once
-8. `test-scheduling.mjs` — capacity checks, DST-safe slots, buffers, cancellation release
+6. `test-invoice-mail.mjs` — invoice e-mail: snapshot-frozen recipient, SMTP send, mailto fallback, template parity
+7. `test-login-failures.mjs` — exact single-count failed login and durable lockout
+8. `test-passkey-challenges.mjs` — SQLite passkey challenge persistence, expiry, consume-once
+9. `test-scheduling.mjs` — capacity checks, DST-safe slots, buffers, cancellation release
+
+…and 41 more (`ls scripts/test-*.mjs`) covering i18n parity, design tokens, storefront themes and the customizer, media routes, migrations, restore round-trips, repo hygiene, and dependency usage.
 
 </details>
 
@@ -189,7 +194,7 @@ npm test             # typecheck + build + full regression suite (scripts/test-*
 
 ## 🗺️ Roadmap
 
-Because this is a private repository on a free plan (no GitHub Pages site), the live hub lives right here inside GitHub:
+The repository is public; the live project hub still lives right here inside GitHub:
 
 - **Project Board** — track shipped work, active PRs, and upcoming epics in the **BaseStack Roadmap** project.
 - **Discussions** — release announcements, architecture notes, ideas, and Q&A.
@@ -209,7 +214,7 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 | [INSTALL.md](./INSTALL.md) | Step-by-step setup for complete beginners |
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
-| [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds (`v0.0.1`, `v0.0.2`, `v0.0.3`) and release notes |
+| [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds from `v0.0.1` onward, with release notes |
 
 ---
 
@@ -237,5 +242,5 @@ Because this is a private repository on a free plan (no GitHub Pages site), the 
 ---
 
 <p align="center">
-  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.3">v0.0.3</a> (plus active hardening on <code>main</code>)
+  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.11">v0.0.11</a> (plus active hardening on <code>main</code>)
 </p>
