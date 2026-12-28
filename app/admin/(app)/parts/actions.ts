@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { actionRedirect } from "@/lib/actionRedirect";
 import { requirePerm } from "@/lib/auth";
-import { addCatalogItem, updateCatalogItem, deleteCatalogItem } from "@/lib/db";
+import { redirect } from "next/navigation";
+import { db, receiveBikePart, addCatalogItem, updateCatalogItem, deleteCatalogItem } from "@/lib/db";
 
 /** Money inputs are typed in euros (step=0.01) — convert to cents, robust against empty/garbage. */
 const toCents = (v: FormDataEntryValue | null): number => {
@@ -19,6 +20,8 @@ const toQty = (v: FormDataEntryValue | null): number => {
  *  derived in lib/db.ts from these two money inputs + the configured VAT rate — never entered here. */
 function articleFields(formData: FormData) {
   return {
+    askPrice: formData.get("ask_price") === "on",
+    askDescription: formData.get("ask_description") === "on",
     buyPriceCents: toCents(formData.get("buy_price")),
     // Checkbox present ("on") = the entered buy amount is incl. btw; absent = excl.
     buyVatIncl: formData.get("buy_vat_incl") === "on",
@@ -42,6 +45,7 @@ export async function deleteCatalogItemAction(formData: FormData): Promise<void>
   await requirePerm("inventory");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
+  if (db.prepare("SELECT 1 FROM bike_costs WHERE part_id=?").get(id)) redirect("/admin/parts?stockConflict=1");
   deleteCatalogItem(id);
   revalidatePath("/admin/parts");
   await actionRedirect("/admin/parts");
@@ -52,7 +56,24 @@ export async function updateCatalogItemAction(formData: FormData): Promise<void>
   const id = Number(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   if (!Number.isFinite(id) || !name) return;
-  updateCatalogItem(id, name, toCents(formData.get("price")), articleFields(formData));
+  const saved = db.transaction(() => {
+    const current = db.prepare("SELECT stock_qty FROM parts_catalog WHERE id=?").get(id) as {stock_qty:number}|undefined;
+    if (!current || (formData.has("previous_stock") && Number(formData.get("previous_stock")) !== current.stock_qty)) return false;
+    updateCatalogItem(id, name, toCents(formData.get("price")), articleFields(formData));
+    return true;
+  }).immediate();
+  if (!saved) redirect("/admin/parts?stockConflict=1");
   revalidatePath("/admin/parts");
+  await actionRedirect("/admin/parts");
+}
+export async function receiveBikePartAction(data:FormData):Promise<void> {
+  const {username} = await requirePerm("inventory");
+  const bikeId = Number(data.get("bike_id"));
+  const position = Number(data.get("position"));
+  if (!Number.isSafeInteger(bikeId) || !Number.isSafeInteger(position) ||
+      !receiveBikePart.immediate(bikeId,position,String(data.get("version")),username))
+    redirect("/admin/parts?stockConflict=1");
+  revalidatePath("/admin/parts");
+  revalidatePath("/admin/bikes/"+bikeId+"/edit");
   await actionRedirect("/admin/parts");
 }

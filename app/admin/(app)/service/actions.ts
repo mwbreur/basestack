@@ -93,7 +93,7 @@ export async function addPartItemAction(formData: FormData): Promise<void> {
   const partId = Number(formData.get("part_id"));
   const qty = Math.max(1, Math.round(Number(formData.get("qty") ?? 1)) || 1);
   if (!Number.isFinite(jobId) || !Number.isFinite(partId)) return;
-  try { addPartToJob(jobId, partId, qty); } catch { return; }
+  try { addPartToJob(jobId, partId, qty, String(formData.get("part_price") ?? ""), String(formData.get("part_description") ?? "")); } catch { return; }
   revalidateJob(jobId);
 }
 

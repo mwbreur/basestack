@@ -40,3 +40,5 @@ export const btnCls = "px-6 py-3 rounded-xl bg-volt hover:bg-volt-dim text-white
 
 /** File-upload input styling (label-wrapped <input type="file">), single source. */
 export const fileBtnCls = "text-sm text-body file:mr-3 file:rounded-lg file:border-0 file:bg-volt/15 file:px-3 file:py-2 file:text-volt hover:file:bg-volt/25";
+export const dialogInputCls = "w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none";
+export const dialogCls = "m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-edge bg-panel p-5 text-white shadow-xl backdrop:bg-black/70";

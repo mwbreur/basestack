@@ -1,11 +1,13 @@
 "use server";
 
+import { hasPerm } from "@/lib/permissions";
+import { bikeOptionKeys } from "@/lib/bike-options";
+import { setBikeOptions, type BikeCost, BikeCostError, replaceBikeCosts } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import fs from "node:fs";
 import { requirePerm } from "@/lib/auth";
-import { bikeOptionKeys } from "@/lib/bike-options";
-import { setBikeOptions, upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db, getAdminLang } from "@/lib/db";
+import { upsertBike, setBikeStatus, deleteBike, addPhoto, removePhoto, reorderPhotos, listBikes, setBikeHidden, validateCategoryFieldValues, setBikeFieldValue, categoryFields, setTranslation, setBikePurchasePrice, db, getAdminLang } from "@/lib/db";
 import { saveUploadedFile, resolveUpload } from "@/lib/uploads";
 import { t } from "@/lib/admin-i18n";
 
@@ -13,7 +15,7 @@ export type ActionResult = { ok?: boolean; error?: string };
 
 /** Create or update a bike (create when no id is present). Price in EURO cents internally. */
 export async function saveBikeAction(formData: FormData) {
-  const { username } = await requirePerm("vehicles");
+  const { username, role } = await requirePerm("vehicles");
   const lang = getAdminLang(username);
 
   const id = Number(formData.get("id") || 0) || undefined;
@@ -32,6 +34,28 @@ export async function saveBikeAction(formData: FormData) {
   const purchaseEuros = purchasePrice === null || purchasePrice === "" ? null : Number(purchasePrice);
   if (purchaseEuros !== null && (!/^\d+(?:\.\d{1,2})?$/.test(purchasePrice!) || !Number.isFinite(purchaseEuros) || purchaseEuros < 0 || purchaseEuros > 5_000_000)) {
     return { error: t(lang, "bikes.purchasePriceRange") };
+  }
+  const costs: BikeCost[] = [];
+  if (formData.has("costs_present")) {
+    const descriptions = formData.getAll("cost_description");
+    const amounts = formData.getAll("cost_amount");
+    const ids = formData.getAll("cost_part_id");
+    const sources = formData.getAll("cost_source");
+    const quantities = formData.getAll("cost_qty");
+    if (sources.length !== amounts.length || descriptions.length !== amounts.length || ids.length !== amounts.length || quantities.length !== amounts.length) return {error:t(lang,"bikes.invalidCost")};
+    for (const [i, amount] of amounts.entries()) {
+      const description = String(descriptions[i]).trim();
+      const raw = String(amount).trim().replace(",", ".");
+      const partId = ids[i] ? Number(ids[i]) : null;
+      const qty = Number(quantities[i]);
+      if (partId !== null && (!Number.isSafeInteger(partId) || partId < 1 || !description)) return {error:t(lang,"bikes.invalidCost")};
+      if (!description && !raw && partId === null) continue;
+      if (!Number.isSafeInteger(qty) || qty < 1 || qty > 999999) return {error:t(lang,"bikes.invalidCost")};
+      if (description.length > 160 || !/^\d+(?:\.\d{1,2})?$/.test(raw) || Number(raw) > 5000000)
+        return {error:t(lang,"bikes.invalidCost")};
+      if (sources[i] !== "supplier" && sources[i] !== "stock") return {error:t(lang,"bikes.invalidCost")};
+      costs.push({description, partId, qty, cents:Math.round(Number(raw)*100), pending:sources[i] === "supplier" ? 1 : 0});
+    }
   }
   const mileage = Number(formData.get("mileage") || 0);
   const engine_cc = Number(formData.get("engine_cc") || 0) || undefined;
@@ -54,14 +78,16 @@ export async function saveBikeAction(formData: FormData) {
   // Dynamic spec fields (issue #27): values are stored in bike_field_values for only the
   // fields that belong to the selected category. Inputs for other categories are not rendered,
   // so their keys never arrive — a switched category must not leave stale values behind.
+  const options = new Set(formData.getAll("bike_option").map(String));
+  for (const key of options) if (!bikeOptionKeys.has(key)) return {error:t(lang,"bikes.saveFailed")};
+
   const data: Record<string, string> = {};
   for (const [key, value] of formData.entries()) if (key.startsWith("cf_")) data[key.slice(3)] = String(value);
   const fieldErrors = validateCategoryFieldValues(categoryId, data);
   if (fieldErrors.length) return { error: fieldErrors.join("; ") };
 
-  const options = new Set(formData.getAll("bike_option").map(String));
-  for (const key of options) if (!bikeOptionKeys.has(key)) return {error:t(lang,"bikes.saveFailed")};
-
+  const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (photoFiles.length > 6) return { error: t(lang, "bikes.tooManyPhotos").replaceAll("{count}", String(photoFiles.length)) };
   const price_cents = Math.round(price_eur * 100);
   let bikeId: number;
   try {
@@ -73,15 +99,17 @@ export async function saveBikeAction(formData: FormData) {
         status, description, frame_number, kenteken,
         category_id: categoryId,
       });
+      if (formData.has("costs_present")) {
+        replaceBikeCosts(savedId, costs, username, hasPerm(role,"inventory"), String(formData.get("cost_version") ?? ""));
+      }
       if (formData.has("options_present")) setBikeOptions(savedId,options);
       if (purchasePriceRaw !== null) setBikePurchasePrice(savedId, purchaseEuros === null ? null : Math.round(purchaseEuros * 100));
       for (const [key, value] of Object.entries(data)) setBikeFieldValue(savedId, key, value === "" ? null : value);
       return savedId;
-    })();
+    }).immediate();
     // Issue #42: optional English description override — blank input clears the override.
     const descriptionEn = String(formData.get("description_en") ?? "").trim().slice(0, 4000);
     setTranslation("bikes", bikeId, "description", "en", descriptionEn);
-    const photoFiles = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 6);
     for (const file of photoFiles) {
       try {
         const { relPath } = await saveUploadedFile(file, `bikes/${bikeId}`);
@@ -89,15 +117,18 @@ export async function saveBikeAction(formData: FormData) {
       } catch { /* skip bad individual uploads but keep the bike */ }
     }
   } catch (e) {
+    if (e instanceof BikeCostError) return {error:t(lang,"bikes."+e.message)};
     console.error("[bikes/save]", e instanceof Error ? e.message : String(e));
     return { error: t(lang, "bikes.saveFailed") };
   }
+  revalidatePath("/admin/parts");
   if (!id) redirect(`/admin/bikes/${bikeId}/edit?saved=1`);
   revalidatePath("/admin/bikes");
   revalidatePath(`/admin/bikes/${bikeId}/edit`);
   revalidatePath(`/admin/bikes/${bikeId}`);
   revalidatePath("/motoren");
   return { ok: true };
+
 }
 
 /** Quick status switch from the inventory list. */
@@ -141,19 +172,21 @@ export async function setPriceAction(formData: FormData) {
 
 /** Delete a bike (cascades photos). */
 export async function deleteBikeAction(formData: FormData) {
-  const { username } = await requirePerm("vehicles");
+  const { username, role } = await requirePerm("vehicles");
   const lang = getAdminLang(username);
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return { error: "Ongeldig id." };
 
   try {
-    deleteBike(id);
+    deleteBike.immediate(id, username, hasPerm(role,"inventory"));
+    revalidatePath("/admin/parts");
     revalidatePath("/admin/bikes");
     revalidatePath("/motoren");
-    redirect("/admin/bikes?deleted=1");
+
   } catch {
     return { error: t(lang, "bikes.deleteFailed") };
   }
+  redirect("/admin/bikes?deleted=1");
 }
 
 /** Multi-photo upload for one bike (max 6 per call). */

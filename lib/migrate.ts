@@ -132,6 +132,31 @@ const MIGRATIONS: Migration[] = [
       )`);
     },
   },
+  {
+    name: "parts-service-prompts",
+    up: (db) => {
+      addColumnIfMissing(db, "parts_catalog", "ask_price", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "parts_catalog", "ask_description", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
+  {
+    name: "bike-cost-catalog-links",
+    up: (db) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS bike_costs (
+        bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, description TEXT NOT NULL, cents INTEGER NOT NULL,
+        PRIMARY KEY(bike_id, position))`);
+      addColumnIfMissing(db, "bike_costs", "part_id", "INTEGER REFERENCES parts_catalog(id) ON DELETE RESTRICT");
+      addColumnIfMissing(db, "bike_costs", "qty", "INTEGER NOT NULL DEFAULT 1 CHECK(qty > 0)");
+      db.exec("CREATE INDEX IF NOT EXISTS bike_cost_part ON bike_costs(part_id)");
+    },
+  },
+  {
+    name: "bike-cost-supplier-orders",
+    up: (db) => {
+      addColumnIfMissing(db, "bike_costs", "pending", "INTEGER NOT NULL DEFAULT 0 CHECK(pending IN (0,1))");
+    },
+  },
 ];
 
 /**

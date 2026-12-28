@@ -1,8 +1,9 @@
+import { PromptOptions } from "./PromptOptions";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
-import { listCatalog, getAdminLang } from "@/lib/db";
-import { addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
+import { db, getBikeCosts, bikeCostVersion, listCatalog, getAdminLang } from "@/lib/db";
+import { receiveBikePartAction, addCatalogItemAction, updateCatalogItemAction, deleteCatalogItemAction } from "./actions";
 import { EmptyState } from "@/components/ui";
 import { fmtAmount } from "@/lib/format";
 import { t } from "@/lib/admin-i18n";
@@ -26,10 +27,25 @@ const Caption = ({ children }: { children: ReactNode }) => (
 /** Voorraad → Onderdelencatalogus. Decoupled from Service (was a <details> block on the
  *  service list): articles carry purchase/stock metadata here, while the factuur flow
  *  (/admin/service/[id]) keeps selecting from — and linking back to — this catalog. */
-export default async function PartsPage() {
+export default async function PartsPage({searchParams}: {searchParams:Promise<{stockConflict?:string}>}) {
   const { username } = await requireAreaPage("inventory");
   const lang = getAdminLang(username);
   const catalog = listCatalog();
+  const linked = new Set((db.prepare("SELECT DISTINCT part_id FROM bike_costs WHERE part_id IS NOT NULL").all() as {part_id:number}[]).map(r=>r.part_id));
+  const orders = db.prepare(`SELECT c.bike_id, c.position, c.qty, c.description, c.cents,
+    b.make, b.model, p.name, p.wholesaler_url FROM bike_costs c
+    JOIN bikes b ON c.bike_id=b.id JOIN parts_catalog p ON c.part_id=p.id
+    WHERE c.pending=1 ORDER BY c.bike_id,c.position`).all() as {
+      bike_id:number;position:number;qty:number;description:string;cents:number;
+      make:string;model:string;name:string;wholesaler_url:string;
+    }[];
+  const history = db.prepare(`SELECT a.action,a.actor, a.target, a.created_at,
+    json_extract(m.value,'$.name') AS part, json_extract(m.value,'$.before') AS oldQty,
+    json_extract(m.value,'$.after') AS newQty FROM audit_log a,
+    json_each(CASE WHEN a.action IN ('bike.costs','bike.receipt') THEN a.detail ELSE '{}' END,'$.movements') m
+    WHERE a.action IN ('bike.costs','bike.receipt') ORDER BY a.id DESC LIMIT 100`).all() as {
+      action:string; actor:string; target:string; created_at:number; part:string; oldQty:number; newQty:number;
+    }[];
 
   return (
     <div className="space-y-4">
@@ -38,6 +54,34 @@ export default async function PartsPage() {
         <p className="text-sm text-body mt-1 max-w-prose">{t(lang, "parts.intro")}</p>
       </div>
 
+      {(await searchParams).stockConflict && <p role="alert" className="text-red-400">{t(lang,"bikes.staleCosts")}</p>}
+      {orders.length > 0 && <section id="orders" className="space-y-3 rounded-xl border border-amber-400/40 p-4">
+        <h2 className="font-semibold">{t(lang,"bikes.orders")} ({orders.length})</h2>
+        <p className="text-sm text-body">{t(lang,"bikes.localOrder")}</p>
+        {orders.map(o => <form action={receiveBikePartAction} key={o.bike_id+"-"+o.position}
+          className="flex flex-wrap items-center gap-3 border-t border-edge pt-3 text-sm">
+          <input type="hidden" name="bike_id" value={o.bike_id}/>
+          <input type="hidden" name="position" value={o.position}/>
+          <input type="hidden" name="version" value={bikeCostVersion(getBikeCosts(o.bike_id))}/>
+          <div className="min-w-0 flex-1 basis-52 break-words">
+            <Link href={"/admin/bikes/"+o.bike_id+"/edit"} className="text-volt">#{o.bike_id} {o.make} {o.model}</Link>
+            <p>{o.qty} × {o.name} · {fmtAmount(o.qty*o.cents)}</p>
+            {o.description!==o.name && <p className="text-body">{o.description}</p>}
+          </div>
+          {/^https?:\/\//i.test(o.wholesaler_url) && <a className="text-volt" href={o.wholesaler_url} target="_blank" rel="noopener noreferrer">{t(lang,"bikes.supplierLink")} ↗</a>}
+          <button type="submit" className="rounded-lg bg-volt/10 px-3 py-2 font-semibold text-volt">{t(lang,"bikes.received")}</button>
+        </form>)}
+      </section>}
+      {history.length > 0 && <details className="rounded-xl border border-edge p-3 text-sm">
+        <summary className="cursor-pointer text-volt">{t(lang,"bikes.stockHistory")}</summary>
+        <ol className="mt-2 divide-y divide-edge">
+          {history.map((entry,i) => <li key={i} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="text-xs text-body">{new Date(entry.created_at*1000).toLocaleString(lang==="en"?"en-GB":"nl-NL")} · {entry.actor}</span>
+            <span>#{entry.target} · {entry.action==="bike.receipt" ? t(lang,"bikes.receipt")+" · " : ""}{entry.part}</span>
+            <strong className="ml-auto">{entry.oldQty} → {entry.newQty} ({entry.newQty>entry.oldQty?"+":""}{entry.newQty-entry.oldQty})</strong>
+          </li>)}
+        </ol>
+      </details>}
       {/* add article — every field gets its category caption on top; fixed grid keeps widths stable */}
       <form action={addCatalogItemAction} className="rounded-xl border border-edge bg-panel p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block min-w-0">
@@ -67,7 +111,8 @@ export default async function PartsPage() {
           <input name="notitie" maxLength={2000}
             className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none" />
         </label>
-        <div className="flex items-end sm:col-span-2 lg:col-start-4">
+        <PromptOptions priceLabel={t(lang, "parts.askPrice")} descriptionLabel={t(lang, "parts.askDescription")} />
+        <div className="col-span-full flex justify-start">
           <button type="submit" className="px-4 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">{t(lang, "parts.add")}</button>
         </div>
       </form>
@@ -109,7 +154,7 @@ export default async function PartsPage() {
                   )}
                   <form action={deleteCatalogItemAction} className="text-right">
                     <input type="hidden" name="id" value={c.id} />
-                    <button type="submit" className="text-red-300/70 hover:text-red-300 transition-colors">{t(lang, "parts.delete")}</button>
+                    <button disabled={linked.has(c.id)} title={linked.has(c.id) ? t(lang,"bikes.partLinked") : undefined} type="submit" className="disabled:opacity-40 text-red-300/70 hover:text-red-300 transition-colors">{t(lang, "parts.delete")}</button>
                   </form>
                 </div>
                 <details>
@@ -133,6 +178,7 @@ export default async function PartsPage() {
                       defaultValue={(((c.buy_vat_incl === 1 && c.buy_price_incl_cents != null) ? c.buy_price_incl_cents : c.buy_price_cents) / 100).toFixed(2)} />
                     <label className="block min-w-0">
                       <Caption>{t(lang, "parts.labelStock")}</Caption>
+                      <input type="hidden" name="previous_stock" value={c.stock_qty} />
                       <input name="stock_qty" type="number" min="0" step="1" defaultValue={c.stock_qty}
                         className="w-full text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
                     </label>
@@ -146,7 +192,8 @@ export default async function PartsPage() {
                       <input name="notitie" defaultValue={c.notitie} maxLength={2000}
                         className="w-full text-xs rounded-lg bg-ink border border-edge px-2 py-1.5 text-white focus:border-volt outline-none" />
                     </label>
-                    <div className="flex items-end sm:col-span-2 lg:col-start-4">
+                    <PromptOptions price={!!c.ask_price} description={!!c.ask_description} priceLabel={t(lang, "parts.askPrice")} descriptionLabel={t(lang, "parts.askDescription")} />
+                    <div className="col-span-full flex justify-start">
                       <button type="submit" className="text-xs px-2.5 py-1.5 rounded-lg bg-volt/15 border border-volt/30 text-volt hover:bg-volt/25 transition-colors">{t(lang, "parts.save")}</button>
                     </div>
                   </form>

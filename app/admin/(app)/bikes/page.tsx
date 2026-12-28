@@ -125,7 +125,7 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
                   {/* inline price edit */}
                   <form action={setPriceAction as never} className="flex items-center gap-2" title={t(lang, "bikes.priceTitle")}>
                     <input type="hidden" name="id" value={b.id} />
-                    <input name="price_eur" defaultValue={String(Math.round(b.price_cents / 100))} inputMode="numeric"
+                    <input name="price_eur" defaultValue={String(b.price_cents / 100)} inputMode="decimal"
                       className="w-28 rounded-lg bg-panel border border-edge px-3 py-1.5 text-sm text-white focus:border-volt outline-none" />
                     <button type="submit" className="text-xs px-3 py-1.5 rounded-lg bg-volt/15 text-volt hover:bg-volt/25 transition-colors">{t(lang, "bikes.price")}</button>
                   </form>
