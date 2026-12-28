@@ -6,6 +6,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.13] — 2026-12-28
+
+Changes landed on `main` after [`v0.0.12`](https://github.com/mwbreur/basestack/releases/tag/v0.0.12):
+
+- **Storefront customizer "Merkmateriaal" rework (owner report 2026-12-28)** — the step's help text no
+  longer points "down below" for uploads (the Huisstijl/branding section sits *above* the customizer);
+  the broken example thumbnails ("image not found") are replaced by a preview-aware branding resolver
+  (`lib/preview-branding.ts`). Every step now has a clear definition, offers **use-existing or
+  upload-new** for banner/logo/favicon/footer picks, and each concept-changing choice renders in the
+  live concept preview immediately (wizard draft picks ride the `wizpreview` cookie; published assets
+  remain the fallback).
+- **Scroll-preserving settings save** — `components/KeepScrollOnSave.tsx`: saving from `/admin/settings`
+  no longer jumps the page back to the top.
+- Public layout/footer/nav refinements bundled with the above (branding resolution unified through
+  `resolveBrandingNow()`), plus test-suite updates so `test-brand-picker` guards the new wiring end-to-end.
+
 ## [v0.0.12] — 2026-12-28
 
 Changes landed on `main` after [`v0.0.11`](https://github.com/mwbreur/basestack/releases/tag/v0.0.11):

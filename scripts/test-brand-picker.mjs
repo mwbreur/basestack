@@ -91,14 +91,22 @@ const veil = css.slice(css.indexOf('body[data-fx-backdrop="subtle"]::after'));
 assert.match(veil.slice(0, 300), /z-index: -1/, "backdrop scrim must sit at z-index:-1 (below content)");
 assert.ok(!/z-index: 0; pointer-events: none/.test(css.slice(css.indexOf("[data-fx-backdrop")), css.indexOf("[data-fx-backdrop") + 400), "the old over-content veil must be gone");
 
-// 7 — footer actually renders the picked image (public site)
+// 7 — footer actually renders the picked image (public site).
+// Since v0.0.13 the footer resolves branding through resolveBrandingNow() so the wizard's draft
+// picks preview live; brand_footer is still read (by lib/preview-branding.ts), so the guard now
+// checks both ends of that wiring instead of Footer.tsx calling getSetting directly.
 const footer = read("components/Footer.tsx");
-assert.match(footer, /getSetting\("brand_footer"\)/, "Footer must read brand_footer");
+const previewBranding = read("lib/preview-branding.ts");
+assert.match(footer, /resolveBrandingNow\(\)/, "Footer must resolve branding via resolveBrandingNow (wizard-preview aware)");
+assert.match(previewBranding, /"brand_footer"/, "brand_footer must be read by the preview-aware branding resolver");
 assert.match(footer, /mediaUrl\(footerImg\)/, "Footer must render the picked image with a prefixed URL");
 
-// 8 — the PUBLIC home actually uses the picked banner (it used to be written but never read)
+// 8 — the PUBLIC home actually uses the picked banner (it used to be written but never read).
+// v0.0.13+: banner resolution moved into resolveBrandingNow() (wizard-preview aware); brand_hero is
+// still read there, so the guard checks both ends of the wiring plus the disk-validation of the pick.
 const home = read("app/(public)/page.tsx");
-assert.match(home, /getSetting\("brand_hero"\)/, "home must read the picked banner");
+assert.match(home, /resolveBrandingNow\(\)/, "home must resolve branding via resolveBrandingNow (wizard-preview aware)");
+assert.match(previewBranding, /"brand_hero"/, "brand_hero must be read by the preview-aware branding resolver");
 assert.ok(/fs\.existsSync\(path\.join\(process\.cwd\(\), "uploads", heroPick\)\)/.test(home), "the pick must be validated against disk before use (no dead hero)");
 
 console.log("test-brand-picker: ALL GOOD");
