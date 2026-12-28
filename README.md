@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.11-8b5cf6?style=for-the-badge" />
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.0.12-8b5cf6?style=for-the-badge" />
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16%20App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
@@ -242,5 +242,5 @@ The repository is public; the live project hub still lives right here inside Git
 ---
 
 <p align="center">
-  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.11">v0.0.11</a> (plus active hardening on <code>main</code>)
+  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.12">v0.0.12</a> (plus active hardening on <code>main</code>)
 </p>

@@ -47,9 +47,22 @@ assert.ok(Math.abs(contrastRatio("#000000", "#ffffff") - 21) < 0.01, "black/whit
 assert.equal(contrastRatio("#ffffff", "#ffffff"), 1, "same colour = 1:1");
 assert.ok(Number.isNaN(relLuminance("not-a-colour")), "garbage hex → NaN, never a fake ratio");
 
-// ── 1. gallery shape: exactly the four issue identities, unique ids, one default ─────
-const expectedIds = ["showroom", "classic", "motorsport", "minimal"];
-assert.deepEqual([...THEME_IDS].sort(), [...expectedIds].sort(), "the four #98 theme ids exist");
+// ── 1. gallery shape: five identities (four #98 +britannia owner request), unique ids,
+//    exactly one default, every identity carries a valid one-click quick bundle ─────────
+const expectedIds = ["showroom", "classic", "motorsport", "minimal", "britannia"];
+assert.deepEqual([...THEME_IDS].sort(), [...expectedIds].sort(), "the five theme ids exist");
+// quick-bundle contract (owner request 2026-12-28): layout/header/overlay values must come from
+// the same allowed sets the settings actions enforce, so one-click can never write a value the
+// public renderer would reject.
+const OK_LAYOUTS = ["classic", "showroom"];
+const OK_HEADERS = ["solid", "transparent", "glass"];
+const OK_OVERLAYS = ["none", "subtle", "strong"];
+for (const t of STOREFRONT_THEMES) {
+  assert.ok(OK_LAYOUTS.includes(t.quick.layout), `${t.id}: quick layout is renderable`);
+  assert.ok(OK_HEADERS.includes(t.quick.headerStyle), `${t.id}: quick header style is renderable`);
+  assert.ok(OK_OVERLAYS.includes(t.quick.heroOverlay), `${t.id}: quick hero overlay is renderable`);
+  assert.equal(typeof t.quick.sticky, "boolean", `${t.id}: quick sticky is a boolean`);
+}
 assert.equal(new Set(THEME_IDS).size, THEME_IDS.length, "theme ids are unique");
 const defaults = STOREFRONT_THEMES.filter((t) => t.isDefault);
 assert.equal(defaults.length, 1, "exactly one default identity (Classic is always restorable)");

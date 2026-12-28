@@ -181,7 +181,8 @@ suite size or release changes.
 
 - Version & history: [`CHANGELOG.md`](./CHANGELOG.md) (latest release line lives there, not here).
 - Deployment incl. subpath/trusted-proxy gotchas: [`DEPLOY.md`](./DEPLOY.md), `docs/deployment-and-subpath.md`.
-- Design system & theming: `docs/design-system.md`, `docs/custom-theme-guide.md`.
+- Design system & theming: `docs/design-system.md`, `docs/custom-theme-guide.md`; the five
+  one-click storefront identities (palette + layout bundle, WCAG-checked) live in `lib/storefront-themes.ts`.
 - Security model: `docs/security-and-abuse-controls.md`.
 
 ## 8. Incident log (why these rules exist)
