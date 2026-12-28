@@ -19,9 +19,9 @@ export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: "bg-volt-action text-white hover:bg-volt-dim glow-volt",
-  secondary: "border border-edge bg-panel text-white hover:border-volt/60",
+  secondary: "border border-edge bg-panel text-on-ink hover:border-volt/60",
   danger: "border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
-  ghost: "text-body hover:text-white hover:bg-panel",
+  ghost: "text-body hover:text-on-ink hover:bg-panel",
 };
 
 /** Min height 44px (min-h-11) so every button meets the touch-target guideline. */
@@ -84,7 +84,7 @@ export function EmptyState({
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-edge p-8 text-center space-y-3">
-      <p className="font-display text-lg font-semibold text-white">{title}</p>
+      <p className="font-display text-lg font-semibold text-on-ink">{title}</p>
       {hint ? <p className="text-sm text-body mx-auto max-w-prose">{hint}</p> : null}
       {action}
     </div>
@@ -136,7 +136,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl md:text-3xl font-bold text-white">{title}</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-bold text-on-ink">{title}</h1>
         {context ? <p className="mt-1 text-sm text-body">{context}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -182,11 +182,11 @@ export function Dialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold text-white">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-on-ink">{title}</h2>
           <button
             onClick={onClose}
             aria-label="Sluiten"
-            className="min-h-11 min-w-11 rounded-lg text-body transition-colors hover:text-white"
+            className="min-h-11 min-w-11 rounded-lg text-body transition-colors hover:text-on-ink"
           >
             ✕
           </button>

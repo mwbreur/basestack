@@ -105,7 +105,7 @@ export function TopNav({ phone, siteName, logoSrc, lang, localeApi, headerClass,
         <nav className={`${showroom ? "hidden lg:flex" : "hidden md:flex"} items-center gap-1`}>
           {visibleTabs(TABS.slice(1), disabledModules).map((tab) => (
             <Link key={tab.href} href={tab.href}
-              className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(tab.href) ? "text-volt" : "text-body hover:text-white"}`}>
+              className={`px-3 py-2 text-sm rounded-lg transition-colors ${pathname?.startsWith(tab.href) ? "text-volt" : "text-body hover:text-on-ink"}`}>
               {showroom && tab.href === "/inkoop" ? t(lang, "showroom.sell") : t(lang, tab.key)}
             </Link>
           ))}

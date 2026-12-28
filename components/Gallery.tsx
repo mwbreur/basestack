@@ -36,9 +36,9 @@ export function Gallery({ slides }: { slides: string[] }) {
       {slides.length > 1 && (
         <>
           <button aria-label="Vorige foto" onClick={() => go(idx - 1)}
-            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-ink/70 border border-edge text-white/80 hover:text-volt">‹</button>
+            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-ink/70 border border-edge text-on-ink/80 hover:text-volt">‹</button>
           <button aria-label="Volgende foto" onClick={() => go(idx + 1)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-ink/70 border border-edge text-white/80 hover:text-volt">›</button>
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-ink/70 border border-edge text-on-ink/80 hover:text-volt">›</button>
           <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
             {slides.map((_, i) => (
               <button key={i} aria-label={`Ga naar foto ${i + 1}`} onClick={() => go(i)}

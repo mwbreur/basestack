@@ -49,7 +49,12 @@ export interface WizardLayoutConfig {
 /** The full wizard output — one clean JSON object, bindable to the publish API. */
 export interface WizardConfig {
   themeId: string;                       // step 1: "" = classic default
-  assets: { logoWidth: number };         // step 2: uploads persist immediately via existing branding action; only width is draft state (brand_logo_width)
+  /** Step 2 — brand assets. The four picks are DRAFT state (owner request 2026-12-29): choosing an
+   *  image here rides the preview cookie in realtime and only becomes public on "Publiceren"
+   *  (publish writes brand_logo/brand_favicon/brand_hero/brand_footer). "" = no pick → the public
+   *  site falls back to whatever Huisstijl/bundled defaults provide. Files themselves persist on
+   *  upload (same pipeline as the Huisstijl card) — only the SELECTION is gated by publish. */
+  assets: { logoWidth: number; logo: string; favicon: string; hero: string; footer: string };
   colors: { mode: "preset" | "custom"; custom: CustomPalette };
   effects: StorefrontFxConfig & { motionOff: boolean };
   display: ItemDisplay;                        // step 4: home inventory rendering — band vs grid (fx_display)
@@ -67,7 +72,7 @@ export const LAYOUT_DEFAULTS: WizardLayoutConfig = {
 export function wizardDefaults(themeId = ""): WizardConfig {
   return {
     themeId,
-    assets: { logoWidth: 160 },
+    assets: { logoWidth: 160, logo: "", favicon: "", hero: "", footer: "" },
     colors: { mode: "preset", custom: { ink: "#0b0b0d", panel: "#16161a", edge: "#27272e", volt: "#8b5cf6", accent: "#7c3aed" } },
     effects: { ...FX_DEFAULTS, motionOff: false },
     display: "marquee",
@@ -78,6 +83,15 @@ export function wizardDefaults(themeId = ""): WizardConfig {
 /* ── validators (never throw — garbage falls back to defaults) ────────────────────────────── */
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+/** Brand-image rel validator (shape only — NO filesystem access; this module stays plain/serverless).
+ *  A pick must look like `<brand-dir>/<file>` inside uploads/. Consumption points (publish action,
+ *  preview rendering) additionally verify existence via isBrandMediaRel from lib/uploads. */
+export function sanitizeAssetRel(raw: unknown): string {
+  const s = String(raw ?? "").trim();
+  if (!s || s.length > 300 || !s.startsWith("brand/") || s.includes("..") || s.includes("\0")) return "";
+  return s;
+}
 
 function pick<T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T {
   return (allowed as readonly unknown[]).includes(value) ? (value as T) : fallback;
@@ -120,6 +134,10 @@ export function sanitizeWizardConfig(raw: unknown): WizardConfig {
     themeId: typeof r.themeId === "string" ? r.themeId : d.themeId,
     assets: {
       logoWidth: Math.min(480, Math.max(64, Number((r.assets as Record<string, unknown>)?.logoWidth) || d.assets.logoWidth)),
+      logo: sanitizeAssetRel((r.assets as Record<string, unknown>)?.logo),
+      favicon: sanitizeAssetRel((r.assets as Record<string, unknown>)?.favicon),
+      hero: sanitizeAssetRel((r.assets as Record<string, unknown>)?.hero),
+      footer: sanitizeAssetRel((r.assets as Record<string, unknown>)?.footer),
     },
     colors: {
       mode: (r.colors as Record<string, unknown>)?.mode === "custom" ? "custom" : "preset",
@@ -166,6 +184,11 @@ export function layoutVars(layout: WizardLayoutConfig): Record<string, string> {
  * uses — a preview can never drift from what publishing would produce. */
 export interface WizardPreviewState {
   themeId: string;
+  /** Step-2 draft assets — owner request 2026-12-29: EVERY choice must be visible in the concept in
+   * realtime, so the logo/favicon/banner/footer picks AND the logo width ride the preview cookie too.
+   * Rels are shape-checked here; consumers verify they exist on disk before rendering. Absent on old
+   * cookies (optional) → published behaviour. */
+  assets?: { width: number; logo: string; favicon: string; hero: string; footer: string };
   colors: { mode: "preset" | "custom"; custom: CustomPalette };
   effects: StorefrontFxConfig & { motionOff: boolean };
   display: ItemDisplay;
@@ -175,7 +198,11 @@ export interface WizardPreviewState {
 /** Compact URL-safe encoding of the draft config for <iframe src="/?wizpreview=…">. Browser branch
  * (btoa + TextEncoder) and server branch (Buffer base64url) — no polyfill assumptions on either side. */
 export function encodeWizardPreview(config: WizardConfig): string {
-  const json = JSON.stringify({ t: config.themeId, c: config.colors, e: config.effects, d: config.display, l: config.layout });
+  const json = JSON.stringify({
+    t: config.themeId,
+    a: { w: config.assets.logoWidth, g: config.assets.logo, f: config.assets.favicon, h: config.assets.hero, t: config.assets.footer },
+    c: config.colors, e: config.effects, d: config.display, l: config.layout,
+  });
   if (typeof btoa === "function" && typeof TextEncoder !== "undefined") {
     const bytes = new TextEncoder().encode(json);
     let bin = "";
@@ -212,8 +239,16 @@ export function parseWizardPreview(raw: unknown): WizardPreviewState | null {
   }
   const effects = sanitizeFx(rawFx);
   effects.showcaseHero = e.showcaseHero === true || e.showcaseHero === "on"; // flag lives outside FX_FIELDS (fx_showcase_hero bridge)
+  // Step-2 draft assets (`a`) — optional so pre-existing cookies keep working. Shape-only checks
+  // here; server consumers verify each rel exists on disk (isBrandMediaRel) before rendering.
+  const a = (p.a ?? {}) as Record<string, unknown>;
+  const hasAssets = p.a !== undefined && typeof p.a === "object";
   return {
     themeId: typeof p.t === "string" ? p.t.toLowerCase() : "",
+    assets: hasAssets ? {
+      width: Math.min(480, Math.max(64, Number(a.w) || 160)),
+      logo: sanitizeAssetRel(a.g), favicon: sanitizeAssetRel(a.f), hero: sanitizeAssetRel(a.h), footer: sanitizeAssetRel(a.t),
+    } : undefined,
     colors: {
       mode: (p.c as Record<string, unknown>)?.mode === "custom" ? "custom" : "preset",
       custom: sanitizePalette((p.c as Record<string, unknown>)?.custom),

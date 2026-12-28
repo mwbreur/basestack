@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { announcementState } from "@/lib/announcement";
+import { isModuleDisabled } from "@/lib/modules";
 import { t, type PublicLang } from "@/lib/public-i18n";
 
 /**
@@ -12,14 +13,16 @@ import { t, type PublicLang } from "@/lib/public-i18n";
  */
 export function AnnouncementStrip({ lang }: { lang: PublicLang }) {
   const { enabled, text, href } = announcementState();
-  if (!enabled || !text) return null;
+  // Module kill-switch (settings ▸ Modules): checked there hides the strip entirely,
+  // even when the announcement itself is enabled — before this was wired the toggle did nothing.
+  if (!enabled || !text || isModuleDisabled("announcement")) return null;
 
   const message = href ? (
-    <Link href={href} className="font-semibold text-white underline decoration-white/50 underline-offset-2 transition-colors hover:decoration-white">
+    <Link href={href} className="font-semibold text-on-ink underline decoration-on-ink/50 underline-offset-2 transition-colors hover:decoration-on-ink">
       {text}
     </Link>
   ) : (
-    <span className="font-medium text-white">{text}</span>
+    <span className="font-medium text-on-ink">{text}</span>
   );
 
   return (

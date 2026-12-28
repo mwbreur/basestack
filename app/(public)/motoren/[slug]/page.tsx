@@ -27,7 +27,7 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
     value != null && value !== "" ? (
       <div className="bg-panel border border-edge rounded-xl px-4 py-3">
         <dt className="text-xs text-body/70 uppercase tracking-wide">{label}</dt>
-        <dd className="mt-0.5 font-display font-semibold text-white">{value}</dd>
+        <dd className="mt-0.5 font-display font-semibold text-on-ink">{value}</dd>
       </div>
     ) : null;
 

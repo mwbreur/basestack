@@ -26,15 +26,17 @@ import {
   pickBrandMediaAction,
   deleteBrandMediaAction,
   savePresentationAction,
+  reopenWizardAction,
   saveCurrencyAction,
   saveBusinessDefaultsAction,
   saveModulesAction,
   saveStorefrontWizardAction,
   resetStorefrontWizardAction,
+  uploadWizardAssetAction,
 } from "./actions";
 import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
-import { STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
+import { STOREFRONT_THEME_KEY, resolveStorefrontTheme } from "@/lib/storefront-theme";
 import { STOREFRONT_THEMES as THEME_IDENTITIES } from "@/lib/storefront-themes";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
 import { WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
@@ -74,6 +76,8 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
   const announcementDest = getSetting("announcement_dest") ?? "";
   // Issue #36: resolved header/hero presentation flags drive the form's current-state controls
   const flags = presentationFlags();
+  // Trust-bar editor renders only while the public site resolves to the showroom layout.
+  const showroomLayout = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
   const hasCustomBanner = fs.existsSync(path.join(process.cwd(), "uploads", "hero.webp"));
   // Huisstijl picker state: each row offers ONLY its own category directory (brand/<slot>);
   // bike/news/block photos stay in their own dirs and are not branding candidates.
@@ -94,6 +98,20 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
   if (storedThemeId) wizardInitial.themeId = storedThemeId; // theme choice also lives on its own key (quick picker + wizard write it)
   wizardInitial.effects = { ...fx.config, motionOff: fx.motionOff }; // any previously published fx_* settings seed the wizard (the playground UI is gone — owner decision 2026-12-26)
   wizardInitial.display = sanitizeItemDisplay(getSetting("fx_display")); // item display lives on its own key (same pattern as theme)
+  // Step-2 image picks (owner request 2026-12-29): the wizard now manages logo/favicon/banner/footer
+  // itself — seed the draft from what is ACTUALLY published right now, so Huisstijl uploads made
+  // outside the wizard still show as the current selection instead of "nothing picked".
+  wizardInitial.assets.logo = getSetting("brand_logo") || "";
+  wizardInitial.assets.favicon = getSetting("brand_favicon") || "";
+  wizardInitial.assets.hero = getSetting("brand_hero") || "";
+  wizardInitial.assets.footer = getSetting("brand_footer") || "";
+  // Wizard step-2 picker candidates: thumbs are REL paths in BrandCandidate — convert to full
+  // media URLs here (server-side, BASE_PATH-aware) so client tiles never render a bare relative
+  // path that resolves against /admin/... and 404s ("image not found", owner report 2026-12-29).
+  const withUrls = (kind: string) => listBrandMedia(kind).map((c) => ({ ...c, thumb: mediaUrl(c.thumb ?? c.rel) }));
+  const brandAssets = {
+    logo: withUrls("logo"), favicon: withUrls("favicon"), hero: withUrls("hero"), footer: withUrls("footer"),
+  };
 
   return (
     <div className="space-y-6">
@@ -110,6 +128,12 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
       <div className="flex flex-wrap items-center gap-3">
         <SettingsSearch />
         <SettingsFoldControls lang={lang === "en" ? "en" : "nl"} />
+      </div>
+
+      {/* ── Group 1: business data ── */}
+      <div className="pt-1">
+        <h2 id="group-bedrijfsgegevens" className="font-display text-lg font-bold text-white border-b border-edge pb-2 scroll-mt-24">Bedrijfsgegevens</h2>
+        <p className="text-xs text-body/60 mt-1">Wie u bent en hoe visitors u bereiken — verschijnt in de footer, metadata en nav.</p>
       </div>
 
       {/* ── contact & address ── */}
@@ -136,7 +160,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             <input name="address_zip" defaultValue={site.address.zip} placeholder="1234 AB" className={input} />
           </div>
           <div>
-            <label className={label}>Plaats</label>
+            <label className={label}>Plaats <HelpHint text={t(lang, "help.cityAddress")} /></label>
             <input name="address_city" defaultValue={site.address.city} placeholder="Enschede" className={input} />
           </div>
           <div>
@@ -144,7 +168,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             <input name="address_country" defaultValue={site.address.country} placeholder="Nederland" className={input} />
           </div>
           <div>
-            <label className={label}>KvK-nummer</label>
+            <label className={label}>KvK-nummer <HelpHint text={t(lang, "help.kvkNumber")} /></label>
             <input name="kvk_number" defaultValue={site.kvk.startsWith("KvK ") ? site.kvk.slice(4) : site.kvk} placeholder="82345678" className={input} />
           </div>
           <div>
@@ -165,7 +189,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             <input name="site_tagline" defaultValue={getSetting("site_tagline") ?? ""} placeholder="Motorshop & Workshop" className={input} />
           </div>
           <div>
-            <label className={label}>Plaats (tentoonstellocatie)</label>
+            <label className={label}>Plaats (tentoonstellocatie) <HelpHint text={t(lang, "help.cityShowroom")} /></label>
             <input name="site_city" defaultValue={getSetting("site_city") ?? ""} placeholder="Enschede" className={input} />
           </div>
           <div>
@@ -203,7 +227,14 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         </form>
       </Card>
 
-      {/* ── announcement strip (issue #38B) ── */}
+      {/* ── Group 2: public-site appearance ── */}
+      <div className="pt-2">
+        <h2 id="group-uiterlijk" className="font-display text-lg font-bold text-white border-b border-edge pb-2 scroll-mt-24">Uiterlijk</h2>
+        <p className="text-xs text-body/60 mt-1">Thema, homepage-presentatie, huisstijl en kleuren — alleen de openbare site verandert, nooit uw voorraad of admin.</p>
+      </div>
+
+      {/* ── announcement strip (issue #38B) — moved here from Bedrijfsgegevens: it is a
+          public-site element, not business data (owner audit 2026-12-30). ── */}
       <Card title="Aankondigingsbalk" hint="Verschijnt bovenaan de openbare site en duwt de pagina naar beneden — hij overlayt de navigatie nooit. Laat de bestemming leeg voor een bericht zonder link.">
         <form action={saveAnnouncementAction} className="space-y-3">
           <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
@@ -232,7 +263,11 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
           live concept viewer (Appearance customizer) previews the same identities via themeId. ── */}
       <Card title={lang === "en" ? "Website theme" : "Websitethema"} hint={lang === "en" ? "Change the public storefront look without changing your inventory or admin." : "Wijzig de uitstraling van de openbare site zonder je voorraad of beheer te wijzigen."}>
         {sp?.theme === "applied" && (
-          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{t(lang, "settings.quickApplied")}</p>
+          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+            {t(lang, "settings.quickApplied")}{" "}
+            {/* Themes ship without branding assets — point the owner straight at the upload slots. */}
+            <a href="#branding-section" className="underline underline-offset-2 hover:text-white">Naar Huisstijl →</a>
+          </p>
         )}
         <p className="text-sm text-body mb-3">{t(lang, "settings.quickNote")}</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -288,9 +323,9 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
               <input type="checkbox" name="header_sticky" value="on" defaultChecked={flags.sticky} className="h-4 w-4 accent-volt" />
               Header vastzetten tijdens scrollen
             </label>
-            <label className="flex items-center gap-2 cursor-pointer" title="Alleen relevant bij een doorzichtige of glazen header">
+            <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" name="header_scroll_solid" value="on" defaultChecked={flags.scrollSolid} className="h-4 w-4 accent-volt" />
-              Solider worden na scrollen (aanbevolen)
+              Solider worden na scrollen (aanbevolen) <HelpHint text={t(lang, "help.headerScrollSolid")} />
             </label>
           </div>
           <fieldset>
@@ -329,6 +364,29 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             </div>
           </div>
           <p className="text-xs text-body/60">Ongeldige of lege bestemmingen vallen terug op de standaard — javascript:/data:-links worden bij het opslaan geweigerd.</p>
+          {/* Showroom-only: trust bar under the hero. Marker input makes savePresentationAction
+              ignore these keys on classic themes (fieldset absent → nothing wiped). */}
+          {showroomLayout && (
+            <fieldset className="rounded-xl border border-edge p-3 space-y-3">
+              <legend className={`${label} px-1`}>Vertrouwensbalk onder de hero (showroom-thema)</legend>
+              <input type="hidden" name="trust_form" value="1" />
+              <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+                <input type="checkbox" name="trust_enabled" value="on" defaultChecked={String(getSetting("trust_enabled") ?? "on").trim() !== "off"} className="h-4 w-4 accent-volt" />
+                Balk tonen onder de banner
+              </label>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {(["trust_1", "trust_2", "trust_3"] as const).map((key, i) => (
+                  <div key={key}>
+                    <label className={label}>Tekst {i + 1}</label>
+                    <input name={key} defaultValue={getSetting(key) ?? ""} maxLength={80}
+                      placeholder={["Persoonlijk contact", "Duidelijke prijzen", "Op afspraak in {city}"][i]}
+                      className={input} />
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-body/60">Leeg=veld laat de standaardtekst zien (placeholder). &#123;city&#125; wordt vervangen door de plaats uit Contact &amp; adres.</p>
+            </fieldset>
+          )}
           <div>
             <Button>Opslaan</Button>
           </div>
@@ -388,7 +446,15 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-body/60">{t(lang, "brand.noFiles")}</p>
+              /* Empty-slot placeholder: dashed tile with the slot's name and its recommended
+                 dimensions inside, so an unconfigured slot reads as "fill me in", not "nothing here". */
+              <div className="rounded-xl border border-dashed border-edge bg-panel/30 px-4 py-5 flex items-center gap-3">
+                <svg viewBox="0 0 24 24" className="w-8 h-8 shrink-0 text-body/50" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></svg>
+                <div className="min-w-0">
+                  <p className="text-sm text-body truncate">{row.titleTxt}: {t(lang, "brand.noFiles")}</p>
+                  <p className="text-xs text-body/60 mt-0.5">{t(lang, `brand.dims.${row.kind}`)}</p>
+                </div>
+              </div>
             )}
             {/* Owner request 2026-12-28: recommended dimensions per slot — the upload pipeline
                 auto-resizes to <=1600x1600 px, so these are "best result" guidance, not limits. */}
@@ -430,8 +496,10 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         </form>
         {/* Issue #24 §6: curated accent presets — one-click overrides applied
             client-side (localStorage + pre-hydration script in app/layout.tsx) so a
-            stored choice never flashes the default palette on reload. */}
-        <ThemePresets />
+            stored choice never flashes the default palette on reload. Owner report
+            2026-12-28: explain what they do BEFORE the buttons, not after. */}
+        <p className="text-xs text-body/60 mt-3 mb-2">{t(lang, "colors.presetsNote")}</p>
+        <ThemePresets lang={lang} />
       </Card>
 
       {/* ── Storefront Appearance Customizer: guided 5-step flow (theme → assets → colors → motion → layout)
@@ -444,10 +512,20 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             basePath={BASE_PATH}
             onPublish={saveStorefrontWizardAction}
             onReset={resetStorefrontWizardAction}
+            brandAssets={brandAssets}
+            onUploadAsset={uploadWizardAssetAction}
           />
         </Card>
-      </div>      {/* ── module toggles (issue #23 §1) ── */}
-      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan.">
+      </div>
+
+      {/* ── Group 3: everything else ── */}
+      <div className="pt-2">
+        <h2 id="group-overig" className="font-display text-lg font-bold text-white border-b border-edge pb-2 scroll-mt-24">Overig</h2>
+        <p className="text-xs text-body/60 mt-1">Module-toggle, valuta, factuur-standaarden en de initiële setup.</p>
+      </div>
+
+      {/* ── module toggles (issue #23 §1) ── */}
+      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan. De 'Aankondigingsbalk'-toggle hier verbergt de balk volledig, ook wanneer hij onder Uiterlijk › Aankondigingsbalk is ingeschakeld; die kaart regelt alleen de inhoud en het aan/uit van het bericht zelf.">
         <form action={saveModulesAction} className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
@@ -495,7 +573,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             <input name="default_vat_rate" type="number" min="0" max="100" step="0.1" defaultValue={getSetting("default_vat_rate") ?? ""} placeholder="21" className={input} />
           </div>
           <div>
-            <label className={label}>Factuurnummer-prefix</label>
+            <label className={label}>Factuurnummer-prefix <HelpHint text={t(lang, "help.invoicePrefix")} /></label>
             <input name="invoice_number_prefix" maxLength={12} defaultValue={getSetting("invoice_number_prefix") ?? ""} placeholder="F-2026-" className={input} />
           </div>
           <div>
@@ -518,7 +596,14 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         {(() => {
           const done = (getSetting("setup_completed") ?? "").trim() !== "";
           return done ? (
-            <p className="text-xs text-body/60">Setup is al afgerond — u kunt hieronder blijven aanpassen.</p>
+            <div className="space-y-3">
+              {/* Clarified copy (was "u kunt hieronder blijven aanpassen" — read as 'wizard steps below',
+                  but nothing renders inside this card): point at WHERE the data lives instead. */}
+              <p className="text-xs text-body/60">Setup is al afgerond. Bedrijfsnaam, contactgegevens, adres en openingstijden wijzig je in de kaarten op deze pagina.</p>
+              <form action={reopenWizardAction}>
+                <Button variant="ghost" type="submit">Installatiewizard heropenen</Button>
+              </form>
+            </div>
           ) : (
             <Link href="/admin/setup" className={`${btnCls} inline-block`}>{t(lang, "settings.runWizard")}</Link>
           );

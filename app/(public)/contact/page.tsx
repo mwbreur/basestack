@@ -45,12 +45,12 @@ export default async function ContactPage() {
             <a key={c.label} href={c.href}
               className="block rounded-xl border border-edge bg-panel p-5 hover:border-volt/60 transition-colors">
               <div className="text-xs uppercase tracking-widest text-volt font-semibold">{c.label}</div>
-              <div className="mt-1 text-white font-medium">{c.value}</div>
+              <div className="mt-1 text-on-ink font-medium">{c.value}</div>
             </a>
           ))}
           {hours.map((h) => (
             <div key={h.label} className="rounded-xl border border-edge/60 px-5 py-3 text-sm text-body">
-              <span className="text-white font-medium capitalize">{h.label}: {h.time}</span>
+              <span className="text-on-ink font-medium capitalize">{h.label}: {h.time}</span>
             </div>
           ))}
         </div>

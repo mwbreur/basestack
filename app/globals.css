@@ -9,6 +9,8 @@
   --color-volt-action: #7c3aed;/* WCAG AA action-button bg (issue #70): white text = 5.7:1, vs 4.2 for volt */
   --color-volt-dim: #6d4bd0;
   --color-body: #a1a1aa;       /* cool light gray body text       */
+  --color-on-ink: #ffffff;     /* high-contrast text ON ink surfaces — the publish bridge flips this
+                                  to the palette's body role when a theme ships a LIGHT ink (gouda/minimal) */
   --color-card: #16161a;        /* anthracite card surface (issue #24 §1 KNOWN GAP fix) */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-chakra), "Arial Narrow", sans-serif;
@@ -18,7 +20,7 @@ html { color-scheme: dark; }
 
 body {
   background: var(--color-ink);
-  color: #fff;
+  color: var(--color-on-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }

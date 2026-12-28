@@ -60,7 +60,7 @@ assert.ok(relLuminance(minimal.palette.ink) > 0.5, "minimal stays a LIGHT base")
 // ── 2. fifth bar wiring: publishThemeVars carries theme_accent ────────────────────────────────
 for (const t of STOREFRONT_THEMES) {
   const vars = publishThemeVars(t.id);
-  assert.equal(vars.length, 5, `publishThemeVars(${t.id}) publishes five keys`);
+  assert.equal(vars.length, 6, `publishThemeVars(${t.id}) publishes six keys`);
   const accent = vars.find(([k]) => k === "theme_accent");
   assert.ok(accent, `publishThemeVars(${t.id}) includes theme_accent`);
   if (t.isDefault) assert.equal(accent[1], "", "classic clears theme_accent → stylesheet default");
@@ -110,6 +110,13 @@ assert.ok(layout.includes('"theme_accent"'), "layout override list includes them
 assert.ok(layout.includes('"--color-volt-action"'), "theme_accent renders as --color-volt-action");
 assert.ok(layout.includes('theme_accent: "--color-volt-action"'), "preview branch maps theme_accent → --color-volt-action");
 assert.ok(layout.includes('["theme_accent", preview.colors.custom.accent]'), "custom-mode preview carries the accent");
+// text-colour fix (owner report 2026-12-28): the sixth bridge key must stay wired end-to-end, or a
+// light theme silently regresses to white-on-white headlines.
+assert.ok(layout.includes('"theme_onink"'), "layout override list includes theme_onink");
+assert.ok(layout.includes('"--color-on-ink"'), "theme_onink renders as --color-on-ink");
+assert.ok(layout.includes('theme_onink: "--color-on-ink"'), "preview branch maps theme_onink → --color-on-ink");
+assert.ok(layout.includes('onInkSetting(preview.colors.custom.ink)'), "custom-mode preview DERIVES on-ink from the chosen ink");
+assert.ok(actions.includes('setSetting("theme_onink", onInkSetting(palette.ink))'), "custom mode persists derived theme_onink");
 
 // ── 5. i18n keys exist in BOTH dictionaries (parity suite covers key-set equality) ────────────
 const { nl, en } = loadAdminDicts(ROOT);

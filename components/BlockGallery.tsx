@@ -74,14 +74,14 @@ export function BlockGallery({ items, lang }: { items: { src: string; alt: strin
             type="button"
             onClick={close}
             aria-label={t(lang, "photo.close")}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full border border-edge bg-panel/80 text-on-ink hover:border-volt/60 transition-colors"
           >✕</button>
           {items.length > 1 && (
             <>
               <button type="button" onClick={() => step(-1)} aria-label={t(lang, "photo.prev")}
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors">‹</button>
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-on-ink hover:border-volt/60 transition-colors">‹</button>
               <button type="button" onClick={() => step(1)} aria-label={t(lang, "photo.next")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-white hover:border-volt/60 transition-colors">›</button>
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-edge bg-panel/80 text-on-ink hover:border-volt/60 transition-colors">›</button>
             </>
           )}
           <Image src={items[open]?.src} alt={items[open]?.alt ?? ""} sizes="(max-width: 768px) 100vw, 80vw" className="max-h-[85vh] max-w-full object-contain rounded-xl" />

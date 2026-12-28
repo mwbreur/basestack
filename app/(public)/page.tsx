@@ -8,6 +8,7 @@ import { getPublicLang, t } from "@/lib/public-i18n";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { absPath } from "@/lib/absPath";
 import { SaleMarquee } from "@/components/SaleMarquee";
+import { resolveBrandingNow } from "@/lib/preview-branding";
 import { NewsCard } from "@/components/NewsCard";
 import { BikeCard } from "@/components/BikeParts";
 import { ShowroomHero, ShowroomSellBanner } from "@/components/ShowroomHero";
@@ -43,11 +44,24 @@ export default async function Home() {
   // Banner priority: the picked banner (brand_hero, any category dir) wins, then legacy root
   // hero.webp, then the shipped public/banner.jpg. Before this the picker wrote brand_hero but
   // NOTHING read it publicly — a picked banner was a dead photo.
-  const heroPick = getSetting("brand_hero");
+  // Banner priority: wizard-preview pick (wizpreview cookie, disk-validated) first, then the picked
+  // banner (brand_hero, any category dir), then legacy root hero.webp, then the shipped public/banner.jpg.
+  const branding = await resolveBrandingNow();
+  const heroPick = branding.hero;
   const pickedHero = heroPick && /^[\w-]+\/(?:[\w.-]+\/)?[\w.-]+\.(webp|png|jpe?g)$/i.test(heroPick) && fs.existsSync(path.join(process.cwd(), "uploads", heroPick)) ? mediaUrl(heroPick) : null;
   const customHero = pickedHero || (fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : null);
   const heroUrl = customHero || (fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null);
   const canSell = !isModuleDisabled("inkoop");
+  // Showroom trust bar: owner-editable (trust_enabled/trust_1..3); empty fields keep the i18n
+  // defaults, and {city} in any custom text resolves to the configured city.
+  const trustEnabled = String(getSetting("trust_enabled") ?? "on").trim() !== "off";
+  const fillTrust = (stored: unknown, fallback: string) =>
+    (String(stored ?? "").trim() || fallback).replaceAll("{city}", site.city);
+  const trustItems = [
+    fillTrust(getSetting("trust_1"), t(lang, "showroom.trust.personal")),
+    fillTrust(getSetting("trust_2"), t(lang, "showroom.trust.price")),
+    fillTrust(getSetting("trust_3"), t(lang, "showroom.trust.appointment", { city: site.city })),
+  ];
   const featured = bikes.filter((bike) => bike.status !== "sold").slice(0, 3);
   const displayBikes = showroom ? featured : bikes;
   // Wizard step 4 (fx_display): classic home ships the scrolling band; standard/customFx render a product grid.
@@ -57,7 +71,7 @@ export default async function Home() {
     <>
       {/* Hero - full-bleed banner scales proportionally with the viewport; CTAs scale with it */}
       {/* "sf-hero"/"sf-hero-media" are the storefront-fx hooks (parallax + showcase hero); showroom swaps in ShowroomHero. */}
-      {showroom ? <ShowroomHero image={customHero || absPath("/themes/showroom/hero.webp")} present={present} city={site.city} lang={lang} canSell={canSell} /> : <section className="sf-hero relative w-full overflow-hidden bg-ink">
+      {showroom ? <ShowroomHero image={customHero || absPath("/themes/showroom/hero.webp")} present={present} city={site.city} lang={lang} canSell={canSell} trust={{ enabled: trustEnabled, items: trustItems }} /> : <section className="sf-hero relative w-full overflow-hidden bg-ink">
         {heroUrl ? (
           /* Issue #24 §5: full-bleed hero — 100vw by definition; priority keeps the pre-conversion
              eager load (LCP image) while next/image owns the loading/decoding attributes. */
@@ -65,14 +79,22 @@ export default async function Home() {
         ) : (
           <div className="w-full aspect-[1707/282] bg-[radial-gradient(120%_120%_at_80%_10%,#3b2a63_0%,#16161a_45%,#0b0b0d_100%)]" />
         )}
-        {/* Issue #36: the scrim is owner-configurable (none/subtle/strong). Padding stays on the
-            wrapper in every preset so swapping styles never shifts the layout. */}
-        <div className={`${present.heroOverlayClass ? "bg-gradient-to-b from-transparent" : ""} ${present.heroOverlayClass} pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]`}>
+        {/* Issue #36 fix: the scrim must paint OVER the photo, not under it. Previously the gradient
+            div sat in normal flow below the <Image>, so on the classic theme none/subtle/strong all
+            rendered identically (a transparent→ink gradient over the section's own bg-ink is invisible).
+            Now it is an absolute overlay across the whole hero; pointer-events-none keeps CTAs clickable
+            and `relative` on the content wrapper lifts text/buttons above the scrim (positioned siblings
+            otherwise paint above non-positioned ones). */}
+        {present.heroOverlayClass ? (
+          <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${present.heroOverlayClass}`} />
+        ) : null}
+        {/* Padding stays on the wrapper in every preset so swapping overlays never shifts the layout. */}
+        <div className="relative pt-[clamp(0.5rem,1.5vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)]">
           <div className="mx-auto max-w-6xl px-[clamp(0.75rem,3vw,2rem)]">
             {/* Optional owner-written headline — renders only when set; empty = pre-#36 hero */}
             {present.heroTitle ? (
               <div className="mb-[clamp(0.5rem,1.4vw,1rem)] text-center">
-                <h2 className="font-display font-bold text-white [text-wrap:balance] text-[clamp(1.4rem,3.2vw,2.6rem)] drop-shadow-[0_2px_10px_rgba(11,11,13,0.7)]">{present.heroTitle}</h2>
+                <h2 className="font-display font-bold text-on-ink [text-wrap:balance] text-[clamp(1.4rem,3.2vw,2.6rem)] drop-shadow-[0_2px_10px_rgba(11,11,13,0.7)]">{present.heroTitle}</h2>
                 {present.heroSubtitle ? (
                   <p className="mt-1 text-frost/90 text-[clamp(0.85rem,1.6vw,1.1rem)] [text-wrap:pretty] drop-shadow-[0_1px_6px_rgba(11,11,13,0.8)]">{present.heroSubtitle}</p>
                 ) : null}
@@ -83,7 +105,7 @@ export default async function Home() {
               <Link href={present.cta1.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold bg-volt-action hover:bg-volt-dim text-white glow-volt transition-colors">
                 {present.cta1.label || t(lang, "home.ctaHero")}
               </Link>
-              <Link href={present.cta2.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-white transition-colors">
+              <Link href={present.cta2.href} className="whitespace-nowrap rounded-[clamp(0.5rem,0.8vw,0.75rem)] px-[clamp(0.85rem,2vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.8125rem)] text-[clamp(0.75rem,1.6vw,1.0625rem)] leading-tight font-semibold border border-edge bg-panel/60 backdrop-blur hover:border-volt/60 text-on-ink transition-colors">
                 {present.cta2.label || t(lang, "home.ctaSell")} →
               </Link>
             </div>
@@ -167,7 +189,7 @@ export default async function Home() {
             {blocks.faq.map((q) => (
               <details key={q.id} className="group border-b border-edge/60 py-4 transition-colors open:border-b-0">
                 <summary className="flex items-center justify-between gap-4 cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden">
-                  <span className="font-display font-semibold text-base text-white">{q.title}</span>
+                  <span className="font-display font-semibold text-base text-on-ink">{q.title}</span>
                   <span className="text-volt shrink-0 text-sm transition-transform group-open:rotate-90" aria-hidden="true">▸</span>
                 </summary>
                 {q.body && <p className="pt-2 pb-1 text-sm text-body whitespace-pre-line">{q.body}</p>}

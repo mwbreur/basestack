@@ -3,8 +3,10 @@ import Image from "next/image";
 import type { Presentation } from "@/lib/presentation";
 import { t, type PublicLang } from "@/lib/public-i18n";
 
-export function ShowroomHero({ image, present, city, lang, canSell }: {
+export function ShowroomHero({ image, present, city, lang, canSell, trust }: {
   image: string; present: Presentation; city: string; lang: PublicLang; canSell: boolean;
+  /** Owner-managed trust bar under the hero; omitted → defaults (enabled, i18n texts). */
+  trust?: { enabled: boolean; items: string[] };
 }) {
   return (
     <>
@@ -20,11 +22,15 @@ export function ShowroomHero({ image, present, city, lang, canSell }: {
           </div>
         </div>
       </section>
-      <ul className="showroom-trust">
-        <li>{t(lang, "showroom.trust.personal")}</li>
-        <li>{t(lang, "showroom.trust.price")}</li>
-        <li>{t(lang, "showroom.trust.appointment", { city })}</li>
-      </ul>
+      {(trust?.enabled ?? true) && (
+        <ul className="showroom-trust">
+          {(trust?.items ?? [
+            t(lang, "showroom.trust.personal"),
+            t(lang, "showroom.trust.price"),
+            t(lang, "showroom.trust.appointment", { city }),
+          ]).map((item, i) => <li key={i}>{item}</li>)}
+        </ul>
+      )}
     </>
   );
 }

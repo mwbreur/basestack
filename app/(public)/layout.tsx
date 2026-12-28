@@ -12,6 +12,7 @@ import { getPublicLang } from "@/lib/public-i18n";
 import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { presentation } from "@/lib/presentation";
 import { MODULES, isModuleDisabled } from "@/lib/modules";
+import { resolveBrandingNow } from "@/lib/preview-branding";
 
 // hours + news are edited in admin and must show up immediately — never cache this chrome
 export const dynamic = "force-dynamic";
@@ -24,7 +25,10 @@ export default async function PublicLayout({ children }: { children: React.React
   // Issue #36: owner-curated header/hero presentation — resolved per request like announcements.
   const present = presentation();
   const showroom = resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY)) === "showroom";
-  const customLogo = getSetting("brand_logo");
+  // Wizard live-preview (owner request 2026-12-29): logo pick + width ride the wizpreview cookie so
+  // step 2 changes show in the concept iframe before publishing. Cookie rels are disk-validated upstream.
+  const branding = await resolveBrandingNow();
+  const customLogo = branding.logo;
   // Issue #24 §5: chrome entries for admin-disabled modules are hidden (routes keep resolving —
   // only the nav/footer links disappear). Resolved per request so toggles apply immediately.
   const disabledModules = MODULES.filter((m) => isModuleDisabled(m));
@@ -35,7 +39,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <AnnouncementStrip lang={lang} />
       {/* Always pass a fully-prefixed URL: Next does not prefix raw <img src> attributes. */}
       {/* Wizard step 2: owner logo width (0/empty = round avatar default). */}
-      <TopNav phone={site.phone} siteName={site.name} logoSrc={customLogo ? mediaUrl(customLogo) : showroom ? null : absPath("/logo.jpeg")} showroom={showroom} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} logoWidth={Number(getSetting("brand_logo_width")) || 0} />
+      <TopNav phone={site.phone} siteName={site.name} logoSrc={customLogo ? mediaUrl(customLogo) : showroom ? null : absPath("/logo.jpeg")} showroom={showroom} lang={lang} localeApi={absPath("/api/locale")} headerClass={present.headerClass} scrollSolidClass={present.scrollSolidClass} disabledModules={disabledModules} logoWidth={branding.logoWidth ?? 0} />
       <main className="min-h-screen pb-safe">{children}</main>
       <Footer lang={lang} disabledModules={disabledModules} />
       <div className={showroom ? "h-16 lg:hidden" : "h-16 md:hidden"} /> {/* spacer so the fixed tab bar never covers footer content */}

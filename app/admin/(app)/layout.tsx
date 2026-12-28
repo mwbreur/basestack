@@ -10,8 +10,14 @@ import AdminNavLink from "@/components/AdminNavLink"; // Issue #24 §2: active-s
 
 import { SaveToast } from "@/components/SaveToast"; // owner request 2026-12-26: "saved" popup after every admin write
 import { PersistDisclosure } from "@/components/PersistDisclosure"; // owner request 2026-12-26: panels stay open after saves
+import KeepScrollOnSave from "@/components/KeepScrollOnSave"; // owner report 2026-12-28: saves must not jump the page back to the top
 import { absPath } from "@/lib/absPath";
 import { logoutAction } from "@/app/admin/(auth)/login/actions";
+// Owner report 2026-12-28: publishing a LIGHT storefront theme (gouda/minimal) repainted the whole
+// admin white-on-white because the root layout puts the palette vars on <body>. The admin is product
+// UI, not storefront — pin the shipped dark palette here so it never follows the public theme.
+import { adminPaletteReset } from "@/lib/storefront-themes";
+import type { CSSProperties } from "react";
 
 /** Protected admin shell: every page under this layout requires a valid session.
  *  Sidebar entries are grouped by function; `labelKey: null` renders no header
@@ -46,9 +52,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const liveLang = getAdminLang(user.username);
 
   return (
-    <div className="h-screen flex overflow-hidden">
+    <div className="h-screen flex overflow-hidden" style={adminPaletteReset() as CSSProperties}>
       <SaveToast label={t(liveLang, "shell.saved")} />
       <PersistDisclosure />
+      <KeepScrollOnSave />
       {/* Sidebar */}
       <aside className="hidden md:flex w-56 shrink-0 flex-col border-r border-edge bg-ink/95 p-4 gap-1">
         <BrandLogo className="font-display font-black text-lg mb-4 px-2" />

@@ -32,9 +32,11 @@ if (!process.env.BS_TS_REGISTERED && !(process.features?.typescript)) {
 const {
   CONTRAST_CONTRACT,
   DEFAULT_THEME_ID,
+  LIGHT_BASE_TEXT,
   STOREFRONT_THEMES,
   THEME_IDS,
   contrastRatio,
+  onInkSetting,
   publishThemeVars,
   relLuminance,
   sanitizeStorefrontThemeId,
@@ -47,10 +49,10 @@ assert.ok(Math.abs(contrastRatio("#000000", "#ffffff") - 21) < 0.01, "black/whit
 assert.equal(contrastRatio("#ffffff", "#ffffff"), 1, "same colour = 1:1");
 assert.ok(Number.isNaN(relLuminance("not-a-colour")), "garbage hex → NaN, never a fake ratio");
 
-// ── 1. gallery shape: five identities (four #98 +britannia owner request), unique ids,
+// ── 1. gallery shape: six identities (#98 four +britannia +gouda owner requests), unique ids,
 //    exactly one default, every identity carries a valid one-click quick bundle ─────────
-const expectedIds = ["showroom", "classic", "motorsport", "minimal", "britannia"];
-assert.deepEqual([...THEME_IDS].sort(), [...expectedIds].sort(), "the five theme ids exist");
+const expectedIds = ["showroom", "classic", "motorsport", "minimal", "britannia", "gouda"];
+assert.deepEqual([...THEME_IDS].sort(), [...expectedIds].sort(), "the six theme ids exist");
 // quick-bundle contract (owner request 2026-12-28): layout/header/overlay values must come from
 // the same allowed sets the settings actions enforce, so one-click can never write a value the
 // public renderer would reject.
@@ -127,12 +129,14 @@ assert.equal(sanitizeStorefrontThemeId(undefined), null, "missing field → reje
 assert.equal(sanitizeStorefrontThemeId(null), null, "null field → rejected");
 assert.equal(themeById("nope"), undefined, "unknown id resolves to nothing (callers fall back)");
 
-// ── 6. publish bridge: layout.tsx renders exactly theme_volt/ink/panel/edge ──────────
-// Five bridge keys since the customizer's fifth bar (accent → --color-volt-action); classic clears all.
-const LAYOUT_KEYS = ["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent"];
+// ── 6. publish bridge: layout.tsx renders exactly theme_volt/ink/panel/edge/accent/onink ───────
+// Six bridge keys since the text-colour fix (owner report 2026-12-28: light themes went white-on-white);
+// classic clears all six. theme_onink is DERIVED: "" on dark inks (shipped #fff returns), the palette's
+// body role on light inks — so every identity ships readable headline text on its own base.
+const LAYOUT_KEYS = ["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent", "theme_onink"];
 for (const id of expectedIds) {
   const vars = Object.fromEntries(publishThemeVars(id));
-  assert.deepEqual(Object.keys(vars).sort(), [...LAYOUT_KEYS].sort(), `${id}: publishes exactly the five layout-rendered keys`);
+  assert.deepEqual(Object.keys(vars).sort(), [...LAYOUT_KEYS].sort(), `${id}: publishes exactly the six layout-rendered keys`);
   if (id === "classic") {
     for (const k of LAYOUT_KEYS) assert.equal(vars[k], "", `classic publish clears ${k} → shipped defaults return`);
   } else {
@@ -141,6 +145,9 @@ for (const id of expectedIds) {
     assert.equal(vars.theme_ink, t.palette.ink);
     assert.equal(vars.theme_panel, t.palette.panel);
     assert.equal(vars.theme_edge, t.palette.edge);
+    const expectOnInk = relLuminance(t.palette.ink) > 0.5 ? t.palette.body : ""; // "" → shipped white returns
+    assert.equal((vars.theme_onink || "").toLowerCase(), expectOnInk.toLowerCase(),
+      `${id}: theme_onink carries readable text for its own ink (${expectOnInk || "shipped white"})`);
   }
 }
 assert.deepEqual(publishThemeVars("garbage"), [], "unknown id publishes nothing");
@@ -158,6 +165,16 @@ assert.match(comp, /FX_FIELDS\.map\(\(f\)/, "wizard fx inputs iterate FX_FIELDS 
 // the action validates + stores the id and writes the bridge keys
 assert.match(actions, /sanitizeStorefrontThemeId/, "saveStorefrontFxAction sanitises storefront_theme");
 assert.match(actions, /const themeId = sanitizeStorefrontThemeId\(themeRaw\);[\s\S]{0,120}setSetting\("storefront_theme", themeId\)/, "wizard action validates the id, then persists it");
+// admin isolation (owner report 2026-12-28): both admin shells pin the shipped dark palette, so a
+// light storefront theme can never repaint admin fields/headings white-on-white.
+for (const shell of ["app/admin/(app)/layout.tsx", "app/admin/(auth)/layout.tsx"]) {
+  assert.match(readFileSync(shell, "utf8"), /adminPaletteReset\(\)/, `${shell} pins the shipped dark palette`);
+}
+// derived text colour: dark/garbage inks need no override, light inks flip to the fallback role.
+assert.equal(onInkSetting("#0b0b0d"), "", "dark ink → no override (shipped white returns)");
+assert.equal(onInkSetting("not-a-colour"), "", "garbage hex → no override, never injected");
+assert.equal(onInkSetting("#ffffff"), LIGHT_BASE_TEXT, "pure-white ink → dark fallback text");
+assert.equal(onInkSetting("#f2efe9", "#1c1917"), "#1c1917", "light ink uses the designer-chosen body role when given");
 assert.match(actions, /publishThemeVars/, "publish writes the four theme_* bridge keys");
 assert.match(actions, /for \(const \[key\] of publishThemeVars\("classic"\)\) setSetting\(key, ""\)/, "reset clears storefront_theme AND the bridge keys");
 

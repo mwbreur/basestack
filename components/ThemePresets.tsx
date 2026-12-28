@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { THEME_PRESETS, THEME_PRESET_KEY, applyPreset } from "@/lib/theme-presets";
+import { t } from "@/lib/admin-i18n";
 
-export function ThemePresets() {
+/** Owner request 2026-12-28: the preset row was cryptic — every button now carries a tooltip
+ *  explaining exactly what it changes (accent colour only) and that it is a local preview, plus
+ *  an explanatory note above the row in the Websitekleuren card. */
+export function ThemePresets({ lang = "nl" }: { lang?: string }) {
   const [active, setActive] = useState("default");
 
   useEffect(() => {
@@ -21,6 +25,7 @@ export function ThemePresets() {
 
   const btn = (id: string, label: string, swatch?: { volt: string; voltDim: string }) => (
     <button key={id} type="button" aria-pressed={active === id} onClick={() => choose(id)}
+      title={id === "default" ? t(lang, "colors.resetDesc") : `${label}: ${t(lang, "colors.presetDesc")}`}
       className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${active === id ? "border-volt text-volt" : "border-edge text-body hover:border-volt/60"}`}>
       {swatch && (
         <span aria-hidden className="h-4 w-4 flex-shrink-0 rounded-full border border-edge"

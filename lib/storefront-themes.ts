@@ -1,6 +1,6 @@
 /** Issue #98 — multi-theme Storefront gallery: the dealership identities as full token palettes.
- *  Five since 2026-12-28 (owner request): classic, showroom, motorsport, minimal + britannia, each
- *  also carrying a one-click layout bundle (see QuickThemeBundle).
+ *  Six since 2026-12-28 (owner requests): classic, showroom, motorsport, minimal, britannia +
+ *  gouda, each also carrying a one-click layout bundle (see QuickThemeBundle).
  *
  * Plain module (no "use client", no lib/db import) so scripts/test-storefront-themes.mjs can unit-test
  * every palette, the contrast contract and the id sanitiser without a server — same pattern as
@@ -16,13 +16,16 @@
  * clears 4.5 as well, so both readings hold).
  *
  * PUBLISH BRIDGE (deliberate, until PR #93's full storefront-theme system merges):
- * app/layout.tsx renders five settings as inline <body> vars — theme_volt/theme_ink/
- * theme_panel/theme_edge/theme_accent → --color-volt/--color-ink/--color-panel/--color-edge/
- * --color-volt-action. The publish path therefore writes those five keys from the selected palette
- * (classic publishes "" for all five so the globals.css defaults return); the wizard's custom-colour
- * mode writes theme_accent from the owner's fifth bar. The remaining roles (volt-dim, body, card)
- * keep their stylesheet defaults on the public site in this slice — PR #93 will persist/override the
- * full token set; do NOT edit layout.tsx to work around that here. */
+ * app/layout.tsx renders SIX settings as inline <body> vars — theme_volt/theme_ink/
+ * theme_panel/theme_edge/theme_accent/theme_onink → --color-volt/--color-ink/--color-panel/
+ * --color-edge/--color-volt-action/--color-on-ink. The publish path therefore writes those six
+ * keys from the selected palette (classic publishes "" for all six so the globals.css defaults
+ * return); the wizard's custom-colour mode writes theme_accent from the owner's fifth bar and
+ * DERIVES theme_onink from the chosen ink (light ink → dark headline text). The remaining roles
+ * (volt-dim, body, card) keep their stylesheet defaults on the public site in this slice —
+ * PR #93 will persist/override the full token set; do NOT edit layout.tsx to work around that here.
+ * ADMIN ISOLATION: the admin shells pin the shipped dark palette via adminPaletteReset() — a light
+ * storefront theme must never repaint the admin UI white-on-white (owner report 2026-12-28). */
 
 export interface StorefrontThemePalette {
   ink: string;
@@ -216,6 +219,28 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     // green base; the owner can still fine-tune header/hero under Homepage presentatie afterwards.
     quick: { layout: "classic", headerStyle: "glass", heroOverlay: "subtle", sticky: true },
   },
+  {
+    id: "gouda",
+    labelKey: "fx.theme.gouda.label",
+    descKey: "fx.theme.gouda.desc",
+    isDefault: false,
+    // Gouda (owner request 2026-12-28, sixth default identity) — cheese-inspired light theme:
+    // white page, warm light-grey raised surfaces, near-black text, gouda-gold accent and a deep
+    // rind-brown button fill. The ONLY light identity besides minimal and deliberately distinct:
+    // minimal is cool-grey/navy, gouda is warm-grey/gold. Contrast verified at module load:
+    // white-on-volt-action ≈ 9.1:1, body-on-ink ≈ 17.5:1, volt-on-ink ≈ 5.0:1, body-on-panel ≈ 14.6:1.
+    quick: { layout: "classic", headerStyle: "solid", heroOverlay: "subtle", sticky: true },
+    palette: {
+      ink: "#ffffff",
+      panel: "#f2efe9",
+      card: "#f2efe9",
+      edge: "#d9d4c7",
+      volt: "#b45309",
+      voltDim: "#92400e",
+      voltAction: "#78350f", // white text ≈ 9.1:1 (clears the stricter 4.5 rule comfortably)
+      body: "#1c1917",
+    },
+  },
 ];
 
 export const THEME_IDS: readonly string[] = STOREFRONT_THEMES.map((t) => t.id);
@@ -232,9 +257,43 @@ export function sanitizeStorefrontThemeId(raw: unknown): string | null {
   return THEME_IDS.includes(v) ? v : null;
 }
 
-/** The five settings keys layout.tsx renders as inline <body> vars, paired with the values a
- * publish must write. Classic writes "" for all five → stylesheet defaults return. This is the
- * deliberate bridge to PR #93 (see header comment); keep in sync with layout.tsx's override list. */
+/** Fallback text colour for LIGHT bases that carry no designer-chosen body role (wizard custom mode
+ *  / hand-picked Websitekleuren ink): zinc-900 reads as "black" without pure-#000 harshness. */
+export const LIGHT_BASE_TEXT = "#18181b";
+
+/** Sixth bridge key: the text colour that must stay readable ON TOP of the ink. Dark inks need no
+ *  override ("" → the shipped #ffffff default returns); LIGHT inks (relative luminance > 0.5) flip
+ *  to the palette's own body role — or LIGHT_BASE_TEXT when no role exists. Garbage hex → NaN →
+ *  treated as dark ("") — an invalid value never reaches settings (golden rule 3). */
+export function onInkSetting(ink: string, lightText?: string): string {
+  const l = relLuminance(ink);
+  if (!Number.isFinite(l) || l <= 0.5) return "";
+  return lightText ?? LIGHT_BASE_TEXT;
+}
+
+/** Admin shells ((app) + (auth)) pin the SHIPPED DARK palette so publishing a light storefront
+ *  theme can never repaint the admin UI white-on-white. Values come from the classic identity —
+ *  byte-identical to the globals.css @theme defaults by contract — plus the neutral white on-ink
+ *  token, so the reset is exactly "defaults return". Applied as inline vars on the shell wrappers;
+ *  CSS custom properties inherit down the DOM, overriding whatever the root layout put on <body>. */
+export function adminPaletteReset(): Record<string, string> {
+  const d = themeById(DEFAULT_THEME_ID)?.palette ?? STOREFRONT_THEMES[0].palette;
+  return {
+    "--color-ink": d.ink,
+    "--color-panel": d.panel,
+    "--color-card": d.card,
+    "--color-edge": d.edge,
+    "--color-volt": d.volt,
+    "--color-volt-dim": d.voltDim,
+    "--color-volt-action": d.voltAction,
+    "--color-body": d.body,
+    "--color-on-ink": "#ffffff",
+  };
+}
+
+/** The six settings keys layout.tsx renders as inline <body> vars, paired with the values a
+ *  publish must write. Classic writes "" for all six → stylesheet defaults return. This is the
+ *  deliberate bridge to PR #93 (see header comment); keep in sync with layout.tsx's override list. */
 export function publishThemeVars(id: string): readonly [string, string][] {
   const t = themeById(id);
   if (!t) return [];
@@ -245,6 +304,7 @@ export function publishThemeVars(id: string): readonly [string, string][] {
     ["theme_panel", clear ? "" : t.palette.panel],
     ["theme_edge", clear ? "" : t.palette.edge],
     ["theme_accent", clear ? "" : t.palette.voltAction],
+    ["theme_onink", clear ? "" : onInkSetting(t.palette.ink, t.palette.body)],
   ];
 }
 

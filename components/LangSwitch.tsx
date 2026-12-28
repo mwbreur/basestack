@@ -41,7 +41,7 @@ export function LangSwitch({ lang, localeApi }: { lang: PublicLang; /** basePath
           disabled={pending || l === lang}
           aria-pressed={l === lang}
           className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors ${
-            l === lang ? "bg-volt/20 text-volt" : "text-body hover:text-white"
+            l === lang ? "bg-volt/20 text-volt" : "text-body hover:text-on-ink"
           }`}
         >
           {t(lang, `lang.${l}`)}

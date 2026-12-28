@@ -35,6 +35,7 @@ import { STOREFRONT_THEMES, contrastRatio, themeById } from "@/lib/storefront-th
 import type { StorefrontThemePalette } from "@/lib/storefront-themes";
 import { wizardDefaults, LAYOUT_HEADER_VALUES, LAYOUT_CONTAINER_VALUES, LAYOUT_RADIUS_VALUES } from "@/lib/storefront-wizard";
 import type { CustomPalette, WizardConfig } from "@/lib/storefront-wizard";
+import type { BrandCandidate } from "@/lib/uploads";
 import { StorefrontPreview } from "@/components/StorefrontPreview";
 
 /* Hidden fx input names come straight from FX_FIELDS (f.key) — the same single source of truth
@@ -48,6 +49,18 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 /* Step count + labels — the stepper renders from this list. */
 const STEP_KEYS = ["wiz.step.theme", "wiz.step.assets", "wiz.step.colors", "wiz.step.motion", "wiz.step.layout"] as const;
+
+/* Step-2 brand slots (owner request 2026-12-29): logo/favicon/banner/footer are picked INSIDE the
+   wizard now — existing uploads are clickable tiles, new files upload via server action, and every
+   choice rides the draft → preview cookie so the concept below updates in realtime. `dir` is the
+   lib/uploads category key; `assetsKey` the WizardConfig.assets field it selects into. */
+const ASSET_SLOTS = [
+  { dir: "logo", assetsKey: "logo", labelKey: "brand.logoLabel" },
+  { dir: "favicon", assetsKey: "favicon", labelKey: "brand.faviconLabel" },
+  { dir: "hero", assetsKey: "hero", labelKey: "brand.bannerLabel" },
+  { dir: "footer", assetsKey: "footer", labelKey: "brand.footerLabel" },
+] as const;
+type AssetKey = (typeof ASSET_SLOTS)[number]["assetsKey"];
 
 interface DraftBlob {
   config: WizardConfig;
@@ -136,9 +149,15 @@ export interface StorefrontWizardProps {
   onPublish: (formData: FormData) => Promise<void>;
   /** Server action that restores defaults — posts as a sibling form (forms cannot nest). */
   onReset: (formData: FormData) => Promise<void>;
+  /** Step-2 picker rows: uploaded candidates per slot, computed server-side (page.tsx). Optional so
+   *  tests/scripts can mount the wizard without branding data. */
+  brandAssets?: Partial<Record<AssetKey, BrandCandidate[]>>;
+  /** Step-2 upload (server action, direct-invoked): stores the file WITHOUT publishing the pick —
+   *  selection stays draft until "Publiceren". Returns rel + thumb URL for instant tile append. */
+  onUploadAsset?: (formData: FormData) => Promise<{ ok: boolean; rel?: string; thumb?: string; error?: string }>;
 }
 
-export function StorefrontWizard({ initial, lang, onPublish, onReset }: StorefrontWizardProps) {
+export function StorefrontWizard({ initial, lang, onPublish, onReset, brandAssets, onUploadAsset }: StorefrontWizardProps) {
   /* ── draft state + history (undo/redo over an in-memory stack, cap 25) ─────────────────── */
   const [config, setConfig] = useState<WizardConfig>(initial);
   const [past, setPast] = useState<WizardConfig[]>([]);
@@ -244,14 +263,40 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
     setPendingTheme(null);
   }
 
-  /* ── step 2: scroll to the branding section on the same page ───────────────────────────── */
-  function scrollToBranding() {
-    const el = document.getElementById("branding-section");
-    if (!el) return; // anchor lives on the Huisstijl card in app/admin/(app)/settings/page.tsx
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-    // Brief ring flash so the click always has visible feedback (the section can be far down).
-    el.classList.add("ring-2", "ring-volt");
-    window.setTimeout(() => el.classList.remove("ring-2", "ring-volt"), 1600);
+  /* ── step 2: brand-asset picker state (owner request 2026-12-29) ────────────────────────────
+     Candidates start from what the server listed at page load; a successful wizard-upload APPENDS
+     the new file locally and selects it into the draft — no reload, and the preview iframe below
+     picks it up through the wizpreview cookie effect (encodeWizardPreview now carries the picks). */
+  const [candidates, setCandidates] = useState<Partial<Record<AssetKey, BrandCandidate[]>>>(() => ({
+    logo: brandAssets?.logo ?? [], favicon: brandAssets?.favicon ?? [], hero: brandAssets?.hero ?? [], footer: brandAssets?.footer ?? [],
+  }));
+  const [uploadBusy, setUploadBusy] = useState<AssetKey | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  function selectAsset(key: AssetKey, rel: string) {
+    update((c) => ({ ...c, assets: { ...c.assets, [key]: rel } as WizardConfig["assets"] }));
+  }
+
+  async function handleAssetUpload(key: AssetKey, dir: string, file: File | undefined) {
+    if (!file || !onUploadAsset) return;
+    setUploadBusy(key);
+    setUploadError(null);
+    try {
+      const fd = new FormData();
+      fd.set("kind", dir);
+      fd.set("file", file);
+      const res = await onUploadAsset(fd);
+      if (res.ok && res.rel) {
+        setCandidates((c) => ({ ...c, [key]: [{ rel: res.rel, label: file.name, thumb: res.thumb ?? null }, ...(c[key] ?? [])] }));
+        selectAsset(key, res.rel); // newest upload wins the slot immediately (draft only)
+      } else {
+        setUploadError(t(lang, "wiz.assetError"));
+      }
+    } catch {
+      setUploadError(t(lang, "wiz.assetError"));
+    } finally {
+      setUploadBusy(null);
+    }
   }
 
   /* ── step 3: custom colour hex text drafts (commit only on valid #rrggbb) ──────────────── */
@@ -343,6 +388,12 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
         <input type="hidden" name="custom_volt" value={config.colors.custom.volt} />
         <input type="hidden" name="custom_accent" value={config.colors.custom.accent} />
         <input type="hidden" name="brand_logo_width" value={String(config.assets.logoWidth)} />
+        {/* Step-2 image picks ride the publish form like every other draft value — the action
+            category-isolates + disk-validates each rel before writing the brand_* keys. */}
+        <input type="hidden" name="asset_logo" value={config.assets.logo} />
+        <input type="hidden" name="asset_favicon" value={config.assets.favicon} />
+        <input type="hidden" name="asset_hero" value={config.assets.hero} />
+        <input type="hidden" name="asset_footer" value={config.assets.footer} />
         <input type="hidden" name="layout_header" value={config.layout.header} />
         <input type="hidden" name="layout_grid" value={String(config.layout.grid)} />
         <input type="hidden" name="layout_mobile_cols" value={String(config.layout.mobileCols)} />
@@ -368,6 +419,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
             {step === 0 && (
               <section className="space-y-3">
                 <h3 className={`${labelCls} font-semibold`}>{t(lang, "wiz.step.theme")}<HelpHint text={t(lang, "wiz.help.theme")} /></h3>
+                <p className="text-xs leading-snug text-body/70">{t(lang, "wiz.stepDesc.theme")}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {STOREFRONT_THEMES.map((th) => (
                     <button key={th.id} type="button" aria-pressed={config.themeId === th.id || (config.themeId === "" && th.isDefault)}
@@ -391,28 +443,72 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
               </section>
             )}
 
-            {/* STEP 2 — brand assets: logo width only (uploads live in the branding section) */}
+            {/* STEP 2 — brand assets: pick existing uploads OR upload new files right here (owner
+                request 2026-12-29). The old copy pointed at a branding section that sits ABOVE this
+                wizard ("hieronder" was simply wrong); management now lives IN the step, every choice
+                rides the draft and shows in the live preview below before anything is published. */}
             {step === 1 && (
               <section className="space-y-3">
                 <h3 className={`${labelCls} font-semibold`}>{t(lang, "wiz.step.assets")}<HelpHint text={t(lang, "wiz.help.assets")} /></h3>
+                <p className="text-xs leading-snug text-body/70">{t(lang, "wiz.stepDesc.assets")}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {ASSET_SLOTS.map((slot) => {
+                    const picked = config.assets[slot.assetsKey];
+                    const files = candidates[slot.assetsKey] ?? [];
+                    return (
+                      <div key={slot.dir} className="space-y-2 rounded-xl border border-edge bg-panel/40 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`${labelCls}`}>{t(lang, slot.labelKey)}</span>
+                          {picked && (
+                            <button type="button" onClick={() => selectAsset(slot.assetsKey, "")}
+                              className="text-[10px] text-body/60 underline decoration-dotted hover:text-white">
+                              {t(lang, "wiz.clearPick")}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {/* "no pick" tile — ∅ = fall back to the shipped default for this slot */}
+                          <button type="button" aria-pressed={!picked} title={t(lang, "wiz.noPickTitle")}
+                            onClick={() => selectAsset(slot.assetsKey, "")} className="shrink-0">
+                            <span aria-hidden className={`flex h-14 w-14 items-center justify-center rounded-lg border text-base ${!picked ? "border-volt ring-1 ring-volt/40 text-volt" : "border-edge text-body/50 hover:border-volt/60"}`}>∅</span>
+                          </button>
+                          {files.map((f) => (
+                            <button key={f.rel} type="button" aria-pressed={picked === f.rel} title={f.label}
+                              onClick={() => selectAsset(slot.assetsKey, f.rel)} className="shrink-0">
+                              {f.thumb ? (
+                                <img src={f.thumb} alt={f.label} className={`h-14 w-14 rounded-lg border object-cover ${picked === f.rel ? "border-volt ring-1 ring-volt/40" : "border-edge hover:border-volt/60"}`} />
+                              ) : (
+                                <span aria-hidden className={`flex h-14 w-14 items-center justify-center rounded-lg border text-[10px] text-body/50 ${picked === f.rel ? "border-volt ring-1 ring-volt/40" : "border-edge hover:border-volt/60"}`}>img</span>
+                              )}
+                            </button>
+                          ))}
+                          {uploadBusy === slot.assetsKey && (
+                            <span className="text-[10px] text-volt">{t(lang, "wiz.assetUploading")}</span>
+                          )}
+                          {onUploadAsset && (
+                            <label className={`flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-edge px-2 text-center text-[10px] text-body transition-colors hover:border-volt/60 hover:text-volt ${uploadBusy === slot.assetsKey ? "pointer-events-none opacity-50" : ""}`}>
+                              <span aria-hidden className="text-sm leading-none">＋</span>
+                              {t(lang, "wiz.uploadNew")}
+                              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
+                                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void handleAssetUpload(slot.assetsKey, slot.dir, f); }} />
+                            </label>
+                          )}
+                        </div>
+                        <p className="text-[10px] leading-snug text-body/60">{t(lang, "wiz.slotHint")}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+                {uploadError && <p className="text-[11px] text-red-400">{uploadError}</p>}
                 <div>
                   <label htmlFor="wiz-logo-width" className={`${labelCls} mb-1 block`}>
                     {t(lang, "wiz.logoWidth")} — {config.assets.logoWidth} px
                     <HelpHint text={t(lang, "wiz.help.logoWidth")} />
                   </label>
                   <input id="wiz-logo-width" type="range" min={64} max={480} step={4} value={config.assets.logoWidth}
-                    onChange={(e) => update((c) => ({ ...c, assets: { logoWidth: Number(e.target.value) } }))} className="w-full accent-volt" />
+                    onChange={(e) => update((c) => ({ ...c, assets: { ...c.assets, logoWidth: Number(e.target.value) } }))} className="w-full accent-volt" />
                   <p className="mt-1 text-[10px] text-body/60">{t(lang, "wiz.replaceHint")}</p>
                 </div>
-                <ul className="space-y-1 text-[11px] text-body/80">
-                  <li>• {t(lang, "wiz.noteLogo")}</li>
-                  <li>• {t(lang, "wiz.noteFavicon")}</li>
-                  <li>• {t(lang, "wiz.noteBanner")}</li>
-                </ul>
-                <button type="button" onClick={scrollToBranding}
-                  className="rounded-lg border border-volt/60 px-3 py-1.5 text-xs font-semibold text-volt transition-colors hover:bg-volt/10">
-                  {t(lang, "wiz.manageUploads")}
-                </button>
               </section>
             )}
 
@@ -420,6 +516,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
             {step === 2 && (
               <section className="space-y-3">
                 <h3 className={`${labelCls} font-semibold`}>{t(lang, "wiz.step.colors")}<HelpHint text={t(lang, "wiz.help.colors")} /></h3>
+                <p className="text-xs leading-snug text-body/70">{t(lang, "wiz.stepDesc.colors")}</p>
                 <div className="flex gap-1.5" role="tablist" aria-label={t(lang, "wiz.step.colors")}>
                   {([["preset", "wiz.tabCurated"], ["custom", "wiz.tabCustom"]] as const).map(([mode, labelKey]) => (
                     <button key={mode} type="button" role="tab" aria-selected={config.colors.mode === mode}
@@ -487,28 +584,29 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
             {step === 3 && (
               <section className="space-y-4">
                 <h3 className={`${labelCls} font-semibold`}>{t(lang, "wiz.step.motion")}<HelpHint text={t(lang, "wiz.help.motion")} /></h3>
+                <p className="text-xs leading-snug text-body/70">{t(lang, "wiz.stepDesc.motion")}</p>
 
                 <Segmented legend={t(lang, "wiz.revealSegment")} hintKey="wiz.help.reveal" lang={lang}
                   values={[{ value: "off", labelKey: "wiz.revealNone" }, { value: "fade", labelKey: "wiz.revealFadeSoft" }, { value: "slide-in", labelKey: "wiz.revealSlideUp" }]}
                   current={config.effects.reveal}
                   onSelect={(v) => update((c) => ({ ...c, effects: { ...c.effects, reveal: v as typeof c.effects.reveal } }))} />
-                <Segmented legend={t(lang, "wiz.itemDisplay")} lang={lang}
+                <Segmented legend={t(lang, "wiz.itemDisplay")} lang={lang} hintKey="help.fx.display"
                   values={[{ value: "standard", labelKey: "wiz.displayStandard" }, { value: "marquee", labelKey: "wiz.displayMarquee" }, { value: "customFx", labelKey: "wiz.displayCustom" }]}
                   current={config.display}
                   onSelect={(v) => update((c) => ({ ...c, display: v as WizardConfig["display"] }))} />
                 <p className="text-[10px] text-body/60">{t(lang, "wiz.displayNote")}</p>
 
-                <Segmented legend={t(lang, "wiz.ambientSegment")} lang={lang}
+                <Segmented legend={t(lang, "wiz.ambientSegment")} lang={lang} hintKey="help.fx.ambient"
                   values={[{ value: "off", labelKey: "fx.level.off" }, { value: "subtle", labelKey: "fx.level.subtle" }, { value: "noticeable", labelKey: "fx.level.noticeable" }]}
                   current={config.effects.ambient}
                   onSelect={(v) => update((c) => ({ ...c, effects: { ...c.effects, ambient: v as typeof c.effects.ambient } }))} />
 
-                <Segmented legend={t(lang, "wiz.parallaxSegment")} lang={lang}
+                <Segmented legend={t(lang, "wiz.parallaxSegment")} lang={lang} hintKey="help.fx.parallax"
                   values={[{ value: "off", labelKey: "fx.level.off" }, { value: "subtle", labelKey: "fx.level.subtle" }, { value: "noticeable", labelKey: "fx.level.noticeable" }]}
                   current={config.effects.parallax}
                   onSelect={(v) => update((c) => ({ ...c, effects: { ...c.effects, parallax: v as typeof c.effects.parallax } }))} />
 
-                <Segmented legend={t(lang, "wiz.cardSegment")} lang={lang}
+                <Segmented legend={t(lang, "wiz.cardSegment")} lang={lang} hintKey="help.fx.card"
                   values={[{ value: "off", labelKey: "fx.level.off" }, { value: "restrained", labelKey: "fx.card.restrained" }, { value: "lively", labelKey: "fx.card.lively" }]}
                   current={config.effects.cardFeedback}
                   onSelect={(v) => update((c) => ({ ...c, effects: { ...c.effects, cardFeedback: v as typeof c.effects.cardFeedback } }))} />
@@ -533,6 +631,7 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset }: Storefro
             {step === 4 && (
               <section className="space-y-4">
                 <h3 className={`${labelCls} font-semibold`}>{t(lang, "wiz.step.layout")}<HelpHint text={t(lang, "wiz.help.layout")} /></h3>
+                <p className="text-xs leading-snug text-body/70">{t(lang, "wiz.stepDesc.layout")}</p>
 
                 <fieldset>
                   <legend className={`${labelCls} mb-1`}>{t(lang, "wiz.headerLabel")}</legend>

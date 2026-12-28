@@ -8,10 +8,11 @@ import { requirePerm } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { BRAND_DIRS, isBrandMediaRel, resolveUpload, saveUploadedFile } from "@/lib/uploads";
+import { mediaUrl } from "@/lib/urls";
 import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
-import { publishThemeVars, sanitizeStorefrontThemeId, themeById } from "@/lib/storefront-themes";
+import { publishThemeVars, sanitizeStorefrontThemeId, themeById, onInkSetting } from "@/lib/storefront-themes";
 import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
@@ -62,6 +63,17 @@ export async function saveAnnouncementAction(formData: FormData): Promise<void> 
   await actionRedirect("/admin/settings");
 }
 
+/** Re-open the first-run wizard: clears the self-dismissing `setup_completed` flag so
+ * /admin/setup renders again with every current value pre-filled (its inputs read
+ * defaultValue={getSetting(...)}); completing it re-sets the flag and returns to /admin.
+ * Nothing else keys off setup_completed, so clearing it is safe and fully reversible. */
+export async function reopenWizardAction(): Promise<void> {
+  await requirePerm("settings");
+  setSetting("setup_completed", "");
+  revalidatePath("/admin/settings");
+  await actionRedirect("/admin/setup");
+}
+
 /** Issue #36: homepage header + hero presentation. Radios are validated against the allowed
  * values; text inputs follow the empty-clears-override convention; CTA hrefs are sanitized
  * through safeAnnouncementHref on write so junk never reaches the public anchors. */
@@ -82,6 +94,16 @@ export async function savePresentationAction(formData: FormData): Promise<void> 
   // invalid or empty → "" which lib/presentation reads as "use the default destination"
   setSetting("hero_cta1_href", safeAnnouncementHref(String(formData.get("hero_cta1_href") ?? "")) ?? "");
   setSetting("hero_cta2_href", safeAnnouncementHref(String(formData.get("hero_cta2_href") ?? "")) ?? "");
+  // Trust bar under the showroom hero. The fieldset only renders while the showroom layout is
+  // active, so it carries a hidden marker; without it (classic themes) stored trust text is
+  // preserved instead of being wiped by absent fields — switching themes back and forth is lossless.
+  if (String(formData.get("trust_form") ?? "") === "1") {
+    setSetting("trust_enabled", formData.get("trust_enabled") === "on" ? "on" : "off");
+    const t80 = (key: string) => String(formData.get(key) ?? "").trim().slice(0, 80);
+    setSetting("trust_1", t80("trust_1"));
+    setSetting("trust_2", t80("trust_2"));
+    setSetting("trust_3", t80("trust_3"));
+  }
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
@@ -186,6 +208,35 @@ export async function resetBannerAction(): Promise<void> {
   await actionRedirect("/admin/settings");
 }
 
+/** Wizard step 2 upload (owner request 2026-12-29): stores a file in its category dir but does NOT
+ *  publish the pick — the SELECTION rides the wizard's draft state + preview cookie in realtime and
+ *  only becomes public via saveStorefrontWizardAction. Returns the rel + thumb URL so the client can
+ *  append the new candidate to the picker row instantly. Direct-invoked from the client component
+ *  (server action as RPC), hence a serializable return value instead of an actionRedirect. */
+export async function uploadWizardAssetAction(formData: FormData): Promise<{ ok: boolean; rel?: string; thumb?: string; error?: string }> {
+  await requirePerm("settings");
+  const kind = String(formData.get("kind") ?? "");
+  const dir = BRAND_DIRS[kind];
+  const file = formData.get("file");
+  if (!dir || !(file instanceof File) || file.size === 0) return { ok: false, error: "invalid-input" };
+  try {
+    const { relPath } = await saveUploadedFile(file, dir); // same pipeline as Huisstijl (full + thumb + sidecar)
+    return { ok: true, rel: relPath, thumb: mediaUrl(relPath) };
+  } catch {
+    return { ok: false, error: "upload-failed" };
+  }
+}
+
+/** Step-2 image picks → settings keys at publish time. Field name → key → allowed category dir;
+ *  each rel is validated exactly like the Huisstijl picker (category isolation + on-disk check), so
+ *  a tampered form can never write an arbitrary path into a branding key. Empty pick = leave alone. */
+const WIZARD_ASSET_FIELDS: readonly (readonly [string, string, string])[] = [
+  ["asset_logo", "brand_logo", "logo"],
+  ["asset_favicon", "brand_favicon", "favicon"],
+  ["asset_hero", "brand_hero", "hero"],
+  ["asset_footer", "brand_footer", "footer"],
+];
+
 /** Huisstijl picker: adopt an already-uploaded server image as logo/favicon/banner. The owner
  *  could only ever upload before — files already on the server were unreachable (and with the
  *  playground retired there was no other surface). Never throws: tampered or missing input
@@ -244,6 +295,9 @@ export async function saveColorsAction(formData: FormData): Promise<void> {
     if (HEX.test(v)) setSetting(key, v);
     else setSetting(key, ""); // invalid/empty → fall back to the shipped theme
   }
+  // Sixth bridge key: a hand-picked LIGHT ink must flip headline/body text dark, or the site goes
+  // white-on-white; garbage/empty ink → "" → shipped white default returns.
+  setSetting("theme_onink", onInkSetting(String(formData.get("theme_ink") ?? "").trim().toLowerCase()));
   revalidateSite();
   await actionRedirect("/admin/settings");
 }
@@ -335,9 +389,10 @@ export async function saveStorefrontWizardAction(formData: FormData): Promise<vo
     }
   }
 
-  // Step 3 — custom palette writes the five override keys app/layout.tsx renders inline (accent is
-  // the fifth bar → --color-volt-action); preset mode keeps whatever the selected theme published
-  // above (or the shipped defaults when classic).
+  // Step 3 — custom palette writes the six override keys app/layout.tsx renders inline (accent is
+  // the fifth bar → --color-volt-action; on-ink is DERIVED from the chosen ink — a light custom ink
+  // gets dark headline text, so custom mode can never ship white-on-white either); preset mode keeps
+  // whatever the selected theme published above (or the shipped defaults when classic).
   const colorsMode = formData.get("colors_mode") === "custom" ? "custom" : "preset";
   const palette = sanitizePalette({
     ink: formData.get("custom_ink"), panel: formData.get("custom_panel"),
@@ -349,6 +404,7 @@ export async function saveStorefrontWizardAction(formData: FormData): Promise<vo
     setSetting("theme_edge", palette.edge);
     setSetting("theme_volt", palette.volt);
     setSetting("theme_accent", palette.accent);
+    setSetting("theme_onink", onInkSetting(palette.ink));
   }
 
   // Step 5 — structure keys, each validated against the allowed value sets.
@@ -369,8 +425,23 @@ export async function saveStorefrontWizardAction(formData: FormData): Promise<vo
   const logoWidth = Math.min(480, Math.max(64, Number(formData.get("brand_logo_width")) || 160));
   setSetting("brand_logo_width", String(logoWidth));
 
+  // Step 2 — image picks (owner request 2026-12-29): ride the draft until "Publiceren". Each rel is
+  // category-isolated + disk-validated exactly like pickBrandMediaAction; an invalid or empty value
+  // leaves the published slot untouched (no dead references can be published).
+  for (const [field, key, kind] of WIZARD_ASSET_FIELDS) {
+    const rel = String(formData.get(field) ?? "").trim();
+    if (!rel) continue;
+    if (!rel.startsWith(`${BRAND_DIRS[kind]}/`) || !isBrandMediaRel(rel)) continue; // tampered/garbage → ignore
+    setSetting(key, rel);
+  }
+
   // The one clean JSON snapshot — baseline for the wizard's next load + draft-restore banner.
-  const config = sanitizeWizardConfig({ themeId: getSetting("storefront_theme"), assets: { logoWidth }, colors: { mode: colorsMode, custom: palette }, layout });
+  const config = sanitizeWizardConfig({
+    themeId: getSetting("storefront_theme"),
+    assets: { logoWidth, logo: getSetting("brand_logo"), favicon: getSetting("brand_favicon"), hero: getSetting("brand_hero"), footer: getSetting("brand_footer") },
+    colors: { mode: colorsMode, custom: palette },
+    layout,
+  });
   config.effects = { ...effects, motionOff: formData.get(FX_MOTION_OFF_KEY) === "on" }; // sanitized above via FX_FIELDS; sanitizeWizardConfig intentionally ignores incoming effects
   // Step 4 — item display style rides its own key (the public home reads it); legacy fallback = the band.
   const display = sanitizeItemDisplay(formData.get("fx_display"));
@@ -396,6 +467,11 @@ export async function resetStorefrontWizardAction(): Promise<void> {
   setSetting(LAYOUT_KEYS.container, "");
   setSetting(LAYOUT_KEYS.radius, "");
   setSetting("brand_logo_width", "");
+  // Step-2 image picks are wizard-owned since 2026-12-29 — reset returns them to the shipped baseline.
+  setSetting("brand_logo", "");
+  setSetting("brand_favicon", "");
+  setSetting("brand_hero", "");
+  setSetting("brand_footer", "");
   setSetting(WIZARD_CONFIG_KEY, "");
   revalidateSite();
   await actionRedirect("/admin/settings#wizard");

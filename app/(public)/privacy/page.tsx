@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   const lang = await getPublicLang();
   return (
     <section className="mx-auto max-w-3xl px-4 py-10 space-y-6 text-body leading-relaxed">
-      <h1 className="font-display text-3xl md:text-4xl font-bold text-white">{t(lang, "privacy.title")}</h1>
+      <h1 className="font-display text-3xl md:text-4xl font-bold text-on-ink">{t(lang, "privacy.title")}</h1>
       <p className="text-sm text-body/70"><em>{t(lang, "privacy.updatedLabel")} {t(lang, "privacy.updatedPlaceholder")}</em></p>
 
       {[
@@ -28,7 +28,7 @@ export default async function PrivacyPage() {
         ["privacy.s6.title", "privacy.s6.body"],
       ].map(([hKey, bKey]) => (
         <div key={hKey} className="rounded-xl border border-edge bg-panel/40 p-5">
-          <h2 className="font-display text-lg font-semibold text-white mb-2">{t(lang, hKey)}</h2>
+          <h2 className="font-display text-lg font-semibold text-on-ink mb-2">{t(lang, hKey)}</h2>
           <p>{t(lang, bKey)}</p>
         </div>
       ))}

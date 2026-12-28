@@ -24,7 +24,7 @@ export function NewsletterForm({ lang }: { lang: PublicLang }) {
         else setDone(true);
       }}>
       <input required type="email" name="email" placeholder={t(lang, "newsletter.placeholder")} inputMode="email"
-        className="min-w-0 flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-white placeholder:text-body/50 focus:border-volt outline-none" />
+        className="min-w-0 flex-1 rounded-lg bg-ink border border-edge px-3 py-2 text-sm text-on-ink placeholder:text-body/50 focus:border-volt outline-none" />
       {/* honeypot (issue #9): filled by bots, never visible to humans */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <button type="submit" disabled={busy}

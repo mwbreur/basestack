@@ -11,7 +11,8 @@ import ScrollToTop from "@/components/ScrollToTop";
 import { THEME_PRESETS, THEME_PRESET_KEY, PRESET_VARS } from "@/lib/theme-presets";
 import { resolveStorefrontFx, applyMotionPolicy } from "@/lib/storefront-playground";
 import { WIZPREVIEW_COOKIE, parseWizardPreview, sanitizeItemDisplay, sanitizeLayout, layoutVars, LAYOUT_KEYS } from "@/lib/storefront-wizard";
-import { publishThemeVars } from "@/lib/storefront-themes";
+import { resolveBrandingNow } from "@/lib/preview-branding";
+import { publishThemeVars, onInkSetting } from "@/lib/storefront-themes";
 import { FxReveal } from "@/components/FxReveal";
 
 // Issue #24 (§6): compact color map embedded in the pre-hydration boot script below.
@@ -29,7 +30,10 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const chakra = Chakra_Petch({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-chakra", display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const faviconRel = getSetting("brand_favicon");
+  // Wizard live-preview (owner request 2026-12-29): the favicon pick rides the wizpreview cookie, so
+  // even the browser-tab icon previews the draft before publishing. Validated against disk upstream.
+  const branding = await resolveBrandingNow();
+  const faviconRel = branding.favicon;
   // The uploaded logo is served from /uploads, but a custom favicon cannot be trusted as an icon — only use it when set.
   const faviconUrl = faviconRel ? mediaUrl(faviconRel) : absPath("/favicon.ico");
   return {
@@ -49,10 +53,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // preview shows exactly what publishing would produce. Cosmetic only; garbage → published site.
   const preview = parseWizardPreview((await cookies()).get(WIZPREVIEW_COOKIE)?.value);
   // Owner-overridable palette (defaults live in globals.css). :root vars drive the whole theme.
-  const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent"] as const).map((key, i) => {
+  const overrides = (["theme_volt", "theme_ink", "theme_panel", "theme_edge", "theme_accent", "theme_onink"] as const).map((key, i) => {
     // Must be the @theme token names — Tailwind utilities resolve var(--color-*);
     // short names like --volt were never read by anything (override was a no-op).
-    const cssVar = ["--color-volt", "--color-ink", "--color-panel", "--color-edge", "--color-volt-action"][i];
+    const cssVar = ["--color-volt", "--color-ink", "--color-panel", "--color-edge", "--color-volt-action", "--color-on-ink"][i];
     return [cssVar, getSetting(key) || ""] as const;
   }).filter(([, val]) => val);
   const themeStyle = overrides.length ? (Object.fromEntries(overrides) as React.CSSProperties) : undefined;
@@ -61,9 +65,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // stylesheet defaults return). Unknown ids resolve to nothing → defaults, never a crash.
   const previewPaletteStyle = (() => {
     if (!preview) return themeStyle;
-    const varFor: Record<string, string> = { theme_volt: "--color-volt", theme_ink: "--color-ink", theme_panel: "--color-panel", theme_edge: "--color-edge", theme_accent: "--color-volt-action" };
+    const varFor: Record<string, string> = { theme_volt: "--color-volt", theme_ink: "--color-ink", theme_panel: "--color-panel", theme_edge: "--color-edge", theme_accent: "--color-volt-action", theme_onink: "--color-on-ink" };
     const pairs: readonly (readonly [string, string])[] = preview.colors.mode === "custom"
-      ? [["theme_volt", preview.colors.custom.volt], ["theme_ink", preview.colors.custom.ink], ["theme_panel", preview.colors.custom.panel], ["theme_edge", preview.colors.custom.edge], ["theme_accent", preview.colors.custom.accent]]
+      ? [["theme_volt", preview.colors.custom.volt], ["theme_ink", preview.colors.custom.ink], ["theme_panel", preview.colors.custom.panel], ["theme_edge", preview.colors.custom.edge], ["theme_accent", preview.colors.custom.accent], ["theme_onink", onInkSetting(preview.colors.custom.ink)]]
       : publishThemeVars(preview.themeId || "classic");
     const entries = pairs.filter(([, v]) => v).map(([k, v]) => [varFor[k], v] as [string, string]);
     return entries.length ? (Object.fromEntries(entries) as React.CSSProperties) : undefined;
@@ -86,7 +90,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang}>
       <body
-        className={`${inter.variable} ${chakra.variable} bg-ink text-white antialiased`}
+        className={`${inter.variable} ${chakra.variable} bg-ink text-on-ink antialiased`}
         data-header={effLayout.header}
         data-grid={String(effLayout.grid)}
         data-fx-reveal={effects.reveal}
