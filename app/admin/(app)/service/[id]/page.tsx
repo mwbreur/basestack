@@ -1,3 +1,4 @@
+import { PartPicker } from "./PartPicker";
 import {readInvoice} from "@/lib/invoices";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import {resolveVatRate, resolveDefaultPaymentTerms} from "@/lib/invoice-defaults";
@@ -79,8 +80,8 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
               <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${it.kind === "part" ? "bg-sky-500/15 text-sky-300" : "bg-amber-500/15 text-amber-300"}`}>
                 {it.kind === "part" ? t(lang, "service.kindPart") : t(lang, "service.kindLabor")}
               </span>
-              <span className="text-white flex-1 min-w-0 truncate">
-                {it.kind === "part" ? `${it.part_name ?? `#${it.part_id}`} × ${it.qty}` : it.label}
+              <span className="text-white flex-1 min-w-0 break-words">
+                {it.kind === "part" ? `${it.part_name ?? `#${it.part_id}`}${it.label ? " — " + it.label : ""} × ${it.qty}` : it.label}
               </span>
               <span className="text-body whitespace-nowrap">{fmtAmount(it.kind === "part" ? (it.unit_price_cents * it.qty) : it.unit_price_cents)}</span>
               <form action={deleteJobItemAction} className="shrink-0">
@@ -103,10 +104,15 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
             {/* Catalog management lives under Voorraad now — keep it one click away while facturing. */}
             <Link href="/admin/parts" className="text-xs text-volt/80 hover:text-volt transition-colors whitespace-nowrap">{t(lang, "service.manageCatalog")}</Link>
           </div>
-          <select name="part_id" required className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
-            <option value="">{t(lang, "service.choosePartOption")}</option>
-            {catalog.map((c) => <option key={c.id} value={c.id}>{c.name} — {fmtAmount(c.price_cents)}</option>)}
-          </select>
+          <PartPicker options={catalog.map(c => ({
+            id: c.id, name: c.name, price: fmtAmount(c.price_cents),
+            askPrice: !!c.ask_price, askDescription: !!c.ask_description,
+          }))} labels={{
+            choose: t(lang, "service.choosePartOption"), price: t(lang, "parts.unitPrice"),
+            description: t(lang, "parts.descriptionPrompt"), edit: t(lang, "parts.editEntry"),
+            confirm: t(lang, "parts.confirmEntry"), cancel: t(lang, "parts.cancelEntry"),
+            hint: t(lang, "parts.promptHint"), variable: t(lang, "parts.askPrice"),
+          }} />
           <div className="flex gap-2">
             <input name="qty" type="number" min={1} defaultValue={1} className="w-20 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none" />
             <button type="submit" className="flex-1 px-3 py-2 rounded-lg bg-volt/15 border border-volt/30 text-volt text-xs font-semibold hover:bg-volt/25 transition-colors">{t(lang, "service.addButton")}</button>

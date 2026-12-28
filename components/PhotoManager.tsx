@@ -10,7 +10,7 @@ interface Photo { id: number; path: string }
 /** Multi-photo uploader for one bike. Upload control mirrors the inkoop form's
  *  "Foto's toevoegen" label-button (tap opens the picker, files upload on selection);
  *  per-photo move/remove controls are always visible so they work on touch screens. */
-export function PhotoManager({ bikeId, currentPathIds }: { bikeId: number; currentPathIds: Photo[] }) {
+export function PhotoManager({ bikeId, currentPathIds, showUploader = true }: { showUploader?: boolean; bikeId: number; currentPathIds: Photo[] }) {
   const router = useRouter();
   const [order, setOrder] = useState<Photo[]>(currentPathIds);
   const [, startTransition] = useTransition();
@@ -62,11 +62,11 @@ export function PhotoManager({ bikeId, currentPathIds }: { bikeId: number; curre
   return (
     <div className="space-y-3">
       {/* inkoop-style label-button: tap opens the file picker, selection uploads immediately */}
-      <label className="block w-full py-3 text-center rounded-xl border border-dashed border-edge text-body hover:border-volt/60 hover:text-volt cursor-pointer text-sm transition-colors">
+      {showUploader && <label className="block w-full py-3 text-center rounded-xl border border-dashed border-edge text-body hover:border-volt/60 hover:text-volt cursor-pointer text-sm transition-colors">
         📷 Foto&apos;s toevoegen — tap om te kiezen
         <input type="file" accept="image/*" multiple className="hidden"
           onChange={(e) => { uploadFiles(e.target.files); e.currentTarget.value = ""; }} />
-      </label>
+      </label>}
 
       {order.length > 0 && (
         <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">

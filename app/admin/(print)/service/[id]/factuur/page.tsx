@@ -89,7 +89,7 @@ export default async function FactuurPage({ params,searchParams }: { params: Pro
           <tbody>
             {items.map((it) => (
               <tr key={it.id} className="border-b border-gray-100">
-                <td className="py-2">{it.kind === "part" ? ` Onderdeel: ${it.part_name ?? `#${it.part_id}`}` : `Arbeid: ${it.label}`}</td>
+                <td className="py-2">{it.kind === "part" ? ` Onderdeel: ${it.part_name ?? `#${it.part_id}`}${it.label ? " — " + it.label : ""}` : `Arbeid: ${it.label}`}</td>
                 <td className="py-2 text-right">{it.qty} × {fmtAmount(it.unit_price_cents)}</td>
                 <td className="py-2 text-right whitespace-nowrap">{fmtAmount(it.unit_price_cents * it.qty)}</td>
               </tr>

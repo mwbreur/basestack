@@ -39,6 +39,13 @@ CREATE TABLE IF NOT EXISTS bikes (
   kenteken TEXT NOT NULL DEFAULT '',
   created_at INTEGER DEFAULT (strftime('%s','now'))
 );
+CREATE TABLE IF NOT EXISTS bike_costs (
+  bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND 500000000),
+  PRIMARY KEY(bike_id, position)
+);
 CREATE TABLE IF NOT EXISTS bike_purchase_prices (
   bike_id INTEGER PRIMARY KEY REFERENCES bikes(id) ON DELETE CASCADE,
   purchase_price_cents INTEGER NOT NULL CHECK(purchase_price_cents >= 0 AND purchase_price_cents <= 500000000)
@@ -93,6 +100,7 @@ export const listAudit = (limit = 100) =>
 /* ── typed helpers ─────────────────────────────────────────────────────── */
 
 export interface BikeRow {
+  category_id?: number | null;
   id: number; slug: string; make: string; model: string; year: number;
   price_cents: number; mileage: number; engine_cc: number | null; power_kw: number | null;
   status: "available" | "reserved" | "sold"; description: string;
@@ -166,6 +174,67 @@ export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }>
 };
 
 /** Internal stock cost: deliberately separate from public bike rows. */
+export type BikeCost = { description: string; cents: number; partId: number | null; qty: number; pending: number };
+export const getBikeCosts = (id: number) =>
+  db.prepare("SELECT description, cents, part_id AS partId, qty, pending FROM bike_costs WHERE bike_id=? ORDER BY position").all(id) as BikeCost[];
+
+export const bikeCostVersion = (rows: BikeCost[]) =>
+  crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+
+export class BikeCostError extends Error {}
+
+// Compare aggregate quantities, including duplicate parts and replacements. The caller
+// saves the motorcycle and its other fields in the same SQLite transaction.
+export const replaceBikeCosts = db.transaction((id: number, rows: BikeCost[], actor: string, inventory: boolean, version?: string) => {
+  const prior = getBikeCosts(id);
+  const oldVersion = bikeCostVersion(prior);
+  if (version !== undefined && oldVersion !== version) throw new BikeCostError("staleCosts");
+  if (oldVersion === bikeCostVersion(rows)) return;
+  const delta = new Map<number, number>();
+  for (const [items, sign] of [[prior, 1], [rows, -1]] as const) {
+    for (const item of items) {
+      if (!Number.isSafeInteger(item.qty) || item.qty < 1 || item.qty > 999999 ||
+          !Number.isSafeInteger(item.cents) || item.cents < 0 || item.cents > 500000000)
+        throw new BikeCostError("invalidCost");
+      if (![0,1].includes(item.pending) || (item.pending && !item.partId)) throw new BikeCostError("invalidCost");
+      if (item.partId !== null) delta.set(item.partId, (delta.get(item.partId) ?? 0) + (item.pending ? 0 : sign * item.qty));
+    }
+  }
+  if (!inventory && delta.size) throw new BikeCostError("inventoryRequired");
+  const movements = [];
+  for (const [partId, change] of delta) {
+    const part = db.prepare("SELECT name, stock_qty FROM parts_catalog WHERE id=?").get(partId) as {name:string; stock_qty:number} | undefined;
+    if (!part) throw new BikeCostError("staleCosts");
+    if (!change) continue;
+    const after = part.stock_qty + change;
+    if (after < 0) throw new BikeCostError("stockShortage");
+    db.prepare("UPDATE parts_catalog SET stock_qty=? WHERE id=?").run(after,partId);
+    movements.push({partId, name:part.name, change, before:part.stock_qty, after});
+  }
+  db.prepare("DELETE FROM bike_costs WHERE bike_id=?").run(id);
+  const insert = db.prepare("INSERT INTO bike_costs (bike_id, position, description, cents, part_id, qty, pending) VALUES (?,?,?,?,?,?,?)");
+  rows.forEach((c,i) => insert.run(id,i,c.description,c.cents,c.partId,c.qty,c.pending));
+  logAudit(actor,"bike.costs",String(id),JSON.stringify({prior,rows,movements}));
+});
+
+// A delivered order is received into stock and immediately allocated to its bike.
+// Reject stale receipts, including a double click or a line moved by another user.
+export const receiveBikePart = db.transaction((bikeId:number, position:number, version:string, actor:string) => {
+  const rows = getBikeCosts(bikeId);
+  const line = rows[position];
+  if (!line?.pending || !line.partId || bikeCostVersion(rows) !== version) return false;
+  const part = db.prepare("SELECT name, stock_qty FROM parts_catalog WHERE id=?").get(line.partId) as {name:string; stock_qty:number}|undefined;
+  if (!part) return false;
+  const after = part.stock_qty + line.qty;
+  db.prepare("UPDATE parts_catalog SET stock_qty=? WHERE id=?").run(after,line.partId);
+  logAudit(actor,"bike.receipt",String(bikeId),JSON.stringify({movements:[{
+    partId:line.partId,name:part.name,change:line.qty,before:part.stock_qty,after
+  }]}));
+  line.pending = 0;
+  replaceBikeCosts(bikeId,rows,actor,true,version);
+  return true;
+});
+
 export const getBikePurchasePrice = (bikeId: number): number | null => {
   const row = db.prepare("SELECT purchase_price_cents FROM bike_purchase_prices WHERE bike_id = ?").get(bikeId) as { purchase_price_cents: number } | undefined;
   return row?.purchase_price_cents ?? null;
@@ -192,12 +261,13 @@ export const setBikeOptions = (id:number, keys:Set<string>) => {
   for (const key of keys) add.run(id,key);
 };
 
-export const deleteBike = (id: number) => {
+export const deleteBike = db.transaction((id: number, actor: string, inventory: boolean) => {
+  replaceBikeCosts(id, [], actor, inventory);
   db.prepare("DELETE FROM bike_options WHERE bike_id=?").run(id);
   db.prepare("DELETE FROM bike_purchase_prices WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bike_photos WHERE bike_id = ?").run(id);
   db.prepare("DELETE FROM bikes WHERE id = ?").run(id);
-};
+});
 
 export const addPhoto = (bikeId: number, relPath: string) => {
   const pos = (db.prepare("SELECT COALESCE(MAX(position)+1,0) AS m FROM bike_photos WHERE bike_id = ?").get(bikeId) as { m: number }).m;
@@ -619,10 +689,10 @@ const vatFactor = (): number => {
   const pct = raw != null && /^\d{1,3}(\.\d{1,2})?$/.test(raw.trim()) ? Math.min(100, Math.max(0, Number(raw))) : 21;
   return 1 + pct / 100;
 };
-export interface CatalogArticleFields { buyPriceCents?: number; buyVatIncl?: boolean; stockQty?: number; wholesalerUrl?: string; notitie?: string }
-export interface CatalogItem { id: number; name: string; price_cents: number; buy_price_cents: number; buy_price_incl_cents: number | null; sale_price_excl_cents: number | null; stock_qty: number; wholesaler_url: string; notitie: string; buy_vat_incl: number }
+export interface CatalogArticleFields { askPrice?: boolean; askDescription?: boolean; buyPriceCents?: number; buyVatIncl?: boolean; stockQty?: number; wholesalerUrl?: string; notitie?: string }
+export interface CatalogItem { ask_price: number; ask_description: number; id: number; name: string; price_cents: number; buy_price_cents: number; buy_price_incl_cents: number | null; sale_price_excl_cents: number | null; stock_qty: number; wholesaler_url: string; notitie: string; buy_vat_incl: number }
 export const listCatalog = (): CatalogItem[] =>
-  db.prepare("SELECT id, name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl FROM parts_catalog ORDER BY name").all() as CatalogItem[];
+  db.prepare("SELECT id, name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl, ask_price, ask_description FROM parts_catalog ORDER BY name").all() as CatalogItem[];
 /** Article fields are optional everywhere so existing callers (templates, seeds, tests) keep their signatures. */
 const cleanArticleFields = (f: CatalogArticleFields) => ({
   buy: f.buyPriceCents != null ? Math.max(0, Math.round(f.buyPriceCents)) : 0,
@@ -646,8 +716,8 @@ export const addCatalogItem = (name: string, priceCents: number, fields: Catalog
   const c = cleanArticleFields(fields);
   const sale = Math.max(0, Math.round(priceCents));
   const v = deriveVat(c.buy, sale, c.vatIncl);
-  db.prepare("INSERT INTO parts_catalog (name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0);
+  db.prepare("INSERT INTO parts_catalog (name, price_cents, buy_price_cents, buy_price_incl_cents, sale_price_excl_cents, stock_qty, wholesaler_url, notitie, buy_vat_incl, ask_price, ask_description) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0, fields.askPrice ? 1 : 0, fields.askDescription ? 1 : 0);
 };
 export const deleteCatalogItem = (id: number): void => {
   db.prepare("DELETE FROM parts_catalog WHERE id = ?").run(id);
@@ -656,8 +726,8 @@ export const updateCatalogItem = (id: number, name: string, priceCents: number, 
   const c = cleanArticleFields(fields);
   const sale = Math.max(0, Math.round(priceCents));
   const v = deriveVat(c.buy, sale, c.vatIncl);
-  db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ?, buy_price_cents = ?, buy_price_incl_cents = ?, sale_price_excl_cents = ?, stock_qty = ?, wholesaler_url = ?, notitie = ?, buy_vat_incl = ? WHERE id = ?")
-    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0, id);
+  db.prepare("UPDATE parts_catalog SET name = ?, price_cents = ?, buy_price_cents = ?, buy_price_incl_cents = ?, sale_price_excl_cents = ?, stock_qty = ?, wholesaler_url = ?, notitie = ?, buy_vat_incl = ?, ask_price = ?, ask_description = ? WHERE id = ?")
+    .run(name.slice(0, 120), sale, v.buyExcl, v.buyIncl, v.saleExcl, c.stock, c.wholesaler, c.notitie, c.vatIncl ? 1 : 0, fields.askPrice ? 1 : 0, fields.askDescription ? 1 : 0, id);
 };
 
 export interface ServiceJobRow { id: number; bike_id: number | null; customer_name: string | null; description: string; created_at: number; status?: number | null }
@@ -692,11 +762,21 @@ export const deleteServiceJob = (id: number): void => db.transaction(() => {
 export interface ServiceJobItem { id: number; job_id: number; kind: "part" | "labor"; part_id: number | null; label: string | null; qty: number; unit_price_cents: number; part_name: string | null }
 export const listJobItems = (jobId: number): ServiceJobItem[] =>
   db.prepare(`SELECT i.*, p.name AS part_name FROM service_job_items i LEFT JOIN parts_catalog p ON p.id = i.part_id WHERE i.job_id = ? ORDER BY i.id`).all(jobId) as ServiceJobItem[];
-export const addPartToJob = (jobId: number, partId: number, qty: number): void => {
-  const price = db.prepare("SELECT price_cents FROM parts_catalog WHERE id = ?").get(partId) as { price_cents: number } | undefined;
-  if (!price) throw new Error("Onderdeel niet gevonden");
-  db.prepare("INSERT INTO service_job_items (job_id, kind, part_id, qty, unit_price_cents) VALUES (?,'part',?,?,?)")
-    .run(jobId, partId, Math.max(1, Math.round(qty)), price.price_cents);
+export const addPartToJob = (jobId: number, partId: number, qty: number, price = "", description = ""): void => {
+  const part = db.prepare("SELECT price_cents, ask_price, ask_description FROM parts_catalog WHERE id = ?")
+    .get(partId) as Pick<CatalogItem, "price_cents" | "ask_price" | "ask_description"> | undefined;
+  if (!part) throw new Error("Onderdeel niet gevonden");
+  let cents = part.price_cents;
+  if (part.ask_price) {
+    const raw = price.trim().replace(",", ".");
+    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) throw new Error("Ongeldige prijs");
+    cents = Math.round(Number(raw) * 100);
+  }
+  const label = part.ask_description ? description.trim() : null;
+  if (label !== null && (!label || label.length > 200)) throw new Error("Ongeldige omschrijving");
+  if (!Number.isSafeInteger(qty) || qty < 1 || !Number.isSafeInteger(cents * qty)) throw new Error("Ongeldig bedrag");
+  db.prepare("INSERT INTO service_job_items (job_id, kind, part_id, qty, unit_price_cents, label) VALUES (?,'part',?,?,?,?)")
+    .run(jobId, partId, qty, cents, label);
 };
 export const addLaborToJob = (jobId: number, label: string, amountCents: number): void => {
   db.prepare("INSERT INTO service_job_items (job_id, kind, label, qty, unit_price_cents) VALUES (?,'labor',?,1,?)")

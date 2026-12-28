@@ -30,8 +30,7 @@ const migrated = [
   "app/admin/(app)/users/page.tsx",
   "app/admin/(app)/packages/page.tsx",
   "app/admin/(app)/categories/page.tsx",
-  "app/admin/(app)/bikes/new/page.tsx",
-  "app/admin/(app)/bikes/[id]/edit/page.tsx",
+  "app/admin/(app)/bikes/BikeEditor.tsx",
   "components/BikeCategoryFields.tsx",
 ];
 for (const rel of migrated) {
@@ -40,6 +39,13 @@ for (const rel of migrated) {
   assert.doesNotMatch(src, /const (inputCls|cardCls|labelCls)\s*=/, `${rel} has no local primitive constants`);
 }
 ok(`all ${migrated.length} previously-duplicated files import from @/lib/ui`);
+
+// Keep both bike routes on the same form instead of duplicating field markup.
+for (const route of ["new", "[id]/edit"]) {
+  const page = fs.readFileSync(path.join(root, "app/admin/(app)/bikes", route, "page.tsx"), "utf8");
+  assert.match(page, /<BikeEditor\b/);
+  assert.doesNotMatch(page, /<(?:input|select|textarea|ActionForm|form)\b/);
+}
 
 // Drift guard across the whole tree: only lib/ui.ts may define these names.
 function walk(dir, out = []) {
