@@ -11,7 +11,7 @@ import { BRAND_DIRS, isBrandMediaRel, resolveUpload, saveUploadedFile } from "@/
 import { MODULES } from "@/lib/modules";
 import { STOREFRONT_THEME_KEY, STOREFRONT_THEMES } from "@/lib/storefront-theme";
 import { FX_FIELDS, FX_MOTION_OFF_KEY, sanitizeFx } from "@/lib/storefront-playground";
-import { publishThemeVars, sanitizeStorefrontThemeId } from "@/lib/storefront-themes";
+import { publishThemeVars, sanitizeStorefrontThemeId, themeById } from "@/lib/storefront-themes";
 import { LAYOUT_KEYS, WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeLayout, sanitizePalette, sanitizeWizardConfig } from "@/lib/storefront-wizard";
 
 /** Every public page reads through lib/site.ts, so one revalidation makes all changes live. */
@@ -99,6 +99,30 @@ export async function saveStorefrontThemeAction(formData: FormData): Promise<voi
     revalidateSite();
   }
   await actionRedirect("/admin/settings");
+}
+
+/** Owner request 2026-12-28: ONE-CLICK quick themes under Websitethema. A single submit writes the
+ *  whole identity in one go — palette bridge keys (so Websitekleuren mirrors the theme), the layout
+ *  id, and a coherent header/hero presentation bundle from lib/storefront-themes.ts. Branding assets
+ *  are deliberately NOT touched: themes ship clean and the owner adds logo/banner/favicon/footer
+ *  later under Huisstijl. Unknown ids are ignored (sanitiser), never thrown (golden rule 3). */
+export async function applyQuickThemeAction(formData: FormData): Promise<void> {
+  await requirePerm("settings");
+  const themeId = sanitizeStorefrontThemeId(formData.get(STOREFRONT_THEME_KEY));
+  const theme = themeId ? themeById(themeId) : undefined;
+  if (theme) {
+    setSetting(STOREFRONT_THEME_KEY, theme.id);
+    for (const [key, value] of publishThemeVars(theme.id)) setSetting(key, value);
+    const q = theme.quick;
+    setSetting("header_style", q.headerStyle);
+    setSetting("hero_overlay", q.heroOverlay);
+    setSetting("header_sticky", q.sticky ? "on" : "off");
+    // transparent headers always benefit from solidifying on scroll (lib/presentation.ts default-on,
+    // written explicitly so the Homepage-presentatie form mirrors reality).
+    if (q.headerStyle !== "solid") setSetting("header_scroll_solid", "on");
+    revalidateSite();
+  }
+  await actionRedirect("/admin/settings?theme=applied");
 }
 
 export async function saveBrandingAction(formData: FormData): Promise<void> {

@@ -1,4 +1,6 @@
-/** Issue #98 — multi-theme Storefront gallery: the four dealership identities as full token palettes.
+/** Issue #98 — multi-theme Storefront gallery: the dealership identities as full token palettes.
+ *  Five since 2026-12-28 (owner request): classic, showroom, motorsport, minimal + britannia, each
+ *  also carrying a one-click layout bundle (see QuickThemeBundle).
  *
  * Plain module (no "use client", no lib/db import) so scripts/test-storefront-themes.mjs can unit-test
  * every palette, the contrast contract and the id sanitiser without a server — same pattern as
@@ -33,6 +35,19 @@ export interface StorefrontThemePalette {
   body: string;
 }
 
+/** Owner request 2026-12-28: every identity doubles as a ONE-CLICK quick theme — one publish writes
+ *  the palette bridge keys AND a coherent bundle of the already-available layout options (storefront
+ *  layout id, header style, hero overlay, stickiness), so switching a theme restyles the whole
+ *  storefront in a single click without touching any branding asset (logos/banners/favicon stay put;
+ *  the owner adds those later under Huisstijl). Validated below against the same allowed sets the
+ *  settings actions enforce, so a bundle can never write a value the public renderer rejects. */
+export interface QuickThemeBundle {
+  layout: "classic" | "showroom"; // storefront_theme layout id (lib/storefront-theme.ts)
+  headerStyle: "solid" | "transparent" | "glass"; // lib/presentation.ts header_style
+  heroOverlay: "none" | "subtle" | "strong";      // lib/presentation.ts hero_overlay
+  sticky: boolean;                                // header_sticky on/off
+}
+
 export interface StorefrontTheme {
   /** lowercase ASCII id — persisted as setSetting("storefront_theme", id) */
   id: string;
@@ -42,6 +57,8 @@ export interface StorefrontTheme {
   /** The classic identity is the shipped default and can always be restored. */
   isDefault: boolean;
   palette: Readonly<StorefrontThemePalette>;
+  /** One-click layout bundle applied together with the palette by applyQuickThemeAction. */
+  quick: QuickThemeBundle;
 }
 
 /* ── contrast maths (WCAG 2.x relative luminance / contrast ratio) ─────────────────────── */
@@ -96,6 +113,7 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.showroom.label",
     descKey: "fx.theme.showroom.desc",
     isDefault: false,
+    quick: { layout: "showroom", headerStyle: "glass", heroOverlay: "subtle", sticky: true },
     // Showroom / Premium Sport — blue-black night garage, electric sky-blue accent. Deliberately
     // distinct from classic's violet (owner 2026-12-26: the two read as the same scheme). Mirrors
     // the curated "showroom" entry in lib/theme-presets.ts + the globals.css showroom block.
@@ -115,6 +133,7 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.classic.label",
     descKey: "fx.theme.classic.desc",
     isDefault: true,
+    quick: { layout: "classic", headerStyle: "solid", heroOverlay: "strong", sticky: true },
     // Heritage / Classic — THE shipped default; values are byte-identical to the @theme block in
     // app/globals.css so publishing classic (or reset) always restores exactly what a fresh install
     // shows. The issue's warm-ivory/charcoal/forest-green direction is a light-base redesign: the app
@@ -136,6 +155,9 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.motorsport.label",
     descKey: "fx.theme.motorsport.desc",
     isDefault: false,
+    // Transparent race-car header that solidifies on scroll + subtle scrim (the clamp in
+    // lib/presentation.ts guarantees readability even before the owner adds a banner).
+    quick: { layout: "classic", headerStyle: "transparent", heroOverlay: "subtle", sticky: true },
     // Motorsport / Performance — carbon & graphite surfaces, racing-red accent, technical grey body.
     palette: {
       ink: "#101114",
@@ -153,6 +175,9 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
     labelKey: "fx.theme.minimal.label",
     descKey: "fx.theme.minimal.desc",
     isDefault: false,
+    // Light identity: solid header keeps nav text on the light base honest; strong scrim only
+    // tints an owner banner when one exists.
+    quick: { layout: "classic", headerStyle: "solid", heroOverlay: "strong", sticky: true },
     // Minimal / Modern — soft off-white page (NOT pure #fff — owner 2026-12-26: pure white read as
     // "just white"), cool grey raised surfaces, navy accent. NOTE (bridge limit): the public site
     // applies volt/ink/panel/edge/accent from settings, so body/volt-dim keep their dark-theme
@@ -167,6 +192,29 @@ export const STOREFRONT_THEMES: readonly StorefrontTheme[] = [
       voltAction: "#1e3a8a", // white text ≈ 9:1
       body: "#334155",
     },
+  },
+  {
+    id: "britannia",
+    labelKey: "fx.theme.britannia.label",
+    descKey: "fx.theme.britannia.desc",
+    isDefault: false,
+    // Britannia / Racing Green (owner request 2026-12-28, fifth default identity) — deep green-black
+    // surfaces with a bright emerald accent and racing-green button fills. Distinct from all four
+    // earlier palettes (violet / sky-blue / red / navy-light). Contrast verified at module load:
+    // white-on-volt-action ≈ 5.0:1, body-on-ink ≈ 11.1:1, volt-on-ink ≈ 10.9:1.
+    palette: {
+      ink: "#0b120d",
+      panel: "#131c15",
+      card: "#131c15",
+      edge: "#26402f",
+      volt: "#4ade80",
+      voltDim: "#16a34a",
+      voltAction: "#15803d", // white text ≈ 5.0:1 (clears the stricter 4.5 rule)
+      body: "#bcc9bf",
+    },
+    // Classic layout with a glass header and a subtle scrim — calm, premium contrast against the
+    // green base; the owner can still fine-tune header/hero under Homepage presentatie afterwards.
+    quick: { layout: "classic", headerStyle: "glass", heroOverlay: "subtle", sticky: true },
   },
 ];
 
@@ -203,9 +251,17 @@ export function publishThemeVars(id: string): readonly [string, string][] {
 /* Module-load guard: every shipped palette must satisfy the contract BEFORE anything can use it —
  * a red palette fails loudly here instead of silently shipping (guide §1: "fix the palette, don't
  * ship and hope"). The test asserts this too, but the guard also protects runtime imports. */
+const LAYOUTS = ["classic", "showroom"] as const;
+const HEADER_STYLES = ["solid", "transparent", "glass"] as const;
+const OVERLAYS = ["none", "subtle", "strong"] as const;
 for (const t of STOREFRONT_THEMES) {
   const violations = validatePalette(t.palette);
   if (violations.length > 0) {
     throw new Error(`storefront theme "${t.id}" violates the contrast contract: ${JSON.stringify(violations)}`);
   }
+  // One-click bundles may only reference values the public renderers accept (golden rule 3: a bad
+  // value must never reach settings — fail at module load instead).
+  if (!LAYOUTS.includes(t.quick.layout)) throw new Error(`theme "${t.id}": unknown layout ${t.quick.layout}`);
+  if (!HEADER_STYLES.includes(t.quick.headerStyle)) throw new Error(`theme "${t.id}": unknown header style ${t.quick.headerStyle}`);
+  if (!OVERLAYS.includes(t.quick.heroOverlay)) throw new Error(`theme "${t.id}": unknown overlay ${t.quick.heroOverlay}`);
 }

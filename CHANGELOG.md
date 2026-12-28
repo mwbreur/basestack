@@ -6,6 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.12] — 2026-12-28
+
+Changes landed on `main` after [`v0.0.11`](https://github.com/mwbreur/basestack/releases/tag/v0.0.11):
+
+- **Five one-click website themes (PR #115)** — the Websitethema card on `/admin/settings` is now a
+  tile gallery of five complete identities (Classic, Showroom, Motorsport, Minimal, and the new
+  **Britannia / Racing Green**). One click publishes palette + layout + header/hero bundle together
+  (`applyQuickThemeAction`); Websitekleuren mirrors the chosen theme automatically. Themes ship with
+  **no branding assets** — logo/banner/favicon/footer are added later under Huisstijl, and every slot
+  now shows its recommended dimensions ("between … and … px"; uploads auto-resize to ≤1600×1600).
+  All five palettes pass the WCAG contrast contract at module load and in `test-storefront-themes`
+  (suite extended with a quick-bundle renderability check); each identity is previewable in the live
+  concept viewer via the Appearance customizer.
+- **Settings page re-order (PR #115)** — logical grouping per owner request: business info first
+  (contact, profile, socials, announcement), then the visual block (theme → homepage presentation →
+  Huisstijl → Websitekleuren → live customizer), then functional settings (modules, currency, invoice
+  defaults, setup wizard). Currency/invoice-defaults no longer sit between the visual options.
+
 ## [v0.0.11] — 2026-12-28
 
 Changes landed on `main` after [`v0.0.10`](https://github.com/mwbreur/basestack/releases/tag/v0.0.10):

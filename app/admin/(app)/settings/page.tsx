@@ -14,7 +14,7 @@ import { isModuleDisabled } from "@/lib/modules";
 import {
   saveAnnouncementAction,
   saveBrandingAction,
-  saveStorefrontThemeAction,
+  applyQuickThemeAction,
   saveColorsAction,
   saveContactAction,
   saveSocialsAction,
@@ -34,7 +34,8 @@ import {
 } from "./actions";
 import { StorefrontWizard } from "@/components/StorefrontWizard";
 import { BASE_PATH } from "@/lib/absPath";
-import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
+import { STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
+import { STOREFRONT_THEMES as THEME_IDENTITIES } from "@/lib/storefront-themes";
 import { resolveStorefrontFx } from "@/lib/storefront-playground";
 import { WIZARD_CONFIG_KEY, sanitizeItemDisplay, sanitizeWizardConfig, wizardDefaults } from "@/lib/storefront-wizard";
 
@@ -62,7 +63,7 @@ function Card({ title, hint, children, id }: { title: string; hint?: string; chi
   );
 }
 
-export default async function WebsiteSettingsPage({ searchParams }: { searchParams?: Promise<{ brand?: string }> }) {
+export default async function WebsiteSettingsPage({ searchParams }: { searchParams?: Promise<{ brand?: string; theme?: string }> }) {
   const sp = await searchParams;
   const user = await requireAreaPage("settings"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(user.username); // Issue #62/#91: per-admin language for the customizer chrome
@@ -224,16 +225,49 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         </form>
       </Card>
 
-      <Card title={lang === "en" ? "Storefront theme" : "Websitethema"} hint={lang === "en" ? "Change the public storefront layout without changing your inventory or admin." : "Wijzig de uitstraling van de openbare site zonder je voorraad of beheer te wijzigen."}>
-        <form action={saveStorefrontThemeAction} className="space-y-3">
-          <label htmlFor="storefront-theme" className={label}>{lang === "en" ? "Layout" : "Ontwerp"}</label>
-          <select id="storefront-theme" name={STOREFRONT_THEME_KEY} defaultValue={resolveStorefrontTheme(getSetting(STOREFRONT_THEME_KEY))} className={input}>
-            <option value="classic">{lang === "en" ? "Classic (current layout)" : "Klassiek (huidige indeling)"}</option>
-            <option value="showroom">MotoSchurink — Showroom</option>
-          </select>
-          <p className="text-sm text-body">{lang === "en" ? "Showroom: a cinematic hero, sporty typography, a static inventory grid and focused contact buttons. Your custom logo and hero upload still take priority." : "Showroom: een beeldvullende hero, sportieve typografie, een vast voorraadraster en duidelijke contactknoppen. Je eigen logo en banner blijven voorrang houden."}</p>
-          <Button>{lang === "en" ? "Publish theme" : "Thema publiceren"}</Button>
-        </form>
+      {/* ── Websitethema: five ONE-CLICK default identities (owner request 2026-12-28). Each tile
+          publishes palette + layout + header bundle in a single submit (applyQuickThemeAction); no
+          branding asset is touched — logos/banner/favicon/footer are added later under Huisstijl.
+          Swatches come from the shared palette library, never literal hex here (golden rule 4). The
+          live concept viewer (Appearance customizer) previews the same identities via themeId. ── */}
+      <Card title={lang === "en" ? "Website theme" : "Websitethema"} hint={lang === "en" ? "Change the public storefront look without changing your inventory or admin." : "Wijzig de uitstraling van de openbare site zonder je voorraad of beheer te wijzigen."}>
+        {sp?.theme === "applied" && (
+          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{t(lang, "settings.quickApplied")}</p>
+        )}
+        <p className="text-sm text-body mb-3">{t(lang, "settings.quickNote")}</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {THEME_IDENTITIES.map((th) => {
+            const stored = getSetting(STOREFRONT_THEME_KEY) ?? "";
+            const active = stored ? stored === th.id : th.isDefault; // unset key = classic baseline
+            const badgeKeys = [
+              th.quick.layout === "showroom" ? "theme.badge.layoutShowroom" : "theme.badge.layoutClassic",
+              { solid: "theme.badge.headerSolid", glass: "theme.badge.headerGlass", transparent: "theme.badge.headerTransparent" }[th.quick.headerStyle],
+              { strong: "theme.badge.overlayStrong", subtle: "theme.badge.overlaySubtle", none: "theme.badge.overlayNone" }[th.quick.heroOverlay],
+            ];
+            return (
+              <form key={th.id} action={applyQuickThemeAction}
+                className={`rounded-xl border p-3 space-y-2 transition-colors ${active ? "border-volt bg-volt/10" : "border-edge bg-panel/40 hover:border-volt/50"}`}>
+                <input type="hidden" name={STOREFRONT_THEME_KEY} value={th.id} />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display font-semibold text-white text-sm">{t(lang, th.labelKey)}</span>
+                  {/* Swatches: page bg · card · accent · button fill — straight from the palette lib */}
+                  <span className="flex shrink-0 gap-1" aria-hidden="true">
+                    {[th.palette.ink, th.palette.panel, th.palette.volt, th.palette.voltAction].map((c) => (
+                      <span key={c} className="h-4 w-4 rounded-full border border-edge" style={{ backgroundColor: c }} />
+                    ))}
+                  </span>
+                </div>
+                <p className="text-xs text-body">{t(lang, th.descKey)}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {badgeKeys.map((k) => (
+                    <span key={k} className="rounded-full border border-edge bg-panel-dim px-2 py-0.5 text-[11px] text-body">{t(lang, k)}</span>
+                  ))}
+                </div>
+                <Button>{active ? t(lang, "settings.quickActive") : t(lang, "settings.quickApply")}</Button>
+              </form>
+            );
+          })}
+        </div>
       </Card>
 
       {/* ── homepage presentation (issue #36) ── */}
@@ -316,6 +350,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
           <p className="text-xs text-body/60">{t(lang, "brand.nameHelp")}</p>
           <Button>{t(lang, "brand.saveName")}</Button>
         </form>
+        <p className="text-xs text-body/60 mb-2">{t(lang, "brand.dims.note")}</p>
         {(
           [
             { kind: "logo", titleTxt: t(lang, "brand.logoLabel"), currentRel: logoRel || null, uploadAction: uploadLogoAction },
@@ -355,6 +390,9 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
             ) : (
               <p className="text-xs text-body/60">{t(lang, "brand.noFiles")}</p>
             )}
+            {/* Owner request 2026-12-28: recommended dimensions per slot — the upload pipeline
+                auto-resizes to <=1600x1600 px, so these are "best result" guidance, not limits. */}
+            <p className="text-xs text-body/60">{t(lang, `brand.dims.${row.kind}`)}</p>
             {/* No Uploaden button: choosing a file uploads AND applies it immediately. */}
             <BrandAutoUpload action={row.uploadAction} hint={t(lang, "brand.autoUpload")} inputCls={fileBtnCls} />
             {row.kind === "hero" && (row.currentRel ? (
@@ -396,6 +434,44 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         <ThemePresets />
       </Card>
 
+      {/* ── Storefront Appearance Customizer: guided 5-step flow (theme → assets → colors → motion → layout)
+          with live preview, undo/redo, draft autosave and one publish form ── */}
+      <div id="wizard" className="scroll-mt-24">
+        <Card title={t(lang, "settings.customizerTitle")} hint="Begeleide 5-staps wizard: thema → brand → kleuren → beweging → lay-out. Publiceren is één bewuste actie.">
+          <StorefrontWizard
+            initial={wizardInitial}
+            lang={lang}
+            basePath={BASE_PATH}
+            onPublish={saveStorefrontWizardAction}
+            onReset={resetStorefrontWizardAction}
+          />
+        </Card>
+      </div>      {/* ── module toggles (issue #23 §1) ── */}
+      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan.">
+        <form action={saveModulesAction} className="space-y-3">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="inkoop" value="true" defaultChecked={isModuleDisabled("inkoop")} className="h-4 w-4 accent-volt" />
+              Inkoopformulier (verkoopmodaliteit)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="nieuws" value="true" defaultChecked={isModuleDisabled("nieuws")} className="h-4 w-4 accent-volt" />
+              Nieuwsfeed op de homepage
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="blocks" value="true" defaultChecked={isModuleDisabled("blocks")} className="h-4 w-4 accent-volt" />
+              Homepage-blokken
+            </label>
+            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
+              <input type="checkbox" name="announcement" value="true" defaultChecked={isModuleDisabled("announcement")} className="h-4 w-4 accent-volt" />
+              Aankondigingsbalk
+            </label>
+          </div>
+          <div className="sm:col-span-2">
+            <Button>Opslaan</Button>
+          </div>
+        </form>
+      </Card>
       {/* ── currency (issue #23 slice 1) ── */}
       <Card title="Valuta" hint="Hoe bedragen in de admin en op de openbare site worden getoond. Bestaande bedragen blijven onveranderd — dit past alleen de weergave aan.">
         <form action={saveCurrencyAction} className="flex flex-wrap items-end gap-3">
@@ -449,45 +525,7 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         })()}
       </Card>
 
-      {/* ── module toggles (issue #23 §1) ── */}
-      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan.">
-        <form action={saveModulesAction} className="space-y-3">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
-              <input type="checkbox" name="inkoop" value="true" defaultChecked={isModuleDisabled("inkoop")} className="h-4 w-4 accent-volt" />
-              Inkoopformulier (verkoopmodaliteit)
-            </label>
-            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
-              <input type="checkbox" name="nieuws" value="true" defaultChecked={isModuleDisabled("nieuws")} className="h-4 w-4 accent-volt" />
-              Nieuwsfeed op de homepage
-            </label>
-            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
-              <input type="checkbox" name="blocks" value="true" defaultChecked={isModuleDisabled("blocks")} className="h-4 w-4 accent-volt" />
-              Homepage-blokken
-            </label>
-            <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
-              <input type="checkbox" name="announcement" value="true" defaultChecked={isModuleDisabled("announcement")} className="h-4 w-4 accent-volt" />
-              Aankondigingsbalk
-            </label>
-          </div>
-          <div className="sm:col-span-2">
-            <Button>Opslaan</Button>
-          </div>
-        </form>
-      </Card>
-      {/* ── Storefront Appearance Customizer: guided 5-step flow (theme → assets → colors → motion → layout)
-          with live preview, undo/redo, draft autosave and one publish form ── */}
-      <div id="wizard" className="scroll-mt-24">
-        <Card title={t(lang, "settings.customizerTitle")} hint="Begeleide 5-staps wizard: thema → brand → kleuren → beweging → lay-out. Publiceren is één bewuste actie.">
-          <StorefrontWizard
-            initial={wizardInitial}
-            lang={lang}
-            basePath={BASE_PATH}
-            onPublish={saveStorefrontWizardAction}
-            onReset={resetStorefrontWizardAction}
-          />
-        </Card>
-      </div>
+
     </div>
   );
 }
