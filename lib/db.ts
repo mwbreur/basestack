@@ -578,6 +578,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS invoices (
 /* Migration (2026-12-22): wettelijk verplichte factuurvelden. Added idempotently so
    existing databases keep their rows while gaining the new columns. */
 const INVOICE_EXTRA_COLUMNS: [string, string][] = [
+  // Invoice mailing (owner request 2026-12-28): the e-mail address the factuur is sent to.
+  // Lives on the draft so it is frozen into the posted snapshot and travels with the document.
+  ["customer_email", "TEXT"],
   ["customer_city", "TEXT"],
   ["customer_postcode", "TEXT"],
   ["customer_street", "TEXT"],
@@ -719,6 +722,7 @@ export interface InvoiceRow {
   delivery_text: string | null; vat_rate: number | null;
   seller_name: string | null; seller_address: string | null; kvk_number: string | null; btw_id: string | null;
   iban: string | null; payment_terms: string | null; reference: string | null;
+  customer_email?: string | null;
 }
 export interface InvoiceFields {
   customer_city?: string | null;
@@ -731,27 +735,28 @@ export interface InvoiceFields {
   invoice_date?: string | null; delivery_text?: string | null; vat_rate?: number | null;
   seller_name?: string | null; seller_address?: string | null; kvk_number?: string | null; btw_id?: string | null;
   iban?: string | null; payment_terms?: string | null; reference?: string | null;
+  customer_email?: string | null;
 }
 /** Create or edit the factuur of a job. Totals are always recomputed from the job's line items. */
 export const saveInvoice = (jobId: number, f: InvoiceFields): InvoiceRow => {
   const total = jobTotalCents(jobId);
   if (!getInvoiceForJob(jobId)) {
     db.prepare(`INSERT INTO invoices (job_id, customer_name, customer_address, customer_city, customer_postcode, customer_street, customer_house_number, customer_addition, invoice_number, invoice_date, delivery_text, vat_rate,
-      seller_name, seller_address, kvk_number, btw_id, iban, payment_terms, reference, total_cents)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      seller_name, seller_address, kvk_number, btw_id, iban, payment_terms, reference, customer_email, total_cents)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(jobId, f.customer_name ?? null, f.customer_address ?? null,
         f.customer_city ?? null, f.customer_postcode ?? null, f.customer_street ?? null, f.customer_house_number ?? null, f.customer_addition ?? null,
         f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
-        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total);
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, f.customer_email ?? null, total);
   } else {
     db.prepare(`UPDATE invoices SET customer_name=?, customer_address=?, customer_city=?, customer_postcode=?, customer_street=?, customer_house_number=?, customer_addition=?, invoice_number=?, invoice_date=?, delivery_text=?, vat_rate=?,
-      seller_name=?, seller_address=?, kvk_number=?, btw_id=?, iban=?, payment_terms=?, reference=?, total_cents=? WHERE job_id=?`)
+      seller_name=?, seller_address=?, kvk_number=?, btw_id=?, iban=?, payment_terms=?, reference=?, customer_email=?, total_cents=? WHERE job_id=?`)
       .run(f.customer_name ?? null, f.customer_address ?? null,
         f.customer_city ?? null, f.customer_postcode ?? null, f.customer_street ?? null, f.customer_house_number ?? null, f.customer_addition ?? null,
         f.invoice_number ?? null, f.invoice_date ?? null,
         f.delivery_text ?? null, f.vat_rate ?? null, f.seller_name ?? null, f.seller_address ?? null, f.kvk_number ?? null,
-        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, total, jobId);
+        f.btw_id ?? null, f.iban ?? null, f.payment_terms ?? null, f.reference ?? null, f.customer_email ?? null, total, jobId);
   }
   return getInvoiceForJob(jobId)!;
 };

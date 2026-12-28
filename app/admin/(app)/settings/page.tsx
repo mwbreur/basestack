@@ -45,6 +45,7 @@ import { Button } from "@/components/ui";
 import { BrandAutoUpload, BrandDeleteButton } from "@/components/BrandMediaControls";
 import { ThemePresets } from "@/components/ThemePresets";
 import { SettingsSearch } from "@/components/SettingsSearch";
+import { SettingsFoldControls } from "@/components/SettingsFoldControls";
 
 // Owner decision 2026-12-26: EVERY settings section is foldable — the Issue #24 §4 split
 // (required sections always open, optional ones collapsible) made the page inconsistent.
@@ -103,8 +104,12 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
         </p>
       </header>
 
-      {/* quick-find: filters the foldable sections below by any text they contain */}
-      <SettingsSearch />
+      {/* quick-find: filters the foldable sections below by any text they contain;
+          fold/unfold-all toggles every visible section (PersistDisclosure stores each state) */}
+      <div className="flex flex-wrap items-center gap-3">
+        <SettingsSearch />
+        <SettingsFoldControls lang={lang === "en" ? "en" : "nl"} />
+      </div>
 
       {/* ── contact & address ── */}
       <Card title="Contact & adres" hint={t(lang, "settings.contactHint")}>
