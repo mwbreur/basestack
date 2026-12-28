@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.14] — 2026-12-28
+
+Changes landed on `main` after [`v0.0.13`](https://github.com/mwbreur/basestack/releases/tag/v0.0.13):
+
+- **Unified motorcycle editor + profit/costs/stock tracking (PR #116)** — both motorcycle routes share
+  one editor (incl. the #102 options checklist). Private **purchase price, costs and potential profit**;
+  profit can be calculated from the selling price or solved backwards from a target profit; engine field
+  renamed *Motorinhoud*. Costs link to catalogue items (quantity required, stock vs. pending supplier
+  order, VAT-inclusive, prompt when missing). Stock movements and receipt of pending supplier orders are
+  tracked locally (no external requests). Service-line adds support per-item price/description prompts;
+  parts add/save buttons left-aligned. Three additive DB migrations (service prompts, catalogue links,
+  pending supplier orders) apply automatically on startup.
+
 ## [v0.0.13] — 2026-12-28
 
 Changes landed on `main` after [`v0.0.12`](https://github.com/mwbreur/basestack/releases/tag/v0.0.12):
