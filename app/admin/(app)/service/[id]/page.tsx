@@ -11,6 +11,7 @@ import { absPath } from "@/lib/absPath";
 import { addPartItemAction, addLaborItemAction, deleteJobItemAction, postInvoiceAction, saveInvoiceAction, deleteInvoiceAction, deleteServiceJobAction, applyTemplateToJobAction, setJobStatusAction, saveJobFieldValuesAction } from "../actions";
 import { site } from "@/lib/site";
 import { t } from "@/lib/admin-i18n";
+import { invoiceMailtoHref } from "@/lib/invoice-mail"; // shared mail-compose — never inline template fills on pages
 
 export const metadata = { title: "Service object — admin" };
 
@@ -206,7 +207,7 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
           {invoice && (
             <div className="ms-auto flex flex-wrap gap-2">
               <PopupLink href={absPath(`/admin/service/${jobId}/factuur`)} className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">{issued?t(lang, "service.printButton"):t(lang, "service.viewDraft")}</PopupLink>
-              {issued&&!credit&&<a href={`mailto:?subject=${encodeURIComponent(t(lang, "service.mailSubject").replace("{invoice}", factuurLabel).replace("{seller}", invoice.seller_name ?? ""))}&body=${encodeURIComponent(t(lang, "service.mailBody").replace("{customer}", invoice.customer_name?.trim() || t(lang, "service.mailCustomer")).replace("{invoice}", factuurLabel).replace("{jobId}", String(jobId)).replace("{amount}", fmtAmount(invoice.gross_cents)).replace("{seller}", invoice.seller_name ?? ""))}`}
+              {issued&&!credit&&<a href={invoiceMailtoHref(lang, {customerName: invoice.customer_name, number: factuurLabel, jobId, grossCents: invoice.gross_cents, sellerName: invoice.seller_name})}
                 className="px-4 py-2 rounded-lg bg-panel border border-edge text-white text-xs hover:border-volt/60 transition-colors">{t(lang, "service.mailButton")}</a>}
               {!issued&&<ConfirmForm action={deleteInvoiceAction as never} confirmMsg={t(lang, "service.deleteInvoiceConfirm").replace("{invoice}", factuurLabel)} className="ms-auto">
                 <input type="hidden" name="job_id" value={jobId} />
@@ -247,6 +248,9 @@ export default async function ServiceJobPage({ params,searchParams }: {searchPar
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblCustomerName")}</span>
                   <input name="customer_name" defaultValue={invoice?.customer_name ?? job.customer_name ?? ""} placeholder={t(lang, "service.phCustomerName")} maxLength={120} className={inp} /></label>
+                <label className="min-w-0 space-y-1 sm:col-span-2"><span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.lblCustomerEmail")}</span>
+                  <input name="customer_email" type="email" defaultValue={invoice?.customer_email ?? ""} placeholder={t(lang, "service.phCustomerEmail")} maxLength={120} className={inp} />
+                  <span className="text-[10px] text-body/60">{t(lang, "service.customerEmailHint")}</span></label>
                 <label className="min-w-0 space-y-1">
                   <span className="text-[11px] uppercase tracking-wide text-body">{t(lang, "service.customer_city")}</span>
                   <input name="customer_city" defaultValue={invoice?.customer_city ?? ""} maxLength={80} className={inp} />

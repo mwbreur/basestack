@@ -136,6 +136,11 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   const vatRaw = String(formData.get("vat_rate") ?? "").trim() || String(resolveVatRate());
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(vatRaw)||Number(vatRaw)>100)return
   const vatRate = Number(vatRaw);
+  // Invoice mailing (2026-12-28): recipient address for server-side factuur e-mail. A malformed
+  // address is stored as empty rather than rejected — the whole form must not fail on a typo,
+  // and the mailto fallback keeps working regardless.
+  const emailRaw = String(formData.get("customer_email") ?? "").trim().slice(0, 120);
+  const customerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : null;
   const address = {
     customer_city: text("customer_city", 80),
     customer_postcode: text("customer_postcode", 16),
@@ -147,6 +152,7 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   const city = [address.customer_postcode, address.customer_city].filter(Boolean).join(" ");
   saveInvoice(jobId, {
     customer_name: text("customer_name", 120),
+    customer_email: customerEmail,
     ...address,
     customer_address: [street, city].filter(Boolean).join(", ") || text("customer_address", 200),
     invoice_number: text("invoice_number", 40),

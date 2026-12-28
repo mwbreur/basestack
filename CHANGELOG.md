@@ -3,8 +3,25 @@
 All notable changes to BaseStack are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is semantic.
 **Release version source of truth:** the git tag (`v*`) + GitHub release are authoritative —
-the app is private (deployed via Docker/tarball, no registry), so `package.json`'s version is
+the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
+
+## [v0.0.11] — 2026-12-28
+
+Changes landed on `main` after [`v0.0.10`](https://github.com/mwbreur/basestack/releases/tag/v0.0.10):
+
+- **Server-side invoice mailing (PR #114)** — the "Verstuur" action on `/admin/invoices` now sends a
+  real e-mail over the SMTP config stored for the newsletter (Admin ▸ Nieuwsbrief) via a shared
+  `lib/invoice-mail.ts`, so the job page and the dedicated invoices page can never drift apart in
+  subject/body templates. The recipient address is frozen into the immutable invoice snapshot at
+  posting time — re-sends always use the address the factuur was issued with, never a later draft
+  edit. Invoices without an address, or installs without SMTP, fall back to a pre-filled `mailto:`.
+  New regression `scripts/test-invoice-mail.mjs` (injectable transport; suite now 50 scripts).
+- **Settings fold/unfold-all (PR #114)** — "Alles uitklappen" / "Alles inklappen" buttons next to the
+  quick-find field on `/admin/settings`; sections hidden by an active search filter are skipped, and
+  every state change persists through the existing disclosure storage (survives saves and reloads).
+- **Repository went public** — README roadmap wording, badge counts (regressions 32 → 50), release
+  links, and the dedicated-invoices row in the admin table refreshed to match reality.
 
 ## [v0.0.10] — 2026-12-27
 
