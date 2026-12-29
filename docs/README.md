@@ -20,7 +20,7 @@ Because GitHub Pages and GitHub Wiki are unavailable on private repos on a free 
 - [INSTALL.md](../INSTALL.md) — beginner-friendly setup from scratch
 - [DEPLOY.md](../DEPLOY.md) — hosting, VPS, reverse proxy, and invoice snapshot migrations
 - [CHANGELOG.md](../CHANGELOG.md) — full version history
-- [BaseStack Roadmap (Project #3)](https://github.com/users/mwbreur/projects/3)
+- [BaseStack Roadmap](../plan.md) — project plan, vision and working rules
 - [Discussions](https://github.com/mwbreur/basestack/discussions)
 - [Releases](https://github.com/mwbreur/basestack/releases)
 

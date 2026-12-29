@@ -15,7 +15,7 @@
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-better--sqlite3%20WAL-003b57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
-  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-50%20suites-22c55e?style=for-the-badge" />
+  <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-56%20suites-22c55e?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -249,5 +249,5 @@ The repository is public; the live project hub still lives right here inside Git
 ---
 
 <p align="center">
-  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.14">v0.0.14</a> (plus active hardening on <code>main</code>)
+  <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.16">v0.0.16</a> (plus active hardening on <code>main</code>)
 </p>
