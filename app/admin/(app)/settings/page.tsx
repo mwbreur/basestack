@@ -525,24 +525,24 @@ export default async function WebsiteSettingsPage({ searchParams }: { searchPara
       </div>
 
       {/* ── module toggles (issue #23 §1) ── */}
-      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen. Standaard zijn alles aan. De 'Aankondigingsbalk'-toggle hier verbergt de balk volledig, ook wanneer hij onder Uiterlijk › Aankondigingsbalk is ingeschakeld; die kaart regelt alleen de inhoud en het aan/uit van het bericht zelf.">
+      <Card title="Modules" hint="Verberg onderdelen van de openbare site — aangevinkt = verborgen, niet aangevinkt = zichtbaar (standaard). De 'Aankondigingsbalk'-toggle hier verbergt de balk volledig, ook wanneer hij onder Uiterlijk › Aankondigingsbalk is ingeschakeld; die kaart regelt alleen de inhoud en het aan/uit van het bericht zelf.">
         <form action={saveModulesAction} className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
               <input type="checkbox" name="inkoop" value="true" defaultChecked={isModuleDisabled("inkoop")} className="h-4 w-4 accent-volt" />
-              Inkoopformulier (verkoopmodaliteit)
+              Verberg inkoopformulier (verkoopmodaliteit)
             </label>
             <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
               <input type="checkbox" name="nieuws" value="true" defaultChecked={isModuleDisabled("nieuws")} className="h-4 w-4 accent-volt" />
-              Nieuwsfeed op de homepage
+              Verberg nieuwsfeed op de homepage
             </label>
             <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
               <input type="checkbox" name="blocks" value="true" defaultChecked={isModuleDisabled("blocks")} className="h-4 w-4 accent-volt" />
-              Homepage-blokken
+              Verberg homepage-blokken
             </label>
             <label className="flex items-center gap-2 text-sm text-body cursor-pointer">
               <input type="checkbox" name="announcement" value="true" defaultChecked={isModuleDisabled("announcement")} className="h-4 w-4 accent-volt" />
-              Aankondigingsbalk
+              Verberg aankondigingsbalk
             </label>
           </div>
           <div className="sm:col-span-2">
