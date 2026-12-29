@@ -6,6 +6,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [v0.0.16] — 2026-12-29
+
+Changes landed on `main` after [`v0.0.15`](https://github.com/mwbreur/basestack/releases/tag/v0.0.15):
+
+- **Module toggles made real + neutral default branding (PR #118)** — the *Nieuws* and *Blokken* toggles in
+  Admin → Modules were dead code; both now actually gate the homepage (news section, and all five block
+  sections: gallery/testimonials/faq/about/services). Checkbox labels state the semantics directly
+  (*"Verberg …"* — aangevinkt = verborgen). The wizard's *"Herstel standaardinstellingen"* now also clears
+  the browser-local `basestack.theme-preset` (localStorage), which previously repainted the dimmed preview
+  palette over fresh defaults on every load. All shipped MotoSchurink development assets (banner, logo,
+  favicon, showroom hero) are replaced with neutral placeholders that print their required dimensions, so
+  a reset-to-defaults install no longer falls back to our in-house branding.
+
+## [v0.0.15] — 2026-12-29
+
+Changes landed on `main` after [`v0.0.14`](https://github.com/mwbreur/basestack/releases/tag/v0.0.14):
+
+- **Motorcycle intake, customers, workshop orders, stock and sales connected (#117)** — recorded after the
+  fact: the tag was cut at `eeb50c0` without a changelog entry or metadata sync (fixed in v0.0.16).
+
 ## [v0.0.14] — 2026-12-28
 
 Changes landed on `main` after [`v0.0.13`](https://github.com/mwbreur/basestack/releases/tag/v0.0.13):
