@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 the app is self-hosted (deployed via Docker/tarball, no registry), so `package.json`'s version is
 not a publishing signal; it is kept in sync with the latest tag at release time. Issue #71.
 
+## [Unreleased]
+
+Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
+
+- **Session-cookie transport documented (PR #120, closes #119)** — docs-only: DEPLOY.md Part 3 gains a
+  "Session-cookie transport" subsection covering `COOKIE_SECURE` vs. `X-Forwarded-Proto` behaviour and the
+  warning against exposing an HTTP-only admin login to an untrusted network.
+- **README synced with shipped features** — admin table extended (customers/CRM, workshop motorcycles,
+  parts catalogue & supplier orders, homepage blocks, newsletter); inventory row gains the private
+  costs/profit editor; settings row documents module toggles and the wizard's preset-clearing reset (#118);
+  storefront section notes the admin-gated, module-hideable content; security section adds the
+  session-cookie note.
+
 ## [v0.0.16] — 2026-12-29
 
 Changes landed on `main` after [`v0.0.15`](https://github.com/mwbreur/basestack/releases/tag/v0.0.15):

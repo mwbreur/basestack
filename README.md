@@ -46,20 +46,26 @@
 - **Trade-in intake** (`/inkoop`) — multi-photo trade-in form with server-action body limits (up to `50mb` middleware cap) and aggregate upload validation.
 - **Workshop maintenance & contact** (`/onderhoud`, `/contact`, `/over`) — protected by a shared abuse-control layer (honeypot, duplicate fingerprints, per-client rate limits, and form-wide circuit breakers).
 - **Legal pages** (`/privacy`, `/voorwaarden`) — editable directly from the admin panel.
+- **Admin-gated content** — news highlights and the five homepage block sections (gallery, testimonials, FAQ, about, services) are managed from the back office; the Admin → Modules toggles hide them instantly, no restart needed (#118).
 
 ### Admin Back Office (`/admin`)
 | Module | Route | What you can manage |
 |---|---|---|
 | **Dashboard** | `/admin` | At-a-glance operational overview |
-| **Inventory** | `/admin/bikes` | Full CRUD, photo uploads via `sharp`, pricing, status, plus admin-only `frame_number` and `kenteken` fields |
+| **Inventory** | `/admin/bikes` | Full CRUD, photo uploads via `sharp`, pricing, status, private purchase price / costs / potential profit (unified editor), plus admin-only `frame_number` and `kenteken` fields |
 | **Trade-in Inbox** | `/admin/inkoop` | Review incoming trade-in requests, approve/reject, update stock |
+| **Customers & CRM** | `/admin/crm`, `/admin/customers` | Lead follow-ups and customer records — the sales cycle from enquiry to sold bike (#117) |
+| **Workshop Motorcycles** | `/admin/workshop` | Workshop-focused motorcycle view tied to work orders and customers (#117) |
+| **Parts Catalogue** | `/admin/parts` | Stock items, catalogue links on cost lines, pending supplier orders with local receipt tracking (#116) |
 | **Appointments** | `/admin/afspraken` | Configurable service types, durations, buffers, capacity checks, DST-safe `Europe/Amsterdam` quarter-hour slots, cancellation capacity release, optional reminder emails |
 | **Service & Invoices** | `/admin/service` | Work orders, parts/labor lines, concept review, immutable invoice issuance, e-mail the factuur (SMTP or mailto fallback), and full credit notes |
 | **Invoices** | `/admin/invoices` | Search, print, and mail-resend every issued invoice and credit note — guarded by the `invoices` area, so sales roles get a complete invoice workflow without workshop access |
 | **News** | `/admin/nieuws` | Publish updates with resized image uploads |
+| **Homepage Blocks** | `/admin/blokken` | Gallery, testimonials, FAQ, about & services sections — each hideable via Admin → Modules (#118) |
+| **Newsletter** | `/admin/nieuwsbrief` | Newsletter recipients and sends |
 | **Opening Hours** | `/admin/uren` | Weekly schedule driving live open/closed indicators |
 | **Terms** | `/admin/voorwaarden` | Edit public terms & conditions without redeploying |
-| **Settings** | `/admin/settings` | Contact info, KvK/BTW, IBAN, social links, logo/favicon/banner, and 4 runtime CSS color variables (`volt`, `ink`, `panel`, `edge`) |
+| **Settings** | `/admin/settings` | Contact info, KvK/BTW, IBAN, social links, logo/favicon/banner uploads, 4 runtime CSS color variables (`volt`, `ink`, `panel`, `edge`), the Modules card (Inkoop / Nieuws / Blokken / Aankondiging toggles) and the storefront customizer — its *reset to defaults* also clears the browser-local theme preset (#118) |
 | **Passkeys** | `/admin/passkeys` | WebAuthn passkey enrollment and management |
 
 ### Everyday Use Cases
@@ -160,6 +166,7 @@ See **[DEPLOY.md#invoice-snapshots](./DEPLOY.md#invoice-snapshots)** for full ba
 - **SQLite-backed WebAuthn challenges** — ceremony-keyed, atomic consume-once with expiry (no process-memory `globalThis` Maps).
 - **Per-client form quotas + circuit breakers** — `lib/abuse.ts` keys buckets by installation-secret HMAC of the trusted socket peer (`BASESTACK_TRUSTED_PROXY`), preventing spoofing and single-visitor starvation, with a `10×` form-wide ceiling on contact, trade-in, and newsletter forms.
 - **Upload & dependency hardening** — MIME/dimension checks via `sharp`, `50mb` middleware body cap, and `package.json` overrides pinning patched `postcss` and `sharp`.
+- **Session-cookie transport** — the cookie's `Secure` flag follows `COOKIE_SECURE` or the proxy's `X-Forwarded-Proto`; internet-facing installs must terminate TLS and set `COOKIE_SECURE=true` ([DEPLOY.md](./DEPLOY.md) Part 3).
 - **No tracked secrets** — `data/.secret` is generated per environment and excluded from git.
 
 ---
