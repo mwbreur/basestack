@@ -52,6 +52,10 @@ export default async function Home() {
   const customHero = pickedHero || (fs.existsSync(heroUpload) ? mediaUrl("hero.webp") : null);
   const heroUrl = customHero || (fs.existsSync(brandBanner) ? absPath("/banner.jpg") : null);
   const canSell = !isModuleDisabled("inkoop");
+  // Module toggles (settings → Overig → Modules): checked = hidden. Gate the homepage
+  // news feed and the owner-managed content blocks on them so those toggles are real.
+  const showNews = !isModuleDisabled("nieuws");
+  const showBlocks = !isModuleDisabled("blocks");
   // Showroom trust bar: owner-editable (trust_enabled/trust_1..3); empty fields keep the i18n
   // defaults, and {city} in any custom text resolves to the configured city.
   const trustEnabled = String(getSetting("trust_enabled") ?? "on").trim() !== "off";
@@ -141,7 +145,7 @@ export default async function Home() {
       {showroom && canSell && <ShowroomSellBanner lang={lang} />}
 
       {/* News — managed at /admin/nieuws */}
-      {nieuws.length > 0 && (
+      {showNews && nieuws.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.newsTitle")}</h2>
           {/* "news-grid" is the wizard's column-count hook (layout_grid / layout_mobile_cols). */}
@@ -158,14 +162,14 @@ export default async function Home() {
       )}
 
       {/* Issue #37: owner-managed content blocks — each section renders only when it has enabled items */}
-      {blocks.gallery.some((b) => b.image_path) && (
+      {showBlocks && blocks.gallery.some((b) => b.image_path) && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksGallery")}</h2>
           <BlockGallery lang={lang} items={blocks.gallery.filter((b) => b.image_path).map((b) => ({ src: mediaUrl(b.image_path!)!, alt: b.title?.trim() || t(lang, "home.blocksImageAlt") }))} />
         </section>
       )}
 
-      {blocks.testimonial.length > 0 && (
+      {showBlocks && blocks.testimonial.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksTestimonials")}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -182,7 +186,7 @@ export default async function Home() {
         </section>
       )}
 
-      {blocks.faq.length > 0 && (
+      {showBlocks && blocks.faq.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksFaq")}</h2>
           <div className="rounded-xl border border-edge bg-panel px-6">
@@ -199,14 +203,14 @@ export default async function Home() {
         </section>
       )}
 
-      {blocks.about[0]?.body && (
+      {showBlocks && blocks.about[0]?.body && (
         <section className="mt-14 grid gap-6 md:grid-cols-[1fr_1.25fr] items-start">
           <h2 className="font-display text-2xl font-bold md:sticky md:top-20">{t(lang, "home.blocksAbout")}</h2>
           <div className="text-sm text-body leading-relaxed whitespace-pre-line">{blocks.about[0]?.body}</div>
         </section>
       )}
 
-      {blocks.service.length > 0 && (
+      {showBlocks && blocks.service.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-2xl font-bold mb-4">{t(lang, "home.blocksServices")}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

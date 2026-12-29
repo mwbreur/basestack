@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/admin-i18n";
 import type { AdminLang } from "@/lib/admin-i18n";
 import { Button } from "@/components/ui";
+import { THEME_PRESET_KEY, applyPreset } from "@/lib/theme-presets";
 import { HelpHint } from "@/components/HelpHint";
 import { labelCls } from "@/lib/ui";
 import { FX_DEFAULTS, FX_FIELDS } from "@/lib/storefront-playground";
@@ -768,8 +769,20 @@ export function StorefrontWizard({ initial, lang, onPublish, onReset, brandAsset
         </div>
       </form>
 
-      {/* reset-to-defaults — sibling form (forms cannot nest); storefront_theme="" clears the bridge */}
-      <form action={onReset} className="flex items-center gap-2 border-t border-edge pt-3">
+      {/* reset-to-defaults — sibling form (forms cannot nest); storefront_theme="" clears the bridge.
+          The server action cannot reach browser state, so clear THIS browser's stored theme-preset
+          preview too: PRESET_BOOT replays it with !important on every load, which would otherwise
+          keep overriding the reset palette and make the reset look like it did nothing. */}
+      <form
+        action={onReset}
+        className="flex items-center gap-2 border-t border-edge pt-3"
+        onSubmit={() => {
+          try {
+            localStorage.setItem(THEME_PRESET_KEY, "default");
+            applyPreset(document.documentElement, "default");
+          } catch { /* private mode: nothing is stored anyway */ }
+        }}
+      >
         <input type="hidden" name="storefront_theme" value="" />
         <Button type="submit" variant="danger">{t(lang, "wiz.reset")}</Button>
         {dirty && <span className="text-[10px] text-body/60">{t(lang, "wiz.unsaved")}</span>}
