@@ -124,6 +124,14 @@ Shared-hosting caveat: your host's own reverse proxy may cap request bodies (ngi
 
 ## Part 3 — HTTPS (the padlock)
 
+### Session-cookie transport
+
+BaseStack supports direct HTTP access for trusted local/LAN installations. When `COOKIE_SECURE` is unset, the session cookie follows the request's `X-Forwarded-Proto` value when present; without that header it is not marked `Secure` so browsers can send it back over direct HTTP.
+
+**Do not expose an HTTP-only admin login to an untrusted network.** On plain HTTP, an on-path observer can capture and replay the session cookie. `HttpOnly` prevents JavaScript access; it does not encrypt network traffic.
+
+For an internet-facing deployment, terminate TLS at your reverse proxy and set `COOKIE_SECURE=true` in the application environment (as shown in Part 1.3). The proxy must send `X-Forwarded-Proto: https`. If you deliberately use direct HTTP on an isolated LAN, understand that admin credentials and session cookies are not protected in transit; restrict network access accordingly. Do not set `COOKIE_SECURE=true` for a direct-HTTP deployment unless clients actually connect over HTTPS, because browsers will withhold Secure cookies on HTTP.
+
 **If your host offers "Let's Encrypt / free SSL" in the panel** (most do): click it for your domain. Done.
 
 ### Client identity for public forms
