@@ -74,12 +74,26 @@ async function renderOutputs(buf: Buffer): Promise<{ full: Buffer; thumb: Buffer
 }
 
 export async function saveUploadedFile(file: File, sub: string): Promise<ProcessedUpload> {
+  const prepared=await preparePhoto(file);
+  return prepared(sub);
+}
+
+// Decode before entering a synchronous database transaction. The caller can then
+// write both renditions to the correct motorcycle folder once the ID is known.
+export async function preparePhoto(file:File) {
   if (!ALLOWED.has(file.type)) throw new Error(`Ondersteund type: ${file.type || "onbekend"}`);
   const buf = Buffer.from(await file.arrayBuffer());
   if (buf.byteLength < 1_000) throw new Error("Bestand te klein");
   if (buf.byteLength > 25 * 1024 * 1024) throw new Error("Bestand te groot (max 25MB)");
 
   await acquireSlot();
+  try {
+    const {full,thumb}=await renderOutputs(buf);
+    const name=file.name;
+    return (sub:string)=>writePhoto(sub,full,thumb,name);
+  } finally {releaseSlot();}
+}
+function writePhoto(sub:string,full:Buffer,thumb:Buffer,originalName:string):ProcessedUpload{
   const id = crypto.randomBytes(8).toString("hex");
   const dir = path.join(UPLOAD_ROOT, sub);
   const suffix = crypto.randomBytes(4).toString("hex"); // unique temp names → no clobbering under concurrency
@@ -90,9 +104,6 @@ export async function saveUploadedFile(file: File, sub: string): Promise<Process
   let publishedFull = false;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    // Render BOTH outputs before touching the filesystem: a thumbnail failure here means
-    // nothing was ever written (no orphaned full image).
-    const { full, thumb } = await renderOutputs(buf);
     // Write temps, then publish atomically via rename (same dir → same filesystem).
     fs.writeFileSync(fullTmp, full);
     fs.writeFileSync(thumbTmp, thumb);
@@ -101,7 +112,7 @@ export async function saveUploadedFile(file: File, sub: string): Promise<Process
     fs.renameSync(thumbTmp, path.join(UPLOAD_ROOT, thumbRel));
     // Best-effort sidecar so the Huisstijl picker can show the ORIGINAL filename instead of a hash.
     try {
-      const name = String(file.name ?? "").trim().slice(0, 120);
+      const name = sub.startsWith("brand/") ? String(originalName ?? "").trim().slice(0, 120) : "";
       if (name) fs.writeFileSync(path.join(dir, `${id}.meta.json`), JSON.stringify({ name, at: new Date().toISOString() }));
     } catch { /* labels are a nicety — never fail an upload over them */ }
     return { relPath: fullRel, bytes: full.byteLength };
@@ -113,8 +124,6 @@ export async function saveUploadedFile(file: File, sub: string): Promise<Process
       try { fs.rmSync(p, { force: true }); } catch { /* best effort */ }
     }
     throw e;
-  } finally {
-    releaseSlot();
   }
 }
 

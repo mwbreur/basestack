@@ -1,14 +1,17 @@
 "use server";
 
+import {updateWorkStatus} from "@/lib/showroom";
+import {db,BikeCostError,settled} from "@/lib/db";
+import {intake} from "@/lib/orders";
 import { post } from "@/lib/invoices";
 import { resolveVatRate } from "@/lib/invoice-defaults";
 import { revalidatePath } from "next/cache";
 import { actionRedirect } from "@/lib/actionRedirect";
 import { requirePerm } from "@/lib/auth";
 import {
-  createServiceJob, deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
+  deleteServiceJob, addPartToJob, addLaborToJob, deleteJobItem,
   saveInvoice, deleteInvoice,
-  applyTemplateToJob, listTemplateItems, listJobTemplates, setJobStatus, listJobStatuses,
+  applyTemplateToJob, listTemplateItems, listJobTemplates, listJobStatuses,
   listJobFieldDefs, setJobFieldValue, getAdminLang,
 } from "@/lib/db";
 import { t } from "@/lib/admin-i18n";
@@ -20,34 +23,7 @@ const toCents = (v: FormDataEntryValue | null): number => {
 };
 
 const jobPath = (jobId: number) => `/admin/service/${jobId}`;
-const revalidateJob = (jobId: number) => { revalidatePath(jobPath(jobId)); revalidatePath("/admin/service"); };
-
-/** Create a service job (repair/APK/work order). Customer name optional — empty means "nobody".
- *  Issue #23 §2: an optional template_id pre-fills the job with the template's items
- *  (validated before the job row is created so a bad id can't leave a blank job behind). */
-export async function createServiceJobAction(formData: FormData): Promise<void> {
-  const { username } = await requirePerm("jobs");
-  const lang = getAdminLang(username);
-  const bikeRaw = String(formData.get("bike_id") ?? "");
-  const bikeId = bikeRaw !== "" && Number.isFinite(Number(bikeRaw)) ? Number(bikeRaw) : null;
-  const customerName = String(formData.get("customer_name") ?? "").trim().slice(0, 120) || null;
-  const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
-  const templateRaw = String(formData.get("template_id") ?? "");
-  let templateId: number | null = null;
-  if (templateRaw !== "") {
-    const parsed = Number(templateRaw);
-    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(t(lang, "service.invalidTemplateId"));
-    templateId = Math.trunc(parsed);
-    const items = listTemplateItems(templateId);
-    if (items.length === 0) throw new Error(t(lang, "service.templateNotFound"));
-  }
-  const id = createServiceJob(bikeId, customerName, description);
-  if (templateId !== null) applyTemplateToJob(id, templateId); // copies template items into the job
-  revalidatePath("/admin/service");
-  // jump straight into the new job so parts/labor can be added immediately
-  const { redirect } = await import("next/navigation");
-  await actionRedirect(jobPath(id));
-}
+const revalidateJob = (jobId: number) => { revalidatePath(jobPath(jobId)); revalidatePath("/admin/service");revalidatePath("/admin/workshop","layout");revalidatePath("/admin/customers","layout"); };
 
 /** Issue #23 §2: apply a saved job template to an existing job (adds its items). */
 export async function applyTemplateToJobAction(formData: FormData): Promise<void> {
@@ -57,6 +33,7 @@ export async function applyTemplateToJobAction(formData: FormData): Promise<void
   const templateId = Number(formData.get("template_id"));
   if (!Number.isFinite(jobId) || jobId <= 0) throw new Error(t(lang, "service.invalidJobId"));
   if (!Number.isFinite(templateId) || templateId <= 0) throw new Error(t(lang, "service.invalidTemplateId"));
+  if(settled(jobId)||intake(jobId)?.internal)return;
   applyTemplateToJob(Math.trunc(jobId), Math.trunc(templateId));
   revalidatePath(jobPath(Math.trunc(jobId)));
 }
@@ -64,7 +41,7 @@ export async function applyTemplateToJobAction(formData: FormData): Promise<void
 /** Issue #23 §4: move a job to another configured workflow status. Enforcement lives in
  *  setJobStatus (lib/db.ts): a status blocks moves only when its admin defined outgoing
  *  transitions; the card on the job page only offers the allowed targets. */
-export async function setJobStatusAction(formData: FormData): Promise<void> {
+export async function setJobStatusAction(formData: FormData) {
   const { username } = await requirePerm("jobs");
   const lang = getAdminLang(username);
   const jobId = Number(formData.get("job_id"));
@@ -73,17 +50,22 @@ export async function setJobStatusAction(formData: FormData): Promise<void> {
   if (!Number.isFinite(statusId) || statusId <= 0) throw new Error(t(lang, "service.invalidStatusId"));
   const target = listJobStatuses().find((s) => s.id === Math.trunc(statusId));
   if (!target) throw new Error(t(lang, "service.statusNotConfigured"));
-  setJobStatus(Math.trunc(jobId), target.name);
+  try{updateWorkStatus.immediate(Math.trunc(jobId), target.name, username)}
+  catch(e){return {error:e instanceof BikeCostError?t(lang,"bikes."+e.message):t(lang,"service.invalidStatusId")}}
+  revalidatePath("/admin/parts");
+  revalidatePath("/admin/bikes","layout");
+  revalidatePath("/admin");
   revalidatePath(jobPath(Math.trunc(jobId)));
-  revalidatePath("/admin/service");
+  revalidatePath("/admin/service");revalidatePath("/admin/workshop","layout");revalidatePath("/admin/customers","layout");
 }
 
 export async function deleteServiceJobAction(formData: FormData): Promise<void> {
   await requirePerm("jobs");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
+  if(settled(id)||intake(id))return;
   deleteServiceJob(id);
-  revalidatePath("/admin/service");
+  revalidatePath("/admin/service");revalidatePath("/admin/workshop","layout");revalidatePath("/admin/customers","layout");
 }
 
 /** Add a catalog part (with quantity) to a job. */
@@ -93,6 +75,7 @@ export async function addPartItemAction(formData: FormData): Promise<void> {
   const partId = Number(formData.get("part_id"));
   const qty = Math.max(1, Math.round(Number(formData.get("qty") ?? 1)) || 1);
   if (!Number.isFinite(jobId) || !Number.isFinite(partId)) return;
+  if(settled(jobId)||intake(jobId)?.internal)return;
   try { addPartToJob(jobId, partId, qty, String(formData.get("part_price") ?? ""), String(formData.get("part_description") ?? "")); } catch { return; }
   revalidateJob(jobId);
 }
@@ -103,6 +86,7 @@ export async function addLaborItemAction(formData: FormData): Promise<void> {
   const jobId = Number(formData.get("job_id"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 200);
   if (!Number.isFinite(jobId) || !label) return;
+  if(settled(jobId)||intake(jobId)?.internal)return;
   addLaborToJob(jobId, label, toCents(formData.get("cost")));
   revalidateJob(jobId);
 }
@@ -112,6 +96,7 @@ export async function deleteJobItemAction(formData: FormData): Promise<void> {
   const itemId = Number(formData.get("item_id"));
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(itemId) || !Number.isFinite(jobId)) return;
+  if(settled(jobId)||intake(jobId)?.internal||!db.prepare("SELECT 1 FROM service_job_items WHERE job_id=? AND id=?").get(jobId,itemId))return;
   deleteJobItem(itemId);
   revalidateJob(jobId);
 }
@@ -122,6 +107,7 @@ export async function postInvoiceAction(data:FormData){
  const id=Number(data.get("invoice_id"))
  const kind=data.get("kind")
  if(!Number.isSafeInteger(jobId)||!Number.isSafeInteger(id)||(kind!=="invoice"&&kind!=="credit"))return
+ if(settled(jobId)||intake(jobId)?.internal)return;
  const result=post(jobId,id,kind==="credit",String(data.get("version")))
  revalidateJob(jobId)
  await actionRedirect(jobPath(jobId)+"?posting="+result)
@@ -150,6 +136,7 @@ export async function saveInvoiceAction(formData: FormData): Promise<void> {
   };
   const street = [address.customer_street, address.customer_house_number, address.customer_addition].filter(Boolean).join(" ");
   const city = [address.customer_postcode, address.customer_city].filter(Boolean).join(" ");
+  if(settled(jobId)||intake(jobId)?.internal)return;
   saveInvoice(jobId, {
     customer_name: text("customer_name", 120),
     customer_email: customerEmail,
@@ -174,6 +161,7 @@ export async function deleteInvoiceAction(formData: FormData): Promise<void> {
   await requirePerm("invoices");
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId)) return;
+  if(settled(jobId))return;
   deleteInvoice(jobId);
   revalidateJob(jobId);
 }
@@ -186,6 +174,7 @@ export async function saveJobFieldValuesAction(formData: FormData): Promise<void
   const lang = getAdminLang(username);
   const jobId = Number(formData.get("job_id"));
   if (!Number.isFinite(jobId) || jobId <= 0) throw new Error(t(lang, "service.invalidJobId"));
+  if(settled(jobId))return;
   const id = Math.trunc(jobId);
   for (const d of listJobFieldDefs()) {
     setJobFieldValue(id, d.field_key, String(formData.get(`def_${d.id}`) ?? ""));

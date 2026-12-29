@@ -54,13 +54,13 @@ ok("nav.templates is translated in both admin locales");
 
 const svcActions = read("app/admin/(app)/service/actions.ts");
 assert.match(svcActions, /applyTemplateToJobAction/, "service actions expose the apply-template action");
-assert.match(svcActions, /template_id/, "createServiceJobAction reads a template_id");
+assert.match(read("lib/orders.ts"), /template_id/, "saveOrder reads a template_id");
 assert.ok((svcActions.match(/requirePerm\("jobs"\)/g) ?? []).length >= 5, "every service mutator has a requirePerm('jobs') gate");
 ok("service actions wire template application through the jobs permission");
 
 const svcPage = read("app/admin/(app)/service/page.tsx");
 assert.match(svcPage, /listJobTemplates/, "service index lists templates for pre-filling");
-assert.match(svcPage, /template_id/, "create-job form carries a template_id field");
+assert.match(read("app/admin/(app)/service/OrderForm.tsx"), /template_id/, "create-job form carries a template_id field");
 ok("new-job form offers template pre-fill");
 
 const jobPage = read("app/admin/(app)/service/[id]/page.tsx");

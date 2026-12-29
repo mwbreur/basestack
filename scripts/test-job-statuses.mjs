@@ -69,12 +69,15 @@ ok("statuses mutations are jobs-gated (same guard as the other service actions)"
 // ── 2. behavior: full lifecycle against a disposable install ──────────────────────────────
 const os = await import("node:os");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "basestack-statuses-"));
+process.env.BASESTACK_DB_FILE=path.join(tmp,'status-test.db');
 process.chdir(tmp); // re-point the env at the disposable DB before lib/db.ts is imported
 
 try {
   const db = await import(pathToFileURL(path.join(root, "lib", "db.ts")).href);
 
-  // fresh install: no statuses configured → a job status is NULL (untracked default)
+  assert.deepEqual(db.listJobStatuses().map(s=>s.name),["Aangemeld","Diagnose","Wacht op goedkeuring","Wacht op onderdelen","In behandeling","Gereed","Afgehaald","Geannuleerd"]);
+  for(const s of db.listJobStatuses())db.deleteJobStatus(s.id);
+  // user-cleared catalogue: no statuses configured → a job status is NULL (untracked default)
   const jobId = db.createServiceJob(null, "Cust A", "Bremsen");
   assert.equal(db.getServiceJob(jobId).status, null, "new job starts with NULL status (no statuses configured)");
   assert.throws(() => db.setJobStatus(jobId, "Onderweg"), /niet geconfigureerd/, "unknown status name is rejected");

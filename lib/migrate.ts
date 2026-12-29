@@ -157,6 +157,151 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "bike_costs", "pending", "INTEGER NOT NULL DEFAULT 0 CHECK(pending IN (0,1))");
     },
   },
+  {
+    name: "customer-directory",
+    up: (db) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS customers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        first_name TEXT NOT NULL, last_name TEXT NOT NULL, company TEXT NOT NULL,
+        phone TEXT NOT NULL, email TEXT NOT NULL, city TEXT NOT NULL, postcode TEXT NOT NULL,
+        street TEXT NOT NULL, house_number TEXT NOT NULL, addition TEXT NOT NULL, notes TEXT NOT NULL,
+        name_key TEXT NOT NULL, phone_key TEXT NOT NULL, email_key TEXT NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        CHECK (first_name <> '' OR last_name <> '' OR company <> '')
+      );
+      CREATE INDEX IF NOT EXISTS customer_names ON customers(name_key);
+      CREATE INDEX IF NOT EXISTS customer_phones ON customers(phone_key);
+      CREATE INDEX IF NOT EXISTS customer_emails ON customers(email_key);`);
+    },
+  },
+  {
+    name: "motorcycle-registration",
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS bike_registration(
+        bike_id INTEGER PRIMARY KEY REFERENCES bikes(id) ON DELETE CASCADE,
+        owner TEXT NOT NULL CHECK(owner IN ('company','customer','unknown')),
+        purpose TEXT NOT NULL CHECK(purpose IN ('stock','workshop','personal','parts')),
+        customer_id INTEGER REFERENCES customers(id) ON DELETE RESTRICT,
+        imported INTEGER NOT NULL, foreign_plate TEXT NOT NULL, country TEXT NOT NULL,
+        notes TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+        archived INTEGER NOT NULL DEFAULT 0,
+        CHECK(customer_id IS NULL OR owner='customer'),
+        CHECK(owner='company' OR purpose='workshop')
+      );
+      CREATE INDEX IF NOT EXISTS registration_customer ON bike_registration(customer_id);
+      CREATE TABLE IF NOT EXISTS bike_owners(
+        id INTEGER PRIMARY KEY, bike_id INTEGER NOT NULL REFERENCES bikes(id) ON DELETE RESTRICT,
+        owner TEXT NOT NULL, customer_id INTEGER REFERENCES customers(id),
+        since INTEGER NOT NULL DEFAULT (unixepoch()), ended INTEGER
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS current_owner ON bike_owners(bike_id) WHERE ended IS NULL;
+      CREATE VIEW IF NOT EXISTS sales_stock AS SELECT b.* FROM bikes b LEFT JOIN bike_registration r ON r.bike_id=b.id
+        WHERE r.bike_id IS NULL OR (r.owner='company' AND r.purpose='stock' AND r.archived=0);
+      CREATE VIEW IF NOT EXISTS public_bikes AS SELECT id,slug,make,model,year,price_cents,mileage,engine_cc,power_kw,status,description,
+        '' frame_number,'' kenteken,created_at,category_id,hidden FROM sales_stock WHERE hidden=0;`);
+    },
+  },
+  {
+    name: "work-order-intake",
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS work_links(
+        job_id INTEGER PRIMARY KEY REFERENCES service_jobs(id) ON DELETE CASCADE,
+        customer_id INTEGER REFERENCES customers(id) ON DELETE RESTRICT,
+        internal INTEGER NOT NULL DEFAULT 0 CHECK(internal IN (0,1)),
+        reading INTEGER, unit TEXT NOT NULL DEFAULT 'km', fuel TEXT, keys INTEGER,
+        damage TEXT NOT NULL DEFAULT '', remarks TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE INDEX IF NOT EXISTS work_by_customer ON work_links(customer_id);
+      CREATE INDEX IF NOT EXISTS work_by_bike ON service_jobs(bike_id);
+      CREATE TABLE IF NOT EXISTS intake_photos(
+        id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES service_jobs(id) ON DELETE CASCADE,
+        path TEXT NOT NULL UNIQUE
+      );
+      CREATE TABLE IF NOT EXISTS job_statuses(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0
+      );`);
+      if (!db.prepare("SELECT 1 FROM job_statuses LIMIT 1").get()) {
+        const insert=db.prepare("INSERT INTO job_statuses(name,position) VALUES(?,?)");
+        ["Aangemeld","Diagnose","Wacht op goedkeuring","Wacht op onderdelen","In behandeling","Gereed","Afgehaald","Geannuleerd"]
+          .forEach((name,index)=>insert.run(name,index));
+      }
+    },
+  },
+  {
+    name: "odometer-and-internal-costs",
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS odometer (
+        id INTEGER PRIMARY KEY, bike_id INTEGER NOT NULL REFERENCES bikes(id),
+        job_id INTEGER REFERENCES service_jobs(id), reading INTEGER NOT NULL CHECK(reading>=0),
+        unit TEXT NOT NULL CHECK(unit IN ('km','mi')), km INTEGER NOT NULL,
+        source TEXT NOT NULL, recorded_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        reason TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS readings_for_bike ON odometer(bike_id,id);
+      CREATE TABLE IF NOT EXISTS work_costs (
+        job_id INTEGER NOT NULL REFERENCES service_jobs(id), bike_id INTEGER NOT NULL REFERENCES bikes(id),
+        position INTEGER NOT NULL, description TEXT NOT NULL, cents INTEGER NOT NULL CHECK(cents>=0),
+        part_id INTEGER REFERENCES parts_catalog(id) ON DELETE RESTRICT,
+        qty INTEGER NOT NULL CHECK(qty>0), pending INTEGER NOT NULL CHECK(pending IN (0,1)),
+        PRIMARY KEY(job_id,position)
+      );
+      CREATE INDEX IF NOT EXISTS costs_for_bike ON work_costs(bike_id);
+      CREATE TABLE IF NOT EXISTS bike_time (
+        bike_id INTEGER NOT NULL REFERENCES bikes(id), job_id INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL, description TEXT NOT NULL, hundredths INTEGER NOT NULL CHECK(hundredths>0),
+        rate INTEGER NOT NULL CHECK(rate>=0), deduct INTEGER NOT NULL CHECK(deduct IN (0,1)),
+        PRIMARY KEY(bike_id,job_id,position)
+      );
+      CREATE TABLE IF NOT EXISTS void_work (job_id INTEGER PRIMARY KEY REFERENCES service_jobs(id));
+      `);
+      if(db.prepare("SELECT 1 FROM pragma_table_info('service_jobs') WHERE name='status'").get())
+        db.exec(`INSERT OR IGNORE INTO void_work SELECT j.id FROM service_jobs j JOIN work_links w ON w.job_id=j.id JOIN job_statuses s ON s.id=j.status
+        WHERE w.internal=1 AND s.name='Geannuleerd';`);
+      if (!db.prepare("SELECT 1 FROM odometer LIMIT 1").get()) {
+        db.exec(`INSERT INTO odometer(bike_id,reading,unit,km,source,recorded_at)
+          SELECT id,mileage,'km',mileage,'registration',created_at FROM bikes;
+          INSERT INTO odometer(bike_id,job_id,reading,unit,km,source,recorded_at)
+          SELECT b.id,j.id,w.reading,w.unit,ROUND(w.reading*CASE w.unit WHEN 'mi' THEN 1.609344 ELSE 1 END),'intake',j.created_at
+          FROM work_links w JOIN service_jobs j ON j.id=w.job_id JOIN bikes b ON b.id=j.bike_id
+          WHERE w.reading IS NOT NULL ORDER BY j.created_at,j.id;`);
+      }
+    },
+  },
+  {
+    name: "motorcycle-transactions",
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS bike_deals (
+        id INTEGER PRIMARY KEY,
+        bike_id INTEGER NOT NULL REFERENCES bikes(id),
+        kind TEXT NOT NULL CHECK(kind IN ('purchase','trade','sale')),
+        day TEXT NOT NULL,
+        customer_id INTEGER REFERENCES customers(id),
+        amount INTEGER NOT NULL CHECK(amount>=0),
+        currency TEXT NOT NULL,
+        purchase INTEGER, expenses INTEGER, margin INTEGER,
+        destination TEXT NOT NULL, snapshot TEXT NOT NULL,
+        actor TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch())
+      );
+      CREATE INDEX IF NOT EXISTS deals_for_bike ON bike_deals(bike_id,id);
+      CREATE TABLE IF NOT EXISTS settled_jobs (
+        job_id INTEGER PRIMARY KEY REFERENCES service_jobs(id),
+        deal_id INTEGER NOT NULL REFERENCES bike_deals(id)
+      );`);
+    },
+  },
+  {
+    name: "motorcycle-intake",
+    up(db) {
+      db.exec("CREATE TABLE IF NOT EXISTS bike_makes(name TEXT PRIMARY KEY COLLATE NOCASE)");
+      // Amsterdam is UTC+1 at the turn of the year. Leave old records intact.
+      for (const [name, event] of [["insert","INSERT"],["update","UPDATE OF year"]]) {
+        db.exec(`CREATE TRIGGER IF NOT EXISTS bike_year_${name} BEFORE ${event} ON bikes
+          WHEN typeof(NEW.year)<>'integer' OR NEW.year<1900 OR NEW.year>CAST(strftime('%Y','now','+1 hour') AS INTEGER)
+          BEGIN SELECT RAISE(ABORT,'invalid bike production year'); END;`);
+      }
+    },
+  },
 ];
 
 /**

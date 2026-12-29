@@ -31,12 +31,15 @@ export default async function PartsPage({searchParams}: {searchParams:Promise<{s
   const { username } = await requireAreaPage("inventory");
   const lang = getAdminLang(username);
   const catalog = listCatalog();
-  const linked = new Set((db.prepare("SELECT DISTINCT part_id FROM bike_costs WHERE part_id IS NOT NULL").all() as {part_id:number}[]).map(r=>r.part_id));
-  const orders = db.prepare(`SELECT c.bike_id, c.position, c.qty, c.description, c.cents,
-    b.make, b.model, p.name, p.wholesaler_url FROM bike_costs c
+  const linked = new Set((db.prepare("SELECT DISTINCT part_id FROM bike_costs WHERE part_id IS NOT NULL UNION SELECT part_id FROM work_costs WHERE part_id IS NOT NULL").all() as {part_id:number}[]).map(r=>r.part_id));
+  const orders = db.prepare(`SELECT c.job_id,c.bike_id, c.position, c.qty, c.description, c.cents,
+    b.make, b.model, p.name, p.wholesaler_url FROM (
+      SELECT 0 job_id,bike_id,position,qty,description,cents,part_id,pending FROM bike_costs
+      UNION ALL SELECT job_id,bike_id,position,qty,description,cents,part_id,pending FROM work_costs WHERE job_id NOT IN (SELECT job_id FROM void_work)
+    ) c
     JOIN bikes b ON c.bike_id=b.id JOIN parts_catalog p ON c.part_id=p.id
     WHERE c.pending=1 ORDER BY c.bike_id,c.position`).all() as {
-      bike_id:number;position:number;qty:number;description:string;cents:number;
+      job_id:number;bike_id:number;position:number;qty:number;description:string;cents:number;
       make:string;model:string;name:string;wholesaler_url:string;
     }[];
   const history = db.prepare(`SELECT a.action,a.actor, a.target, a.created_at,
@@ -58,13 +61,15 @@ export default async function PartsPage({searchParams}: {searchParams:Promise<{s
       {orders.length > 0 && <section id="orders" className="space-y-3 rounded-xl border border-amber-400/40 p-4">
         <h2 className="font-semibold">{t(lang,"bikes.orders")} ({orders.length})</h2>
         <p className="text-sm text-body">{t(lang,"bikes.localOrder")}</p>
-        {orders.map(o => <form action={receiveBikePartAction} key={o.bike_id+"-"+o.position}
+        {orders.map(o => <form action={receiveBikePartAction} key={o.bike_id+"-"+o.job_id+"-"+o.position}
           className="flex flex-wrap items-center gap-3 border-t border-edge pt-3 text-sm">
           <input type="hidden" name="bike_id" value={o.bike_id}/>
+          <input type="hidden" name="job_id" value={o.job_id}/>
           <input type="hidden" name="position" value={o.position}/>
-          <input type="hidden" name="version" value={bikeCostVersion(getBikeCosts(o.bike_id))}/>
+          <input type="hidden" name="version" value={bikeCostVersion(getBikeCosts(o.bike_id,o.job_id))}/>
           <div className="min-w-0 flex-1 basis-52 break-words">
             <Link href={"/admin/bikes/"+o.bike_id+"/edit"} className="text-volt">#{o.bike_id} {o.make} {o.model}</Link>
+            {!!o.job_id&&<Link className="underline ml-2" href={"/admin/service/"+o.job_id}>{lang==="en"?"Work order":"Werkorder"} #{o.job_id}</Link>}
             <p>{o.qty} × {o.name} · {fmtAmount(o.qty*o.cents)}</p>
             {o.description!==o.name && <p className="text-body">{o.description}</p>}
           </div>

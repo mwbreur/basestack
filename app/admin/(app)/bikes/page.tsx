@@ -1,3 +1,5 @@
+import {hasPerm} from "@/lib/permissions";
+import {tr} from "@/lib/vehicle";
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import type { Metadata } from "next";
@@ -23,7 +25,7 @@ function statusCls(current: string, s: "available" | "reserved" | "sold"): strin
 export const metadata: Metadata = { title: "Motoren — admin" };
 
 export default async function AdminBikesPage({ searchParams }: { searchParams: Promise<{ deleted?: string; q?: string; page?: string }> }) {
-  const { username } = await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+  const { username,role } = await requireAreaPage("vehicles"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const query = await searchParams;
   const deleted = query.deleted;
@@ -32,9 +34,9 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
   const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
   // Issue #24 §3: server-side search + pagination (crm/page.tsx pattern — the page stays a server component).
-  const all = listBikes();
+  const all = listBikes({scope:"stock"});
   const visible = q
-    ? all.filter((b) => `${b.make} ${b.model} ${b.year}`.toLowerCase().includes(q.toLowerCase()))
+    ? all.filter((b) => `${b.make} ${b.model} ${b.year} ${b.kenteken} ${b.frame_number}`.toLowerCase().includes(q.toLowerCase()))
     : all;
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -108,8 +110,9 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
                   </div>
 
                   <div className="ms-auto flex flex-wrap items-center gap-2">
+                    {hasPerm(role,"customers")&&<Link className="text-sm underline px-2 py-1" href={"/admin/workshop/"+b.id+"?action=sale"}>{lang==="en"?"Sell":"Verkopen"}</Link>}
                     {/* status toggle — native form per state */}
-                    {(["available", "reserved", "sold"] as const).map((s) => (
+                    {(["available", "reserved"] as const).map((s) => (
                       <form key={s} action={setBikeStatusAction as never} className="inline">
                         <input type="hidden" name="id" value={b.id} />
                         <input type="hidden" name="status" value={s} />
@@ -130,19 +133,20 @@ export default async function AdminBikesPage({ searchParams }: { searchParams: P
                     <button type="submit" className="text-xs px-3 py-1.5 rounded-lg bg-volt/15 text-volt hover:bg-volt/25 transition-colors">{t(lang, "bikes.price")}</button>
                   </form>
 
-                  <div className="ms-auto flex gap-2">
+                  <div className="ms-auto flex flex-wrap gap-2">
                     <span className={`self-center text-[10px] font-semibold tracking-wide ${en ? "text-emerald-300" : "text-body/40"}`}>EN {en ? "✓" : "—"}</span>
-                    <form action={toggleBikeHiddenAction as never} className="inline" title={b.hidden ? t(lang, "bikes.unhideTitle") : t(lang, "bikes.hideTitle")}>
+                    {b.hidden&&b.price_cents<5000?<span className="self-center text-xs text-amber-300">{lang==="en"?"Set an asking price before publishing":"Vul eerst de vraagprijs in"}</span>:<form action={toggleBikeHiddenAction as never} className="inline" title={b.hidden ? t(lang, "bikes.unhideTitle") : t(lang, "bikes.hideTitle")}>
                       <input type="hidden" name="id" value={b.id} />
                       <button type="submit" className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${b.hidden ? "border-amber-500/40 text-amber-300 hover:bg-amber-500/10" : "border-edge text-body hover:text-white hover:border-volt/60"}`}>
                         {b.hidden ? t(lang, "bikes.show") : t(lang, "bikes.hide")}
                       </button>
-                    </form>
+                    </form>}
+                    <Link className="self-center text-sm underline" href={"/admin/workshop/"+b.id}>{tr(lang)("profile")}</Link>
                     <Link href={`/admin/bikes/${b.id}/edit`}
                       className="px-3 py-1.5 rounded-lg border border-edge text-sm hover:border-volt/60 hover:text-volt transition-colors">{t(lang, "bikes.edit")}</Link>
-                    <ConfirmForm action={deleteBikeAction as never} confirmMsg={`Verwijder ${b.make} ${b.model} — definitief?`}>
+                    <ConfirmForm action={deleteBikeAction as never} confirmMsg={`${tr(lang)("archive")} ${b.make} ${b.model}?`}>
                       <input type="hidden" name="id" value={b.id} />
-                      <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-sm text-red-300 hover:bg-red-500/10 transition-colors">{t(lang, "bikes.delete")}</button>
+                      <button type="submit" className="px-3 py-1.5 rounded-lg border border-red-500/30 text-sm text-red-300 hover:bg-red-500/10 transition-colors">{tr(lang)("archive")}</button>
                     </ConfirmForm>
                   </div>
                 </div>

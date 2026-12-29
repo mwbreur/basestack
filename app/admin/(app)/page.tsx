@@ -60,7 +60,7 @@ export default async function AdminDashboard() {
   const canAudit = role === "owner" || role === "admin";
   const lang = getAdminLang(u?.username ?? "");
   const [bikes, appts] = await Promise.all([
-    Promise.resolve(listBikes()),
+    Promise.resolve(listBikes({scope:"stock"})),
     Promise.resolve(listAppointments()),
   ]);
   const inkoop = canCustomers ? await listInkoop() : [];

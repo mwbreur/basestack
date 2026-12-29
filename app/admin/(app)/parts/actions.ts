@@ -45,7 +45,7 @@ export async function deleteCatalogItemAction(formData: FormData): Promise<void>
   await requirePerm("inventory");
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id)) return;
-  if (db.prepare("SELECT 1 FROM bike_costs WHERE part_id=?").get(id)) redirect("/admin/parts?stockConflict=1");
+  if (db.prepare("SELECT 1 FROM bike_costs WHERE part_id=? UNION ALL SELECT 1 FROM work_costs WHERE part_id=?").get(id,id)) redirect("/admin/parts?stockConflict=1");
   deleteCatalogItem(id);
   revalidatePath("/admin/parts");
   await actionRedirect("/admin/parts");
@@ -70,10 +70,13 @@ export async function receiveBikePartAction(data:FormData):Promise<void> {
   const {username} = await requirePerm("inventory");
   const bikeId = Number(data.get("bike_id"));
   const position = Number(data.get("position"));
+  const job=Number(data.get("job_id")||0);
+  if(!Number.isSafeInteger(job)||job<0)return;
   if (!Number.isSafeInteger(bikeId) || !Number.isSafeInteger(position) ||
-      !receiveBikePart.immediate(bikeId,position,String(data.get("version")),username))
+      !receiveBikePart.immediate(bikeId,position,String(data.get("version")),username,job))
     redirect("/admin/parts?stockConflict=1");
   revalidatePath("/admin/parts");
   revalidatePath("/admin/bikes/"+bikeId+"/edit");
+  if(job)revalidatePath("/admin/service/"+job);
   await actionRedirect("/admin/parts");
 }
