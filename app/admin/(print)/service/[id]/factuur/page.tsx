@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type {InvoiceRow} from "@/lib/db";
 import {readInvoice} from "@/lib/invoices";
 import { PrintButton } from "@/components/PrintButton";
-import { currentUser } from "@/lib/auth";
-import { getUser } from "@/lib/db";
+import { currentUser,requireAreaPage } from "@/lib/auth";
 import { hasPerm } from "@/lib/permissions";
 import { fmtAmount } from "@/lib/format";
 
@@ -23,10 +22,7 @@ export default async function FactuurPage({ params,searchParams }: { params: Pro
   // clean print pop-up is never reachable without logging in.
   const user = await currentUser();
   if (!user) redirect("/admin/login");
-  // Issue #109: deny-by-default — reading any invoice needs the invoices area (mechanics and the
-  // workshop keep access through jobs); a role with neither is sent back to the login page.
-  const role = getUser(user.username)?.role ?? "guest";
-  if (!hasPerm(role, "invoices") && !hasPerm(role, "jobs")) redirect("/admin/login");
+  const { role } = await requireAreaPage("invoices");
   const { id } = await params;
   const jobId = Number(id);
   if (!Number.isFinite(jobId)) notFound();

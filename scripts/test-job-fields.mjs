@@ -53,7 +53,7 @@ assert.match(svcPage, /listJobFieldDefs/, "job detail page reads the configured 
 assert.match(svcPage, /getJobFieldValues/, "job detail page reads the custom-field values (for pre-filling)");
 ok("job detail: renders the custom-fields card when definitions exist");
 
-const svcActions = read("app/admin/(app)/service/actions.ts");
+const svcActions = read("app/admin/(app)/service/actions.ts") + read("app/admin/(app)/service/order-actions.ts");
 assert.match(svcActions, /export async function saveJobFieldValuesAction/, "service actions expose the values mutator");
 assert.ok((svcActions.match(/requirePerm\("jobs"\)/g) ?? []).length >= 8, "every service mutator (here: >1) is jobs-gated");
 ok("job-field values are jobs-gated (same guard as the other service mutations)");

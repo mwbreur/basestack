@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPublicLang, t } from "@/lib/public-i18n";
-import { getSetting, listBikes, bikePhotos, listCategories } from "@/lib/db";
+import { getSetting, listBikes, publicPhotos, listCategories } from "@/lib/db";
 import { mediaUrl, thumbUrl } from "@/lib/urls";
 import { resolveStorefrontTheme, STOREFRONT_THEME_KEY } from "@/lib/storefront-theme";
 import { BikeCard } from "@/components/BikeParts";
@@ -23,7 +23,7 @@ export default async function MotorenPage({ searchParams }: { searchParams: Prom
   // missing ?cat= slug falls back to the full list — fail-open, same contract as the sort param.
   const cats = listCategories();
   const activeCat = cats.find((c) => c.slug === cat);
-  const bikes = listBikes({ sort: valid, ...(activeCat ? { categoryIds: [activeCat.id] } : {}) }).filter((b) => !b.hidden).map((b) => ({ ...b, _thumb: bikePhotos(b.id)[0]?.path ?? null }));
+  const bikes = listBikes({ scope:"public", sort: valid, ...(activeCat ? { categoryIds: [activeCat.id] } : {}) }).filter((b) => !b.hidden).map((b) => ({ ...b, _thumb: publicPhotos(b.id)[0]?.path ?? null }));
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">

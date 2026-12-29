@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { getSetting, marqueeBikes, bikePhotos, listNieuws, listPublicBlocks, resolveLocalized } from "@/lib/db";
+import { getSetting, marqueeBikes, publicPhotos, listNieuws, listPublicBlocks, resolveLocalized } from "@/lib/db";
 import { safeAnnouncementHref } from "@/lib/announcement";
 import { BlockGallery } from "@/components/BlockGallery";
 import { getPublicLang, t } from "@/lib/public-i18n";
@@ -32,7 +32,7 @@ export default async function Home() {
   const lang = await getPublicLang();
   const bikes = marqueeBikes().map((b) => ({
     ...b,
-    thumb: bikePhotos(b.id)[0]?.path ?? null,
+    thumb: publicPhotos(b.id)[0]?.path ?? null,
   }));
   const nieuws = listNieuws(6);
   // Issue #37: owner-managed homepage blocks (gallery/testimonials/FAQ/about/services).

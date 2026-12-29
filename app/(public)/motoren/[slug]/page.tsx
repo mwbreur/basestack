@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { BikeRow } from "@/lib/db";
 import { groups } from "@/lib/bike-options";
-import { listBikes, bikePhotos, getBikeOptions } from "@/lib/db";
+import { listBikes, publicPhotos, getBikeOptions } from "@/lib/db";
 import { site } from "@/lib/site";
 import { whatsappUrl } from "@/lib/site";
 import { mediaUrl } from "@/lib/urls";
@@ -17,12 +17,12 @@ export const dynamic = "force-dynamic";
 export default async function BikeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const lang = await getPublicLang();
   const { slug } = await params;
-  const bike = listBikes().find((b) => b.slug === slug);
+  const bike = listBikes({scope:"public"}).find((b) => b.slug === slug);
   if (!bike) notFound();
 
   const selected = new Set(bike.hidden ? [] : getBikeOptions(bike.id));
   const options = groups.flatMap(group => group.items.filter(([id]) => selected.has(id)));
-  const photos = bikePhotos(bike.id);
+  const photos = publicPhotos(bike.id);
   const spec = (label: string, value: string | number | null) =>
     value != null && value !== "" ? (
       <div className="bg-panel border border-edge rounded-xl px-4 py-3">
@@ -97,7 +97,7 @@ export default async function BikeDetailPage({ params }: { params: Promise<{ slu
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const lang = await getPublicLang();
   const { slug } = await params;
-  const bike = listBikes().find((b) => b.slug === slug);
+  const bike = listBikes({scope:"public"}).find((b) => b.slug === slug);
   return pageSeo({ title: bike ? `${bike.make} ${bike.model} — MotoSchurink` : t(lang, "detail.metaFallback"), path: `/motoren/${slug}` });
 }
 import { pageSeo } from "@/lib/seo";

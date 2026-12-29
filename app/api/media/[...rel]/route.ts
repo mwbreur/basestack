@@ -1,3 +1,4 @@
+import {db} from "@/lib/db";
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { resolveUpload } from "@/lib/uploads";
@@ -39,11 +40,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ rel: st
   const full = resolveUpload(relPath);
   if (!full) return notFound();
 
-  const visibility = visibilityFor(relPath);
+  if(segments[0]==="intake"&&!db.prepare("SELECT 1 FROM intake_photos WHERE path=?").get(relPath.replace(/-thumb[.]webp$/, ".webp")))return notFound();
+  const bike = segments[0] === "bikes";
+  const visibility = bike && !db.prepare("SELECT 1 FROM bike_photos p JOIN public_bikes b ON p.bike_id=b.id WHERE p.path=?")
+    .get(relPath.replace(/-thumb[.]webp$/, ".webp")) ? "private" : visibilityFor(relPath);
   if (visibility === "private") {
     // Inkoop/trade-in photos belong to the customers area; deny-by-default via requirePerm.
     try {
-      await requirePerm("customers");
+      await requirePerm(segments[0]==="intake" ? "jobs" : bike || segments[0]==="workshop" ? "vehicles" : "customers");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg.startsWith("FORBIDDEN")) return new Response("Geen toegang", { status: 403 });
@@ -65,7 +69,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ rel: st
     headers: {
       "Content-Type": contentTypeFor(relPath),
       "Content-Length": String(size),
-      "Cache-Control": cacheControlFor(visibility),
+      "Cache-Control": bike ? cacheControlFor("private") : cacheControlFor(visibility),
     },
   });
 }

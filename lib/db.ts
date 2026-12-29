@@ -117,7 +117,8 @@ export interface InkoopRow {
   created_at: number;
 }
 
-export const listBikes = (opts: { sort?: string; categoryIds?: number[] } = {}) => {
+export const listBikes = (opts: { sort?: string; categoryIds?: number[]; scope?: "public"|"stock" } = {}) => {
+  const source = opts.scope === "public" ? "public_bikes" : opts.scope === "stock" ? "sales_stock" : "bikes";
   const sortMap: Record<string, string> = {
     price_asc: "price_cents ASC", price_desc: "price_cents DESC",
     year_desc: "year DESC", year_asc: "year ASC", mileage_desc: "mileage DESC",
@@ -127,32 +128,33 @@ export const listBikes = (opts: { sort?: string; categoryIds?: number[] } = {}) 
   // excluded when a scope is given, so every listed bike always belongs to one visible category.
   if (opts.categoryIds && opts.categoryIds.length) {
     const ids = opts.categoryIds.map(() => "?").join(",");
-    return db.prepare(`SELECT * FROM bikes WHERE COALESCE(category_id,0) IN (${ids}) ORDER BY ${order}`).all(...opts.categoryIds) as BikeRow[];
+    return db.prepare(`SELECT * FROM ${source} WHERE COALESCE(category_id,0) IN (${ids}) ORDER BY ${order}`).all(...opts.categoryIds) as BikeRow[];
   }
-  return db.prepare(`SELECT * FROM bikes ORDER BY ${order}`).all() as BikeRow[];
+  return db.prepare(`SELECT * FROM ${source} ORDER BY ${order}`).all() as BikeRow[];
 };
 
 /** Single-bike lookup with its dynamic field values resolved (undefined when the slug is unknown). */
 export function getBike(slug: string): (Omit<BikeRow, "hidden"> & { field_values: Record<string, string> }) | undefined {
-  const row = db.prepare("SELECT * FROM bikes WHERE slug = ?").get(slug) as BikeRow | undefined;
+  const row = db.prepare("SELECT * FROM public_bikes WHERE slug = ?").get(slug) as BikeRow | undefined;
   if (!row) return undefined;
   const { hidden: _hidden, ...rest } = row; // public detail pages must not leak admin-only flags
   return { ...rest, field_values: getBikeFieldValues(row.id) };
 }
 
+export const publicPhotos = (bikeId:number) => bikePhotos(bikeId).filter(p=>p.path.startsWith("bikes/"));
 export const bikePhotos = (bikeId: number) =>
   db.prepare("SELECT * FROM bike_photos WHERE bike_id = ? ORDER BY position").all(bikeId) as PhotoRow[];
 
 export const featuredBikes = (n = 4) =>
-  db.prepare("SELECT * FROM bikes WHERE status = 'available' ORDER BY created_at DESC LIMIT ?").all(n) as BikeRow[];
+  db.prepare("SELECT * FROM public_bikes WHERE status = 'available' ORDER BY created_at DESC LIMIT ?").all(n) as BikeRow[];
 
 /** Every non-hidden bike (sold/reserved included) — feeds the home-page marquee. */
 export const marqueeBikes = () =>
-  db.prepare("SELECT * FROM bikes WHERE COALESCE(hidden,0) = 0 ORDER BY created_at DESC").all() as BikeRow[];
+  db.prepare("SELECT * FROM public_bikes WHERE COALESCE(hidden,0) = 0 ORDER BY created_at DESC").all() as BikeRow[];
 
 /** 'Verbergen' toggle: hidden bikes drop out of the public marquee and /motoren listing. */
 export const setBikeHidden = (id: number, hidden: boolean): void => {
-  db.prepare("UPDATE bikes SET hidden = ? WHERE id = ?").run(hidden ? 1 : 0, id);
+  db.prepare("UPDATE bikes SET hidden = ? WHERE id IN (SELECT id FROM sales_stock WHERE id=?)").run(hidden ? 1 : 0, id);
 };
 
 export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }> & { make: string; model: string; year: number; price_cents: number; mileage: number }) => {
@@ -164,7 +166,10 @@ export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }>
     if (sets.length) db.prepare(`UPDATE bikes SET ${sets.join(", ")} WHERE id = ?`).run(...vals, b.id);
     return b.id;
   }
-  const slug = `${b.make}-${b.model}-${b.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slugBase = `${b.make}-${b.model}-${b.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  let slug = slugBase;
+  let suffix = 2;
+  while (db.prepare("SELECT 1 FROM bikes WHERE slug=?").get(slug)) slug = slugBase + "-" + suffix++;
   // Every new bike starts in the default category unless the caller picked another one (#27).
   const categoryId = b.category_id ?? (db.prepare("SELECT id FROM vehicle_categories ORDER BY archived ASC, sort_order ASC, id ASC LIMIT 1").get() as { id: number } | undefined)?.id;
   const info = categoryId
@@ -175,7 +180,8 @@ export const upsertBike = (b: Partial<BikeRow & { category_id?: number | null }>
 
 /** Internal stock cost: deliberately separate from public bike rows. */
 export type BikeCost = { description: string; cents: number; partId: number | null; qty: number; pending: number };
-export const getBikeCosts = (id: number) =>
+export const getBikeCosts = (id: number,job=0) => job?
+  db.prepare("SELECT description,cents,part_id AS partId,qty,pending FROM work_costs WHERE bike_id=? AND job_id=? ORDER BY position").all(id,job) as BikeCost[] :
   db.prepare("SELECT description, cents, part_id AS partId, qty, pending FROM bike_costs WHERE bike_id=? ORDER BY position").all(id) as BikeCost[];
 
 export const bikeCostVersion = (rows: BikeCost[]) =>
@@ -183,13 +189,7 @@ export const bikeCostVersion = (rows: BikeCost[]) =>
 
 export class BikeCostError extends Error {}
 
-// Compare aggregate quantities, including duplicate parts and replacements. The caller
-// saves the motorcycle and its other fields in the same SQLite transaction.
-export const replaceBikeCosts = db.transaction((id: number, rows: BikeCost[], actor: string, inventory: boolean, version?: string) => {
-  const prior = getBikeCosts(id);
-  const oldVersion = bikeCostVersion(prior);
-  if (version !== undefined && oldVersion !== version) throw new BikeCostError("staleCosts");
-  if (oldVersion === bikeCostVersion(rows)) return;
+export function moveParts(prior:BikeCost[],rows:BikeCost[],inventory:boolean){
   const delta = new Map<number, number>();
   for (const [items, sign] of [[prior, 1], [rows, -1]] as const) {
     for (const item of items) {
@@ -211,27 +211,55 @@ export const replaceBikeCosts = db.transaction((id: number, rows: BikeCost[], ac
     db.prepare("UPDATE parts_catalog SET stock_qty=? WHERE id=?").run(after,partId);
     movements.push({partId, name:part.name, change, before:part.stock_qty, after});
   }
+  return movements;
+}
+
+export function settled(job:number){
+  return !!db.prepare("SELECT 1 FROM settled_jobs WHERE job_id=?").get(job);
+}
+export function checkInternal(id:number,job:number){
+  if(settled(job)||!db.prepare(`SELECT 1 FROM service_jobs j JOIN work_links w ON w.job_id=j.id
+   WHERE j.id=? AND j.bike_id=? AND w.internal=1 AND NOT EXISTS(SELECT 1 FROM void_work WHERE job_id=j.id)`).get(job,id))
+   throw new BikeCostError("staleCosts");
+}
+
+// Compare aggregate quantities, including duplicate parts and replacements. The caller
+// saves the motorcycle and its other fields in the same SQLite transaction.
+export const replaceBikeCosts = db.transaction((id: number, rows: BikeCost[], actor: string, inventory: boolean, version?: string,job=0) => {
+  if(job)checkInternal(id,job);
+  const prior = getBikeCosts(id,job);
+  const oldVersion = bikeCostVersion(prior);
+  if (version !== undefined && oldVersion !== version) throw new BikeCostError("staleCosts");
+  if (oldVersion === bikeCostVersion(rows)) return;
+  const movements=moveParts(prior,rows,inventory);
+  if(job){
+    db.prepare("DELETE FROM work_costs WHERE job_id=?").run(job);
+    const insert=db.prepare("INSERT INTO work_costs (job_id,bike_id,position,description,cents,part_id,qty,pending) VALUES (?,?,?,?,?,?,?,?)");
+    rows.forEach((c,i)=>insert.run(job,id,i,c.description,c.cents,c.partId,c.qty,c.pending));
+  }else{
   db.prepare("DELETE FROM bike_costs WHERE bike_id=?").run(id);
   const insert = db.prepare("INSERT INTO bike_costs (bike_id, position, description, cents, part_id, qty, pending) VALUES (?,?,?,?,?,?,?)");
   rows.forEach((c,i) => insert.run(id,i,c.description,c.cents,c.partId,c.qty,c.pending));
-  logAudit(actor,"bike.costs",String(id),JSON.stringify({prior,rows,movements}));
+  }
+  logAudit(actor,"bike.costs",String(id),JSON.stringify({job,prior,rows,movements}));
 });
 
 // A delivered order is received into stock and immediately allocated to its bike.
 // Reject stale receipts, including a double click or a line moved by another user.
-export const receiveBikePart = db.transaction((bikeId:number, position:number, version:string, actor:string) => {
-  const rows = getBikeCosts(bikeId);
+export const receiveBikePart = db.transaction((bikeId:number, position:number, version:string, actor:string, job=0) => {
+  if(job){try{checkInternal(bikeId,job)}catch{return false}}
+  const rows = getBikeCosts(bikeId,job);
   const line = rows[position];
   if (!line?.pending || !line.partId || bikeCostVersion(rows) !== version) return false;
   const part = db.prepare("SELECT name, stock_qty FROM parts_catalog WHERE id=?").get(line.partId) as {name:string; stock_qty:number}|undefined;
   if (!part) return false;
   const after = part.stock_qty + line.qty;
   db.prepare("UPDATE parts_catalog SET stock_qty=? WHERE id=?").run(after,line.partId);
-  logAudit(actor,"bike.receipt",String(bikeId),JSON.stringify({movements:[{
+  logAudit(actor,"bike.receipt",String(bikeId),JSON.stringify({job,movements:[{
     partId:line.partId,name:part.name,change:line.qty,before:part.stock_qty,after
   }]}));
   line.pending = 0;
-  replaceBikeCosts(bikeId,rows,actor,true,version);
+  replaceBikeCosts(bikeId,rows,actor,true,version,job);
   return true;
 });
 
@@ -753,7 +781,7 @@ db.transaction(() => {
  * are (idempotent, guarded); new additive changes go into lib/migrate.ts instead. */
 migrate(db);
 export const deleteServiceJob = (id: number): void => db.transaction(() => {
-  if (db.prepare("SELECT 1 FROM invoice_documents WHERE job_id=?").get(id)) return;
+  if (settled(id)||db.prepare("SELECT 1 FROM invoice_documents WHERE job_id=?").get(id)) return;
   db.prepare("DELETE FROM service_job_items WHERE job_id = ?").run(id);
   db.prepare("DELETE FROM invoices WHERE job_id = ?").run(id);
   db.prepare("DELETE FROM service_jobs WHERE id = ?").run(id);

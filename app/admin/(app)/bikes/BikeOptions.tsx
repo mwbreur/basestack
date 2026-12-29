@@ -29,6 +29,8 @@ export function BikeOptions({initial,lang}:{initial:string[];lang:"nl"|"en"}) {
             {label(item)} <span aria-hidden="true">×</span>
           </button>)}
       </div>}
+      <details className="space-y-3">
+        <summary className={inputCls+" cursor-pointer text-sm"}>{nl?"Opties kiezen":"Select options"}</summary>
       <p className="text-sm text-body">{nl?"Aangevinkte opties zijn na het opslaan zichtbaar op de openbare motorpagina.":"Checked options appear on the public motorcycle page after saving."}</p>
       <input type="search" className={inputCls} aria-label={nl?"Opties zoeken":"Search options"}
         placeholder={nl?"Zoek bijvoorbeeld ABS of handvatverwarming":"Search for ABS or heated grips"}
@@ -45,6 +47,7 @@ export function BikeOptions({initial,lang}:{initial:string[];lang:"nl"|"en"}) {
           </div>
         </fieldset>)}
       </div>
+      </details>
     </section>
   );
 }

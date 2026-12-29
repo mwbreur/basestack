@@ -5,7 +5,8 @@ import { getAdminLang } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Nieuwe motor — admin" };
 
-export default async function NewBikePage() {
+export default async function NewBikePage({searchParams}:{searchParams:Promise<{workshop?:string;customer?:string}>}) {
   const { username, role } = await requireAreaPage("vehicles");
-  return <BikeEditor lang={getAdminLang(username)} role={role} />;
+  const q=await searchParams;
+  return <BikeEditor workshop={q.workshop==="1"} customerId={Number(q.customer)||undefined} lang={getAdminLang(username)} role={role} />;
 }

@@ -157,6 +157,8 @@ try {
     ["/admin/bikes/new", "vehicles"],
     ["/admin/categories", "vehicles"],
     ["/admin/inkoop", "customers"],
+    ["/admin/customers", "customers"],
+    ["/admin/workshop", "vehicles"],
     ["/admin/service", "jobs"],
     ["/admin/invoices", "invoices"], // Issue #109: dedicated invoice page — sales included, mechanic denied
     ["/admin/nieuws", "settings"],

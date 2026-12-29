@@ -26,7 +26,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Best-effort — a missing/locked database must never take the sitemap down.
   let bikeEntries: MetadataRoute.Sitemap = [];
   try {
-    bikeEntries = listBikes()
+    bikeEntries = listBikes({scope:"public"})
       .filter((b) => !b.hidden)
       .map((b) => ({ url: absoluteUrl(`/motoren/${b.slug}`), lastModified, changeFrequency: "weekly" as const, priority: 0.6 }));
   } catch { /* db not reachable yet (first boot) — static routes only */ }

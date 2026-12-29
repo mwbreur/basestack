@@ -1,9 +1,18 @@
+import {intake} from "@/lib/orders";
+import {totals,sum} from "@/lib/cost-math";
+import {hours,voided} from "@/lib/costs";
+import {getBikeCosts} from "@/lib/db";
+import {stageLabel} from "@/lib/vehicle";
+import {OrderForm} from "./OrderForm";
+import {choices} from "@/lib/orders";
+import {tr} from "@/lib/vehicle";
+import {hasPerm} from "@/lib/permissions";
 import Link from "next/link";
 import { requireAreaPage } from "@/lib/auth"; // Issue #77: page-level area guard
 import { db, listServiceJobs, listBikes, listJobTemplates, getAdminLang } from "@/lib/db";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { EmptyState } from "@/components/ui";
-import { createServiceJobAction, deleteServiceJobAction } from "./actions";
+import { deleteServiceJobAction } from "./actions";
 import { fmtAmount } from "@/lib/format";
 import { t } from "@/lib/admin-i18n";
 
@@ -11,8 +20,8 @@ export const metadata = { title: "Service — admin" };
 
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("nl-NL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
-export default async function ServicePage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const { username } = await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
+export default async function ServicePage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string;bike?:string;customer?:string }> }) {
+  const { username,role } = await requireAreaPage("jobs"); // Issue #77: deny-by-default page guard (nav hiding is UX only)
   const lang = getAdminLang(username); // Issue #62: per-admin language for UI strings
   const query = await searchParams;
   const q = (query.q ?? "").trim();
@@ -20,9 +29,16 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
   const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
   // Issue #24 §3: server-side search + pagination (crm/page.tsx pattern — the page stays a server component).
-  const all = listServiceJobs();
+  const opt=choices(role);
+  const canSee=hasPerm(role,"customers");
+  const stages=new Map((db.prepare("SELECT j.id,s.name FROM service_jobs j JOIN job_statuses s ON s.id=j.status").all() as {id:number;name:string}[]).map(r=>[r.id,r.name]));
+  const all = listServiceJobs().map(job=>{
+    const bike=job.bike_id;
+    if(!bike||!intake(job.id)?.internal)return job;
+    return {...job,total_cents:voided(job.id)?0:sum(totals(getBikeCosts(bike,job.id),hours(bike,job.id)))};
+  });
   const visible = q
-    ? all.filter((j) => `${j.customer_name ?? ""} ${j.description}`.toLowerCase().includes(q.toLowerCase()))
+    ? all.filter((j) => `${canSee?j.customer_name ?? "":""} ${j.description} ${opt.bikes.find(b=>b.id===j.bike_id)?.label??""} ${stages.get(j.id)??""}`.toLowerCase().includes(q.toLowerCase()))
     : all;
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -36,19 +52,19 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
     const qs = sp.toString();
     return `/admin/service${qs ? `?${qs}` : ""}`;
   };
-  const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents").pluck().all() as number[]));
+  const locked = new Set((db.prepare("SELECT job_id FROM invoice_documents UNION SELECT job_id FROM work_links").pluck().all() as number[]));
   const bikes = listBikes();
   const templates = listJobTemplates(); // Issue #23 §2: optional template pre-fill on job creation
   const bikeName = (id: number | null) => {
     if (!id) return null;
     const b = bikes.find((x) => x.id === id);
-    return b ? `${b.make} ${b.model} (${b.year})` : null;
+    return b ? `${b.make} ${b.model} · ${b.kenteken||b.frame_number||"#"+b.id}` : null;
   };
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl md:text-3xl font-bold">Service
-        <span className="text-body text-base font-normal ms-3">({all.length} objects)</span>
+      <h1 className="font-display text-2xl md:text-3xl font-bold">{tr(lang)("jobs")}
+        <span className="text-body text-base font-normal ms-3">({all.length})</span>
       </h1>
 
       {/* Issue #24 §3: search form — GET so the server component re-renders with new params */}
@@ -59,27 +75,10 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
       </form>
       {q && <p className="text-xs text-body -mt-3">Filter actief: alleen &ldquo;{q}&rdquo; — {visible.length} van {all.length} objecten</p>}
 
-      {/* new job */}
-      <form action={createServiceJobAction} className="rounded-xl border border-edge bg-panel p-5 space-y-3">
-        <div className="font-display font-semibold text-white text-sm">{t(lang, "service.newJobTitle")}</div>
-        <div className="flex flex-wrap gap-2">
-          <select name="bike_id" defaultValue="" className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
-            <option value="">{t(lang, "service.noBikeOption")}</option>
-            {bikes.map((b) => <option key={b.id} value={b.id}>{b.make} {b.model} ({b.year})</option>)}
-          </select>
-          <input name="customer_name" placeholder={t(lang, "service.customerNamePlaceholder")} maxLength={120}
-            className="flex-1 min-w-40 rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-        </div>
-        <textarea name="description" rows={2} placeholder={t(lang, "service.descriptionPlaceholder")} maxLength={2000}
-          className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm placeholder:text-body/50 focus:border-volt outline-none" />
-        {templates.length > 0 && (
-          <select name="template_id" defaultValue="" className="w-full rounded-lg bg-ink border border-edge px-3 py-2 text-white text-sm focus:border-volt outline-none">
-            <option value="">{t(lang, "service.noTemplateOption")}</option>
-            {templates.map((t) => <option key={t.id} value={t.id}>Template: {t.name} ({t.item_count} {(t.item_count === 1 ? "item" : "items")})</option>)}
-          </select>
-        )}
-        <button type="submit" className="px-5 py-2.5 rounded-lg bg-volt-action hover:bg-volt-dim text-white text-sm font-semibold transition-colors">{t(lang, "service.createJobButton")}</button>
-      </form>
+      <details className="space-y-3" open={!!query.bike||!!query.customer||!all.length} id="create">
+        <summary className="cursor-pointer font-semibold text-volt">+ {tr(lang)("job")}</summary>
+        <OrderForm key={[query.bike,query.customer].join("-")} lang={lang} {...opt} start={opt.bikes.find(b=>b.id===Number(query.bike))?.id} client={opt.rows?.find(c=>c.id===Number(query.customer))?.id} templates={templates}/>
+      </details>
 
       {/* job list */}
       {visible.length === 0 ? (
@@ -94,7 +93,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
             <li key={j.id} className="rounded-xl border border-edge bg-panel/60 p-3 flex flex-wrap items-center gap-3">
               <Link href={`/admin/service/${j.id}`} className="flex-1 min-w-0 hover:bg-panel rounded-lg px-2 py-1 transition-colors">
                 <div className="text-white text-sm font-semibold truncate">
-                  {j.customer_name?.trim() || <span className="text-body/70 italic font-normal">anoniem</span>}
+                  #{j.id} · {stageLabel(lang,stages.get(j.id)??"")} {canSee&&(j.customer_name?.trim() || <span className="text-body/70 italic font-normal">{t(lang,"service.anonymous")}</span>)}
                   {bikeName(j.bike_id) && <span className="text-body font-normal ms-2">· {bikeName(j.bike_id)}</span>}
                 </div>
                 {j.description && <div className="text-xs text-body truncate mt-0.5">{j.description}</div>}

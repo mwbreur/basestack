@@ -1,3 +1,15 @@
+import {IntakePhotos} from "@/components/IntakePhotos";
+import {BikeIdentity,ProductionYear} from "./BikeIdentity";
+import {currentYear} from "@/lib/intake";
+import {makes} from "@/lib/registration";
+import {budget} from "@/lib/costs";
+import {priceLabels} from "@/lib/price-labels";
+import {latest} from "@/lib/odometer";
+import {ReadingFields} from "@/components/ReadingFields";
+import {Registration} from "./Registration";
+import {registration} from "@/lib/registration";
+import {customers} from "@/lib/customers";
+import {tr} from "@/lib/vehicle";
 import { BikeOptions } from "./BikeOptions";
 import { hasPerm } from "@/lib/permissions";
 import { getBikeOptions, listCatalog, bikeCostVersion } from "@/lib/db";
@@ -38,7 +50,12 @@ function dbTimelineReaders(): TimelineReaders {
   };
 }
 
-export function BikeEditor({ bike, lang, role }: { bike?: BikeRow; lang: "nl" | "en"; role: string }) {
+export function BikeEditor({ bike, lang, role, workshop=false,customerId }: {workshop?:boolean;customerId?:number; bike?: BikeRow; lang: "nl" | "en"; role: string }) {
+  const r=registration(bike?.id??0);
+  const known=hasPerm(role,"customers");
+  const rows=known?[...customers(),...customers(true).filter(c=>c.id===r.customer_id)]:null;
+  const reg=!bike&&(workshop||!known)?{...r,owner:"customer" as const,purpose:"workshop" as const,customer_id:rows?.find(c=>c.id===customerId)?.id??null}:r;
+  const last=bike?latest(bike.id):undefined;
   const costs = bike ? getBikeCosts(bike.id) : [];
   const inventory = hasPerm(role, "inventory");
   const parts = inventory ? listCatalog().map(c => ({
@@ -52,74 +69,40 @@ export function BikeEditor({ bike, lang, role }: { bike?: BikeRow; lang: "nl" | 
     <div className="space-y-6">
       <h1 className="font-display text-2xl font-bold">{t(lang, "bikes.editorTitle")}</h1>
 
-      <ActionForm action={saveBikeAction} className="space-y-4">
+      {bike&&<Link className="inline-block text-volt" href={"/admin/workshop/"+bike.id}>{tr(lang)("open")}{known?(reg.owner==="company"?(lang==="en"?" · Sell":" · Verkopen"):(lang==="en"?" · Purchase / trade-in":" · Overnemen / Inruilen")):""} →</Link>}
+      <ActionForm preserve action={saveBikeAction} className="space-y-4">
         <input type="hidden" name="id" value={bike?.id ?? ""} />
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.makeLabel")}</span>
-            <input required name="make" defaultValue={bike?.make ?? ""} placeholder={t(lang, "bikes.makePlaceholder")} className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.modelLabel")}</span>
-            <input required name="model" defaultValue={bike?.model ?? ""} placeholder={t(lang, "bikes.modelPlaceholder")} className={inputCls} /></label>
-        </div>
+        <Registration lang={lang} r={{...reg,customer_id:known?reg.customer_id:null}} rows={rows}
+          hidden={bike?!!bike.hidden:true} existing={!!bike} vin={bike?.frame_number??""} number={bike?.kenteken??""}
+          pricing={<BikePricing currency={currencyCode()} lang={lang} sale={bike?.price_cents} purchase={bike ? getBikePurchasePrice(bike.id) : null} costs={costs} version={bikeCostVersion(costs)} parts={parts} inventory={inventory} budget={budget(bike?.id??0)} labels={priceLabels(lang)} />} stockFields={<label className="text-sm"><span className="text-body">{t(lang, "bikes.statusLabel")}</span>
+            <select name="status" defaultValue={bike?.status ?? "available"} className={inputCls}>
+              <option value="available">{t(lang, "bikes.statusAvailable")}</option>
+              <option value="reserved">{t(lang, "bikes.statusReserved")}</option>
 
+            </select></label>}/>
+        <BikeIdentity lang={lang} brands={makes()} make={bike?.make} model={bike?.model} models={db.prepare("SELECT DISTINCT make,model FROM bikes ORDER BY model").all() as {make:string;model:string}[]}/>
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.yearLabel")}</span>
-            <input required name="year" type="number" min={1950} max={2100} defaultValue={bike?.year ?? ""} placeholder={String(new Date().getFullYear())} className={inputCls} /></label>
+          <ProductionYear lang={lang} year={bike?.year} max={currentYear()}/>
           <label className="text-sm"><span className="text-body">{t(lang, "bikes.engineLabel")}</span>
             <input name="engine_cc" type="number" min={0} max={5000} defaultValue={bike?.engine_cc ?? ""} placeholder={t(lang, "bikes.enginePlaceholder")} className={inputCls} /></label>
         </div>
 
-        <BikePricing currency={currencyCode()} lang={lang} sale={bike?.price_cents} purchase={bike ? getBikePurchasePrice(bike.id) : null} costs={costs} version={bikeCostVersion(costs)} parts={parts} inventory={inventory} labels={{
-            catalogPart: t(lang, "bikes.catalogPart"),
-            manualCost: t(lang, "bikes.manualCost"),
-            stock: t(lang, "bikes.stock"),
-            quantity: t(lang, "bikes.quantity"),
-            unitCost: t(lang, "bikes.unitCost"),
-            shortage: t(lang, "bikes.shortage"),
-            fromStock: t(lang,"bikes.fromStock"),
-            orderSupplier: t(lang,"bikes.orderSupplier"),
-            pendingOrder: t(lang,"bikes.pendingOrder"),
-            supplierLink: t(lang,"bikes.supplierLink"),
-            localOrder: t(lang,"bikes.localOrder"),
-            source: t(lang,"bikes.source"),
-            stockHint: t(lang, "bikes.stockHint"),
-            purchase: t(lang, "bikes.purchasePriceLabel"),
-            sale: t(lang, "bikes.priceLabel"),
-            profit: t(lang, "bikes.profit"),
-            costs: t(lang, "bikes.costs"),
-            add: t(lang, "bikes.addCost"),
-            remove: t(lang, "bikes.removeCost"),
-            amount: t(lang, "bikes.amount"),
-            description: t(lang, "bikes.costDescription"),
-            hint: t(lang, "bikes.hintPricing"),
-            private: t(lang, "bikes.privatePricing")
-        }} />
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.mileageLabel")}</span>
-            <input name="mileage" type="number" min={0} max={999999} defaultValue={bike?.mileage ?? ""} placeholder={t(lang, "bikes.mileagePlaceholder")} className={inputCls} /></label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="last_event" value={last?.id??0}/>
+          <ReadingFields bike lang={lang} previous={last?.km??bike?.mileage} initial={last?.reading??bike?.mileage} unit={last?.unit}/>
           <label className="text-sm"><span className="text-body">{t(lang, "bikes.powerLabel")}</span>
             <input name="power_kw" type="number" step="0.1" min={0} max={500} defaultValue={bike?.power_kw ?? ""} placeholder={t(lang, "bikes.powerPlaceholder")} className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.statusLabel")}</span>
-            <select name="status" defaultValue={bike?.status ?? "available"} className={inputCls}>
-              <option value="available">{t(lang, "bikes.statusAvailable")}</option>
-              <option value="reserved">{t(lang, "bikes.statusReserved")}</option>
-              <option value="sold">{t(lang, "bikes.statusSold")}</option>
-            </select></label>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.frameLabel")} <span className="text-body/60">{t(lang, "bikes.adminOnly")}</span></span>
-            <input name="frame_number" defaultValue={bike?.frame_number ?? ""} placeholder="bijv. JH4KA4630RC001234" className={inputCls} /></label>
-          <label className="text-sm"><span className="text-body">{t(lang, "bikes.plateLabel")} <span className="text-body/60">{t(lang, "bikes.adminOnly")}</span></span>
-            <input name="kenteken" defaultValue={bike?.kenteken ?? ""} placeholder="bijv. 12-ABC-3" className={inputCls} /></label>
         </div>
-        <p className="text-xs text-body/60">{t(lang, "bikes.framePlateNote")}</p>
 
         <BikeCategoryFields categories={categories.map((c) => ({ id: c.id, label: c.label }))}
           fieldsByCategory={Object.fromEntries(categories.map((c) => [String(c.id), allCategoryFields(c.id).filter((f) => f.active).map((f) => ({ field_key: f.field_key, label: f.label, type: f.type, required: f.required, unit: f.unit, options: f.options, sort_order: f.sort_order }))]))}
           values={bike ? getBikeFieldValues(bike.id) : undefined} initialCategoryId={bike?.category_id ?? undefined} />
 
+        <label className="block text-sm">{tr(lang)("notes")}<textarea rows={2} name="private_notes" maxLength={4000} defaultValue={reg.notes} className={inputCls}/></label>
         <BikeOptions lang={lang} initial={bike ? getBikeOptions(bike.id) : []} />
 
         <label className="text-sm block"><span className="text-body">{t(lang, "bikes.descriptionLabel")}</span>
@@ -132,11 +115,7 @@ export function BikeEditor({ bike, lang, role }: { bike?: BikeRow; lang: "nl" | 
 
         <details className="pt-2" open>
           <summary className="cursor-pointer text-sm text-body/70 hover:text-volt">{t(lang, "bikes.managePhotos")} ({photos.length})</summary>
-          <label className="mt-3 block space-y-2 text-sm text-body">
-            <span>{t(lang, "bikes.addPhotosOnSave")}</span>
-            <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"
-              className="block w-full rounded-xl border border-dashed border-edge p-3 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-volt/10 file:px-3 file:py-2 file:text-volt" />
-          </label>
+          <IntakePhotos key={reg.revision} name="photos" lang={lang} title={t(lang,"bikes.addPhotosOnSave")}/>
           {bike && photos.length > 0 && <div className="mt-3">
             <PhotoManager bikeId={bike.id} currentPathIds={photos} showUploader={false} />
           </div>}
@@ -144,7 +123,7 @@ export function BikeEditor({ bike, lang, role }: { bike?: BikeRow; lang: "nl" | 
 
         <div className="flex gap-3 pt-2">
           <Button type="submit">{t(lang, "bikes.save")}</Button>
-          <a href={absPath("/admin/bikes")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">{t(lang, "bikes.cancel")}</a>
+          <a href={absPath(reg.purpose==="stock"?"/admin/bikes":"/admin/workshop")} className="px-5 py-3 rounded-xl border border-edge text-body hover:text-white transition-colors">{t(lang, "bikes.cancel")}</a>
         </div>
       </ActionForm>
 
