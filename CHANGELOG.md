@@ -10,6 +10,13 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **Neutral README banner + screenshot slots (#129)** — the README banner is now a designed,
+  product-neutral SVG (`docs/assets/banner.svg`, explicitly not a screenshot) instead of the
+  first deployment's branded `banner.jpg` with MotoSchurink alt text. `docs/assets/README.md`
+  reserves the five storefront/admin screenshot filenames and gives exact capture steps using
+  seeded demo data only; real captures are still needed, so #129 stays open. Also fixed the
+  stale "all 8 regression scripts" line in `docs/README.md`.
+
 - **INSTALL.md now actually installs** — the README promised a beginner walkthrough "from an empty
   terminal to a running site", but INSTALL.md only contained the upgrade section. It now leads with
   Docker and Node.js install paths, first sign-in checklist and troubleshooting, keeping the

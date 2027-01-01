@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">BaseStack</title>
+  <desc id="desc">Designed banner graphic for BaseStack. This is not a screenshot of the application.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="0.55" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#4c1d95"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <circle cx="1120" cy="40" r="190" fill="#8b5cf6" opacity="0.18"/>
+  <circle cx="90" cy="320" r="150" fill="#22c55e" opacity="0.12"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <text x="80" y="132" font-size="76" font-weight="800" fill="#ffffff" letter-spacing="-1">BaseStack</text>
+    <text x="82" y="182" font-size="27" fill="#e5e7eb">Self-hosted motorcycle dealership &amp; workshop suite</text>
+    <text x="82" y="224" font-size="21" fill="#c4b5fd">Storefront · Admin back office · Scheduling · Dutch invoicing</text>
+    <text x="82" y="272" font-size="16" fill="#9ca3af">One Node.js process · One SQLite file · Your data stays yours</text>
+  </g>
+</svg>

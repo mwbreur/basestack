@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./banner.jpg" alt="BaseStack — MotoSchurink" width="100%" />
+  <img src="./docs/assets/banner.svg" alt="BaseStack — self-hosted motorcycle dealership and workshop suite (designed banner graphic, not a screenshot)" width="100%" />
 </p>
 
 <h1 align="center">BaseStack</h1>
@@ -36,6 +36,10 @@
 > **Built for owners, not ops teams.** Everything runs inside a single Node.js process backed by SQLite — no managed databases, no external SaaS lock-in, and no rebuild required when business details, branding, or theme colors change.
 >
 > **First deployment:** MotoSchurink (`In- en verkoop van motorfietsen`).
+
+<!-- Screenshot slots (issue #129): real storefront/admin captures with seeded demo
+     data belong here — one hero shot plus a collapsed gallery. Capture steps and the
+     reserved filenames live in docs/assets/README.md. Do not embed mock-ups. -->
 
 ---
 
