@@ -169,6 +169,7 @@ See **[DEPLOY.md#invoice-snapshots](./DEPLOY.md#invoice-snapshots)** for full ba
 - **Upload & dependency hardening** — MIME/dimension checks via `sharp`, `50mb` middleware body cap, and `package.json` overrides pinning patched `postcss` and `sharp`.
 - **Session-cookie transport** — the cookie's `Secure` flag follows `COOKIE_SECURE` or the proxy's `X-Forwarded-Proto`; internet-facing installs must terminate TLS and set `COOKIE_SECURE=true` ([DEPLOY.md](./DEPLOY.md) Part 3).
 - **No tracked secrets** — `data/.secret` is generated per environment and excluded from git.
+- **Reporting a vulnerability** — please use the private route in [SECURITY.md](./SECURITY.md), not a public issue.
 
 ---
 
@@ -222,6 +223,7 @@ The repository is public; the live project hub still lives right here inside Git
 | [INSTALL.md](./INSTALL.md) | Step-by-step setup for complete beginners |
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
+| [SECURITY.md](./SECURITY.md) | How to report a vulnerability privately |
 | [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds from `v0.0.1` onward, with release notes |
 
 ---
@@ -260,3 +262,4 @@ copyright and permission notices are kept. The software is provided "as is", wit
 <p align="center">
   <strong>BaseStack</strong> — Current release: <a href="https://github.com/mwbreur/basestack/releases/tag/v0.0.16">v0.0.16</a> (plus active hardening on <code>main</code>)
 </p>
+
