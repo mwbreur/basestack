@@ -181,7 +181,7 @@ npm test             # typecheck + build + full regression suite (scripts/test-*
 ```
 
 <details>
-<summary><strong>Regression test suites (50 scripts, auto-discovered by <code>scripts/run-regressions.mjs</code>)</strong></summary>
+<summary><strong>Regression test suites (56 scripts, auto-discovered by <code>scripts/run-regressions.mjs</code>)</strong></summary>
 
 1. `test-client-address.mjs` — trusted proxy socket peer validation
 2. `test-form-throttle.mjs` — per-client HMAC buckets, concurrency, and circuit breakers
@@ -193,7 +193,7 @@ npm test             # typecheck + build + full regression suite (scripts/test-*
 8. `test-passkey-challenges.mjs` — SQLite passkey challenge persistence, expiry, consume-once
 9. `test-scheduling.mjs` — capacity checks, DST-safe slots, buffers, cancellation release
 
-…and 41 more (`ls scripts/test-*.mjs`) covering i18n parity, design tokens, storefront themes and the customizer, media routes, migrations, restore round-trips, repo hygiene, and dependency usage.
+…and 47 more (`ls scripts/test-*.mjs`) covering i18n parity, design tokens, storefront themes and the customizer, media routes, migrations, restore round-trips, repo hygiene, and dependency usage.
 
 </details>
 
