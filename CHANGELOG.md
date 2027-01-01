@@ -10,6 +10,8 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **MIT license added (#125)** — `LICENSE` file, `"license": "MIT"` in `package.json`, and a README
+  License section/badge, so other workshops and self-hosters can legally use and adapt BaseStack.
 - **Regression-suite counts corrected and drift-guarded** — README details (50 → 56 scripts,
   "41 more" → "47 more") and CONTRIBUTING ("all 8" → "all 56 regression tests") now match the
   56 `scripts/test-*.mjs` suites auto-discovered by `scripts/run-regressions.mjs`;
