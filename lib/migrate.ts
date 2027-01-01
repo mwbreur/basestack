@@ -302,6 +302,16 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Issue #130: per-user session version. Password changes (in-admin or via the
+    // setpassword CLI) bump it; session cookies carry the version they were issued
+    // under, so every other session is invalidated immediately. Existing rows and
+    // pre-upgrade cookies both read as version 0, so upgrading logs nobody out.
+    name: "users-session-version",
+    up(db) {
+      addColumnIfMissing(db, "users", "session_version", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 /**

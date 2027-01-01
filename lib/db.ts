@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
   passkey_counter INTEGER DEFAULT 0,
   failed INTEGER DEFAULT 0,
   locked_until INTEGER DEFAULT 0,
+  session_version INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER DEFAULT (strftime('%s','now'))
 );
 CREATE TABLE IF NOT EXISTS bikes (
@@ -337,7 +338,7 @@ import type { Role } from "./permissions";
 /* users */
 export const getUser = (username: string) =>
   db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
-    | { id: number; username: string; role: Role; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number; admin_lang?: string | null; admin_density?: string | null }
+    | { id: number; username: string; role: Role; scrypt_hash: string; salt: string; passkey_cred: string | null; passkey_counter: number; failed: number; locked_until: number; session_version?: number | null; admin_lang?: string | null; admin_density?: string | null }
     | undefined;
 export const listUsers = () =>
   db.prepare("SELECT username, role, created_at FROM users ORDER BY id").all() as { username: string; role: string; created_at: number }[];
