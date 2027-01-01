@@ -36,7 +36,7 @@ Then open GitHub → click **Compare & pull request** → fill out the short che
 |---|---|
 | `npm run dev` | Local preview at `http://localhost:3000` (auto-reloads on save) |
 | `npm run typecheck` | Fast TypeScript check (no build needed) |
-| `npm test` | Full safety check: type-check + production build + all 56 regression tests + backup/restore check |
+| `npm test` | Full safety check: type-check + production build + all 57 regression tests + backup/restore check |
 | `npm run seed` | Adds demo data and the owner account `eigenaar` (random password — set your own with `node scripts/setpassword.mjs eigenaar '<password>'`; there is no default password) |
 
 Need help? Ask in [Discussions → Q&A](https://github.com/mwbreur/basestack/discussions/categories/q-a).

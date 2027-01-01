@@ -61,7 +61,7 @@ npm start
 2. **Replace the demo data.** Seeding adds 5 demo motorcycles so you can see how the
    storefront looks; delete or edit them in Admin → Bikes, and set your real business
    details (name, contact info, KvK/BTW, IBAN, logo/colors) in Admin → Settings.
-3. **Add a passkey** in Admin → Passkeys for a stronger, faster sign-in.
+3. **Add a passkey** in Admin → Passkeys for a stronger, faster sign-in. You can also change your password there later (current password required; other sessions are signed out).
 4. **Before putting it online**, read [DEPLOY.md](./DEPLOY.md): HTTPS, the
    `COOKIE_SECURE` / trusted-proxy settings, and the post-launch checklist matter for an
    admin login on the internet.
@@ -78,7 +78,9 @@ npm start
 - **Port 3000 already in use** — stop the other process, or for Docker set
   `HOST_PORT=3001 docker compose up -d` and open <http://localhost:3001>.
 - **Forgot the owner password** — there is no e-mail reset; run the `setpassword`
-  command again on the machine/container that holds the database.
+  command again on the machine/container that holds the database. That also signs
+  out every existing session for the account. (If you still know the password,
+  change it in Admin → Passkeys instead — no shell needed.)
 
 ---
 

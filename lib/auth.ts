@@ -5,7 +5,7 @@ import path from "node:path";
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { redirect } from "next/navigation";
-import { db, getUser } from "./db";
+import { db, getUser, logAudit } from "./db";
 import { hasPerm, type Area } from "./permissions";
 
 /**
@@ -92,7 +92,12 @@ const COOKIE = "ms_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export async function createSession(username: string, role: string) {
-  const token = await new SignJWT({ sub: username, role })
+  // Issue #130: stamp the session with the user's current session_version. A later
+  // password change bumps that version, which invalidates every cookie issued
+  // before it (see currentUser) — other devices are signed out, this one is
+  // re-issued a fresh cookie by the change-password action.
+  const sv = getUser(username)?.session_version ?? 0;
+  const token = await new SignJWT({ sub: username, role, sv })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE / 60}m`)
@@ -138,6 +143,12 @@ export async function currentUser(): Promise<{ username: string; role: string } 
     // Always resolve the live account and role so revocation takes effect now.
     const user = getUser(payload.sub);
     if (!user) return null;
+    // Issue #130: a cookie issued before the latest password change carries a stale
+    // session version and is rejected, even though its signature and expiry are fine.
+    // Cookies minted before this feature have no sv claim and read as version 0,
+    // matching the migrated column default, so the upgrade itself logs nobody out.
+    const sv = typeof payload.sv === "number" ? payload.sv : 0;
+    if (sv !== (user.session_version ?? 0)) return null;
     return { username: user.username, role: user.role };
   } catch { return null; }
 }
@@ -238,6 +249,43 @@ export function verifyPassword(username: string, password: string): boolean {
   const ok = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
   if (!ok) registerFailure(username); else clearFailures(username);
   return ok;
+}
+
+/** Minimum length for a password set from inside the admin UI (issue #130). */
+export const MIN_PASSWORD_LENGTH = 10;
+
+export type ChangePasswordResult =
+  | { ok: true }
+  | { ok: false; error: "missing" | "rate" | "locked" | "current" | "short" | "same" };
+
+/**
+ * Issue #130: change the signed-in user's own password after re-authentication.
+ * Fail-closed order: the current password is verified first (counting toward the
+ * same durable lockout as login, via verifyPassword), only then is the new
+ * password judged. On success the hash/salt rotate, failure counters clear, and
+ * session_version bumps so every other session is invalidated; the caller must
+ * re-issue the current session (createSession) or this device is signed out too.
+ * Passkeys are untouched and keep working. The setpassword CLI remains the
+ * forgotten-password recovery path and bumps the version the same way.
+ */
+export function changePassword(username: string, currentPassword: string, newPassword: string): ChangePasswordResult {
+  if (!currentPassword || !newPassword) return { ok: false, error: "missing" };
+  const u = getUser(username);
+  if (!u) return { ok: false, error: "current" };
+  if (u.locked_until && u.locked_until > Date.now()) return { ok: false, error: "locked" };
+  // Soft throttle on top of the durable lockout, keyed per account like login (#4).
+  if (!rateOk("pwchange:" + username.toLowerCase())) return { ok: false, error: "rate" };
+  if (!verifyPassword(username, currentPassword)) return { ok: false, error: "current" };
+  if (newPassword.length < MIN_PASSWORD_LENGTH) return { ok: false, error: "short" };
+  if (newPassword === currentPassword) return { ok: false, error: "same" };
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(newPassword, salt, 64).toString("hex");
+  db.prepare(
+    "UPDATE users SET scrypt_hash = ?, salt = ?, failed = 0, locked_until = 0, " +
+    "session_version = COALESCE(session_version, 0) + 1 WHERE username = ?",
+  ).run(hash, salt, username);
+  logAudit(username, "user.password-change", username);
+  return { ok: true };
 }
 
 /** Role lookup for session creation (never throws). */

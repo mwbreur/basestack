@@ -10,6 +10,17 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **In-admin password change (#130)** — Admin → Passkeys now has a change-password form:
+  current password required (wrong attempts count toward the same durable lockout as
+  login), new password at least 10 characters and different from the current one.
+  A new per-user `session_version` (migration `users-session-version`) is stamped into
+  session cookies, so changing the password — in the UI or via the `setpassword` CLI
+  recovery path — immediately invalidates every other session while the current device
+  is re-issued a fresh cookie and passkeys keep working. Pre-upgrade cookies read as
+  version 0, so upgrading logs nobody out. Covered by the new
+  `scripts/test-password-change.mjs` regression suite (57 suites total; counts updated
+  in README/CONTRIBUTING and drift-guarded as before).
+
 - **Neutral README banner + screenshot slots (#129)** — the README banner is now a designed,
   product-neutral SVG (`docs/assets/banner.svg`, explicitly not a screenshot) instead of the
   first deployment's branded `banner.jpg` with MotoSchurink alt text. `docs/assets/README.md`
