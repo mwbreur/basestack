@@ -233,6 +233,14 @@ The repository is public; the live project hub still lives right here inside Git
 
 ---
 
+## ❤️ Support
+
+BaseStack is a hobby project and free to use. If it saves you time and you'd
+like to chip in towards development time and hosting, you can
+[donate via PayPal](https://paypal.me/MichielBreur) — entirely optional, and always appreciated.
+
+---
+
 ## 📄 License
 
 BaseStack is released under the [MIT License](./LICENSE). You may use, copy, modify and
