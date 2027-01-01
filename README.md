@@ -16,6 +16,7 @@
   <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind-v4-06b6d4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
   <img alt="WebAuthn" src="https://img.shields.io/badge/Auth-Passkeys%20%2B%20HS256-16a34a?style=for-the-badge" />
   <img alt="Regression Tests" src="https://img.shields.io/badge/regressions-56%20suites-22c55e?style=for-the-badge" />
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-fbbf24?style=for-the-badge" /></a>
 </p>
 
 <p align="center">
@@ -222,6 +223,14 @@ The repository is public; the live project hub still lives right here inside Git
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
 | [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds from `v0.0.1` onward, with release notes |
+
+---
+
+## 📄 License
+
+BaseStack is released under the [MIT License](./LICENSE). You may use, copy, modify and
+redistribute it — including running it for your own workshop or dealership — as long as the
+copyright and permission notices are kept. The software is provided "as is", without warranty.
 
 ---
 

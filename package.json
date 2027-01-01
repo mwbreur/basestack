@@ -2,6 +2,7 @@
   "name": "motoschurink",
   "version": "0.0.16",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
