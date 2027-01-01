@@ -239,8 +239,9 @@ BaseStack is a hobby project and free to use. If it saves you time and you'd
 like to chip in towards development time and hosting, you can
 [donate via PayPal](https://paypal.me/MichielBreur) — entirely optional, and always appreciated.
 
----
+💬 **Using BaseStack? I'd love to hear about it.** Say hi, ask a question, share your setup, or suggest an idea in [Discussions](https://github.com/mwbreur/basestack/discussions) — it's a hobby project, and hearing from real users is the best motivation there is.
 
+---
 ## 📄 License
 
 BaseStack is released under the [MIT License](./LICENSE). You may use, copy, modify and
