@@ -10,6 +10,11 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **INSTALL.md now actually installs** — the README promised a beginner walkthrough "from an empty
+  terminal to a running site", but INSTALL.md only contained the upgrade section. It now leads with
+  Docker and Node.js install paths, first sign-in checklist and troubleshooting, keeping the
+  upgrade/snapshot section below. CONTRIBUTING no longer claims a `demo1234` seed password (seeding
+  uses a random password; `scripts/setpassword.mjs` sets yours).
 - **SECURITY.md added (#126)** — private vulnerability reporting via GitHub Security Advisories,
   supported versions, scope (passkeys, sessions, customer data, invoicing integrity) and realistic
   hobbyist response expectations; linked from the README security section and documentation table.
@@ -324,4 +329,5 @@ Next.js 15 app (SQLite storage, WebAuthn auth, no external services required).
 [v0.0.3]: https://github.com/mwbreur/basestack/compare/v0.0.2...v0.0.3
 [v0.0.2]: https://github.com/mwbreur/basestack/compare/v0.0.1...v0.0.2
 [v0.0.1]: https://github.com/mwbreur/basestack/releases/tag/v0.0.1
+
 
