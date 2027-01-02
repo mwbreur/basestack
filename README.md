@@ -231,6 +231,8 @@ The repository is public; the live project hub still lives right here inside Git
 | [DEPLOY.md](./DEPLOY.md) | Hosting, VPS, sub-path `BASE_PATH`, trusted proxy, and invoice snapshot migrations |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history in Keep a Changelog format |
 | [SECURITY.md](./SECURITY.md) | How to report a vulnerability privately |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | Setup, tests, and how to open a pull request |
+| [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) | Community standards |
 | [Releases](https://github.com/mwbreur/basestack/releases) | Tagged builds from `v0.0.1` onward, with release notes |
 
 ---

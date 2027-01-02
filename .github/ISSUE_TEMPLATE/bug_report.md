@@ -16,3 +16,6 @@ labels: bug
 3.
 
 ## Screenshots or error text (optional)
+
+## Version and setup
+<!-- e.g. v0.0.16, Docker on a NAS / Node on a VPS, behind a reverse proxy? Browser + OS for UI bugs. -->

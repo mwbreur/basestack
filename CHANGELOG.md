@@ -10,6 +10,16 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **Community docs completed (2027-01-02)** — `CODE_OF_CONDUCT.md` (Contributor
+  Covenant), a fuller CONTRIBUTING (setup, where to ask, review pace), an
+  issue-template config pointing at Discussions and the private security
+  route, and a docs hub that lists every guide in `docs/`.
+- **Discussion templates + invitation (#135)** — General / Ideas / Q&A /
+  Show-and-tell category templates, and the README Support section now
+  invites users into Discussions.
+- **Donation link (#134)** — optional PayPal support link in the README and
+  `.github/FUNDING.yml`.
+
 - **Roadmap + env-file guard sweep (2027-01-02)** — the README roadmap no longer lists the
   December tracks (localization, WhatsApp button, design system, multi-workshop) as "open";
   they all shipped, and the section now points at the actually-open #126/#129. `.gitignore`
