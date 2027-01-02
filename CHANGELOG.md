@@ -10,6 +10,13 @@ not a publishing signal; it is kept in sync with the latest tag at release time.
 
 Changes landed on `main` after [`v0.0.16`](https://github.com/mwbreur/basestack/releases/tag/v0.0.16):
 
+- **Roadmap + env-file guard sweep (2027-01-02)** — the README roadmap no longer lists the
+  December tracks (localization, WhatsApp button, design system, multi-workshop) as "open";
+  they all shipped, and the section now points at the actually-open #126/#129. `.gitignore`
+  now covers `.env*` (not just `.env.local`, so e.g. `.env.production` cannot be committed
+  by accident; `.env.example` stays trackable), and `scripts/test-repo-hygiene.mjs` fails
+  if any other env file is tracked, force-adds included.
+
 - **In-admin password change (#130)** — Admin → Passkeys now has a change-password form:
   current password required (wrong attempts count toward the same durable lockout as
   login), new password at least 10 characters and different from the current one.

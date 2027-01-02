@@ -35,6 +35,10 @@ for (const f of tracked) {
   }
   if (/\.(db|sqlite)(-journal|-wal|-shm)?$/i.test(f))
     problems.push(`database file under version control: ${f}`);
+  // Env files hold secrets; only a placeholder .env.example may be tracked.
+  // (.gitignore covers .env*, this guards against force-adds.)
+  if (/(^|\/)\.env($|\..*)/.test(f) && !f.endsWith(".env.example"))
+    problems.push(`env file under version control: ${f}`);
 }
 
 // 2 + 4b: untracked leftovers on disk. Walk the repo (skipping heavy/ignored trees)

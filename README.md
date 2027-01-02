@@ -212,11 +212,13 @@ The repository is public; the live project hub still lives right here inside Git
 
 - **Project Board** — track shipped work, active PRs, and upcoming epics in the **BaseStack Roadmap** project.
 - **Discussions** — release announcements, architecture notes, ideas, and Q&A.
-- **Open Tracks**
-  - 🌍 **Bilingual NL/EN localization** — issues #40, #41, #42 & PR #43
-  - 💬 **Floating WhatsApp contact button** — issue #35 & PR #39
-  - 🎨 **Design system, glass header & homepage blocks** — issues #24, #36, #37, #38
-  - ⚙️ **Multi-workshop configurability** — issues #23, #26, #27, #28, #30
+- **Recently shipped tracks** — bilingual NL/EN localization (#40–#43), floating
+  WhatsApp contact button (#35, #39), design system / glass header / homepage
+  blocks (#24, #36–#38) and multi-workshop configurability (#23, #26–#28, #30)
+  all landed in December 2026.
+- **Open right now** — real storefront/admin screenshots for this README (#129)
+  and enabling private vulnerability reporting (#126). See the
+  [open issues](https://github.com/mwbreur/basestack/issues) for the live list.
 
 ---
 
